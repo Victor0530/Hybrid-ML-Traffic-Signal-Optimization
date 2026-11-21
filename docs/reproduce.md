@@ -71,14 +71,19 @@ Sections 1–2 bring your machine to the current state of the repository:
 everything regenerated from scratch and the full test suite green. Your own
 work starts here.
 
-Branch from `main` — it contains the frozen `contract-v1` interfaces **plus**
-the train/evaluate harnesses added afterwards:
+Start from the `contract-v2` tag — it marks the frozen shared contract (the
+§1 interfaces, the train/evaluate harnesses and the v2 review fixes). Tags are
+immutable, so every lane begins from byte-identical code:
 
 ```powershell
 git fetch --tags
-git checkout main
-git pull
-git checkout -b lane-a          # or lane-b, lane-c, lane-d
+git checkout -b lane-a contract-v2   # or lane-b, lane-c, lane-d
+
+# ... do your work, committing as you go ...
+
+git add <your files>                # never data/results/models (gitignored)
+git commit -m "Lane A: ridge validation run"
+git push -u origin lane-a           # publish your branch to the GitHub repo
 ```
 
 | Lane | You own | Files you touch | First command |
@@ -88,9 +93,11 @@ git checkout -b lane-a          # or lane-b, lane-c, lane-d
 | C | SL: `hist_gradient_boosting`, `xgboost` | only your `models.hist_gradient_boosting` / `models.xgboost` blocks in `configs/sl.yaml` | `python -m src.supervised.train --models hist_gradient_boosting xgboost` |
 | D | RL: DQN, Double DQN; baselines, review (owner) | new `src/reinforcement/dqn.py` + registration line in `src/reinforcement/agents.py`; your `dqn:` block in `configs/rl_agents.yaml`; baseline/review outputs | `python -m src.reinforcement.evaluate --agent fixed` (baseline) |
 
-Hand back per lane: **one seeded command** that reproduces your validation
-metrics, the **metrics JSON**, and short **notes** (assumptions, deviations).
-Run `python -m pytest -q` before you hand anything back.
+Hand back per lane: your **branch pushed to GitHub**
+(`git push -u origin lane-a`), **one seeded command** that reproduces your
+validation metrics, the **metrics JSON**, and short **notes** (assumptions,
+deviations). Metrics and models are gitignored on purpose, so they travel
+outside git. Run `python -m pytest -q` before you hand anything back.
 
 Full rules — do not edit shared contract files, param changes only inside your
 own `models.*` blocks, no test-set use,
