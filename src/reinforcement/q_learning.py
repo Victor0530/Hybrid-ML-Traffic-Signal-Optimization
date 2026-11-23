@@ -43,6 +43,13 @@ State discretisation
 * the current signal phase (0-7);
 * for ``S1`` only: ``time_in_phase`` binned by ``time_bins``.
 
+``relative`` mode (the selected configuration) uses the axis sums but
+orders them as (served axis, waiting axis), replaces the phase by its role
+inside its axis (0 through, 1/3 yellow, 2 protected left) and turns the two
+actions into hold/switch. A north-south state and its east-west mirror image
+share one table entry, so the agent cannot ignore one road; it requires
+``allowed_phases: [0, 4]``.
+
 ``axis`` mode keeps the table small (7 levels -> 7**2 * 8 = 392 S0 states)
 so it is visited densely; ``approach`` mode with 5 levels allows up to
 5**4 * 8 = 5,000 S0 states. Only visited states are stored.
@@ -60,6 +67,13 @@ from src.reinforcement.environment import GREEN_PHASES, Observation, load_rl_con
 
 CHECKPOINT_NAME = "checkpoint.npz"
 SUPPORTED_STATES = ("S0", "S1")
+QUEUE_MODES = ("approach", "axis", "relative")
+# Through green of each axis; phases 0-3 belong to north-south, 4-7 to east-west.
+THROUGH_GREEN = {"NS": 0, "EW": 4}
+
+
+def axis_of_phase(phase: int) -> str:
+    return "NS" if int(phase) < 4 else "EW"
 
 DEFAULTS: dict[str, Any] = {
     "state": "S0",
@@ -98,8 +112,8 @@ class QLearningAgent:
         self.epsilon_end = float(params["epsilon_end"])
         self.epsilon_decay = float(params["epsilon_decay"])
         self.queue_mode = str(params["queue_mode"]).lower()
-        if self.queue_mode not in ("approach", "axis"):
-            raise ValueError("queue_mode must be 'approach' or 'axis'")
+        if self.queue_mode not in QUEUE_MODES:
+            raise ValueError(f"queue_mode must be one of {QUEUE_MODES}")
         self.queue_bins = [float(edge) for edge in params["queue_bins"]]
         self.time_bins = [float(edge) for edge in params["time_bins"]]
         self.seed = int(params["seed"])
@@ -115,6 +129,8 @@ class QLearningAgent:
             raise ValueError("allowed_phases must be a non-empty list without duplicates")
         if any(phase not in GREEN_PHASES for phase in self.allowed_phases):
             raise ValueError(f"allowed_phases must be drawn from {GREEN_PHASES}")
+        if self.queue_mode == "relative" and set(self.allowed_phases) != set(THROUGH_GREEN.values()):
+            raise ValueError("queue_mode 'relative' uses hold/switch actions and needs allowed_phases [0, 4]")
 
         # Reward weights and min_green default to the frozen environment
         # contract so the agent optimises exactly the reward the environment
@@ -152,7 +168,7 @@ class QLearningAgent:
     def act(self, observation: Observation) -> int:
         """Learn from the previous step, then return a green phase number."""
         state = self.discretise(observation)
-        hold = self.allowed_phases.index(int(observation.phase)) if self._must_hold(observation) else None
+        hold = self.action_for(int(observation.phase), observation) if self._must_hold(observation) else None
         if self.explore and self._previous is not None:
             self._update(self._previous, self.reward(observation), state, next_action=hold)
 
@@ -163,7 +179,26 @@ class QLearningAgent:
         else:
             action = self._select_action(state)
         self._previous = (state, self._executed_action(observation, action))
-        return self.allowed_phases[action]
+        return self.phase_for(action, observation)
+
+    def phase_for(self, action: int, observation: Observation) -> int:
+        """Contract green phase for an action index.
+
+        ``axis``/``approach``: index into ``allowed_phases``. ``relative``:
+        0 = hold the served axis, 1 = switch to the other axis, translated to
+        the through green of that axis (0 or 4).
+        """
+        if self.queue_mode != "relative":
+            return self.allowed_phases[action]
+        served = axis_of_phase(observation.phase)
+        target = served if action == 0 else ("EW" if served == "NS" else "NS")
+        return THROUGH_GREEN[target]
+
+    def action_for(self, phase: int, observation: Observation) -> int:
+        """Inverse of :meth:`phase_for` for an allowed green phase."""
+        if self.queue_mode != "relative":
+            return self.allowed_phases.index(int(phase))
+        return 0 if int(phase) == self.phase_for(0, observation) else 1
 
     def save(self, path: str | Path) -> Path:
         """Write the Q-table and configuration to ``<path>/checkpoint.npz``."""
@@ -228,7 +263,8 @@ class QLearningAgent:
 
     def _state_shape(self) -> tuple[int, ...]:
         queue_levels = len(self.queue_bins) + 1
-        shape = (queue_levels,) * (4 if self.queue_mode == "approach" else 2) + (8,)
+        phase_levels = 4 if self.queue_mode == "relative" else 8
+        shape = (queue_levels,) * (4 if self.queue_mode == "approach" else 2) + (phase_levels,)
         if self.state == "S1":
             shape += (len(self.time_bins) + 1,)
         return shape
@@ -236,11 +272,19 @@ class QLearningAgent:
     def discretise(self, observation: Observation) -> tuple[int, ...]:
         """Map an observation to a hashable tuple of bin indices."""
         queues = np.asarray(observation.queues, dtype=float)
-        if self.queue_mode == "axis":
+        phase = int(observation.phase)
+        if self.queue_mode in ("axis", "relative"):
             # Directions are ordered N, S, E, W: sum each axis.
             queues = np.array([queues[0] + queues[1], queues[2] + queues[3]])
+        if self.queue_mode == "relative":
+            # Axis-symmetric view: (served axis, waiting axis) and the phase's
+            # role inside its axis (0 through, 1/3 yellow, 2 protected left),
+            # so mirrored NS/EW situations share one table entry.
+            if axis_of_phase(phase) == "EW":
+                queues = queues[::-1]
+            phase = phase % 4
         queues = np.digitize(queues, self.queue_bins)
-        key = tuple(int(level) for level in queues) + (int(observation.phase),)
+        key = tuple(int(level) for level in queues) + (phase,)
         if self.state == "S1":
             key += (int(np.digitize(float(observation.time_in_phase), self.time_bins)),)
         return key
@@ -286,10 +330,10 @@ class QLearningAgent:
         current = int(observation.phase)
         if (
             current in self.allowed_phases
-            and self.allowed_phases[action] != current
+            and self.phase_for(action, observation) != current
             and float(observation.time_in_phase) < self.min_green
         ):
-            return self.allowed_phases.index(current)
+            return self.action_for(current, observation)
         return action
 
     def _must_hold(self, observation: Observation) -> bool:

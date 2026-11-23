@@ -38,7 +38,10 @@ q_learning:
   epsilon_start: 1.0
   epsilon_end: 0.01
   epsilon_decay: 0.99        # per episode; ~0.05 after 300 episodes
-  queue_mode: axis           # axis: (N+S, E+W) sums; approach: N, S, E, W
+  queue_mode: relative       # relative: (served axis, waiting axis) sums with
+                             # hold/switch actions, so mirrored NS/EW states
+                             # share one entry (selected: relative_hold30);
+                             # axis: (N+S, E+W) sums; approach: N, S, E, W
   queue_bins: [2, 4, 7, 11, 16, 25, 40, 60]  # halting vehicles -> 9 levels;
                              # 40/60 separate moderate from severe congestion
   time_bins: [10, 20, 40]    # seconds in phase, used by S1 only

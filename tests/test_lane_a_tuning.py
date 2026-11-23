@@ -97,6 +97,70 @@ def test_min_hold_round_trips_and_validates(tmp_path) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Q-Learning relative (axis-symmetric) state
+# ---------------------------------------------------------------------------
+def relative_agent(**overrides) -> QLearningAgent:
+    params = {"queue_mode": "relative", "queue_bins": [2, 4, 7, 11, 16, 25, 40, 60], "min_hold": 0}
+    params.update(overrides)
+    return agent(**params)
+
+
+def test_relative_state_maps_mirrored_situations_to_one_key() -> None:
+    learner = relative_agent()
+    # NS green, NS queue 2, EW queue 16  vs  EW green, EW queue 2, NS queue 16.
+    ns_served = observation(phase=0, time_in_phase=12.0, queues=(1, 1, 8, 8))
+    ew_served = observation(phase=4, time_in_phase=12.0, queues=(8, 8, 1, 1))
+    assert learner.discretise(ns_served) == learner.discretise(ew_served)
+    # (served level, waiting level, phase role, time bin)
+    assert learner.discretise(ns_served) == (1, 5, 0, 1)
+    # The protected left of either axis has role 2.
+    assert learner.discretise(observation(phase=6, queues=(8, 8, 1, 1)))[2] == 2
+
+
+def test_relative_actions_translate_to_contract_phases() -> None:
+    learner = relative_agent()
+    ns, ew = observation(phase=0), observation(phase=4)
+    assert (learner.phase_for(0, ns), learner.phase_for(1, ns)) == (0, 4)
+    assert (learner.phase_for(0, ew), learner.phase_for(1, ew)) == (4, 0)
+    assert learner.action_for(4, ew) == 0 and learner.action_for(0, ew) == 1
+    # Mid-clearance on the NS left (phase 2): hold = NS through, switch = EW.
+    assert learner.phase_for(1, observation(phase=2)) == 4
+
+
+def test_relative_greedy_policy_is_shared_across_axes() -> None:
+    learner = relative_agent(epsilon_start=0.0, epsilon_end=0.0)
+    learner.explore = False
+    ns_served = observation(phase=0, time_in_phase=40.0, queues=(0, 0, 9, 9))
+    learner.q_table[learner.discretise(ns_served)] = np.array([-5.0, 0.0])  # switch is better
+    ew_served = observation(phase=4, time_in_phase=40.0, queues=(9, 9, 0, 0))
+    assert learner.act(ns_served) == 4
+    assert learner.act(ew_served) == 0  # same entry, mirrored decision
+
+
+def test_relative_executed_action_and_hold_use_hold_index() -> None:
+    learner = relative_agent(min_hold=30)
+    learner.reset()
+    young = observation(phase=4, time_in_phase=3.0)
+    assert learner.act(young) == 4
+    assert learner._previous[1] == 0  # forced hold credited as "hold"
+    early = relative_agent(epsilon_start=0.0, epsilon_end=0.0)
+    early.q_table[early.discretise(young)] = np.array([-1.0, 0.0])  # wants to switch
+    early.act(young)
+    assert early._previous[1] == 0  # before min_green the env keeps the green
+
+
+def test_relative_mode_requires_through_greens_and_round_trips(tmp_path) -> None:
+    with pytest.raises(ValueError):
+        QLearningAgent({"queue_mode": "relative", "allowed_phases": [0, 2, 4, 6]})
+    learner = relative_agent()
+    learner.reset()
+    learner.act(observation())
+    restored = QLearningAgent.load(learner.save(tmp_path))
+    assert restored.queue_mode == "relative"
+    assert restored.q_table.keys() == learner.q_table.keys()
+
+
+# ---------------------------------------------------------------------------
 # Sweep config
 # ---------------------------------------------------------------------------
 def test_variant_overrides_only_the_q_learning_block() -> None:

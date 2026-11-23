@@ -52,3 +52,14 @@ variants:
     params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 1.0, reward_beta: 0.3}
   wide_hold30_waiting_only:
     params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 0.0, reward_beta: 0.1}
+  # Stage 4: state-representation ablation on the tuned configuration
+  # (PLAN 8.9). wide_hold30 itself is the S1 + axis row.
+  tuned_s0:
+    params: {queue_bins: *wide_bins, min_hold: 30, state: S0}
+  tuned_s1_approach:
+    params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: approach}
+  # Stage 4: axis-symmetric state (served axis, waiting axis; hold/switch),
+  # motivated by the perturbation test showing the tuned agent ignores the
+  # N+S queue. Same algorithm, reward and hyper-parameters as wide_hold30.
+  relative_hold30:
+    params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: relative}

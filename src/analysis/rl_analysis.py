@@ -208,7 +208,7 @@ def greedy_phase(agent: Any, observation: Observation) -> int | None:
     values = agent.q_table.get(agent.discretise(observation))
     if values is None:
         return None
-    return int(agent.allowed_phases[int(np.argmax(values))])
+    return int(agent.phase_for(int(np.argmax(values)), observation))
 
 
 def perturb(observation: Observation, donor: Observation, field: str) -> Observation:

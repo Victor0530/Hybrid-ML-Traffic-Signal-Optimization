@@ -226,24 +226,35 @@ rows of each scenario. Reference = trained on all five.
 | `src/analysis/rl_analysis.py` | New: interpretability, recovery time, paired statistics |
 | `src/analysis/ridge_robustness.py` | New: Ridge error analysis and cross-distribution robustness |
 | `configs/sl.yaml` | `models.ridge.grid` added (lane A's own block) |
-| `tests/test_lane_a_tuning.py` | New: 13 tests for `min_hold` and the three new scripts |
+| `tests/test_lane_a_tuning.py` | New: 18 tests for `min_hold`, the relative state and the three new scripts |
 
 ### Design
 
-- **State (S1).** Queues summed per axis, N+S and E+W (`queue_mode: axis`),
-  binned at `[2, 4, 7, 11, 16, 25, 40, 60]` (9 levels each; the hand-back
-  version stopped at 25, which saturated under `high`); the current phase (0–7);
-  and `time_in_phase` binned at `[10, 20, 40]` s. The time bin is what lets
+**Selected configuration: `relative_hold30`** (the current `q_learning:`
+block). It was chosen over the axis state `wide_hold30` for reliability: it
+beats fixed-time in every scenario, significantly (p = 0.001), with a small
+spread across training seeds. The axis state has the larger mean gain, but
+that gain comes almost entirely from `uneven` and is not significant. The
+evidence is in the "Iteration: axis-symmetric state" section.
+
+- **State (S1, axis-symmetric).** Queues summed per axis and expressed
+  relative to the signal (`queue_mode: relative`): the *served* axis and the
+  *waiting* axis, binned at `[2, 4, 7, 11, 16, 25, 40, 60]` (9 levels each;
+  the hand-back version stopped at 25, which saturated under `high`); the
+  phase's role inside its axis (through / yellow / protected left); and
+  `time_in_phase` binned at `[10, 20, 40]` s. A north-south situation and its
+  east-west mirror image share one Q-table entry. The time bin is what lets
   the agent hold a green: since contract-v2 every through-to-through switch
   costs 12 s of clearance (yellow 3 s + protected left 6 s + yellow 3 s), and
   S0 cannot tell a fresh green from one held for a minute.
-  `queue_mode: approach` and S0 remain available for the ablation; S2 is
-  rejected because it belongs to the hybrid stage.
-- **Actions.** `allowed_phases: [0, 4]`, so each decision is "hold or switch
-  axis". The environment already runs the protected-left flush on every
-  switch, so choosing phases 2 or 6 directly only wastes 15 s decisions.
-  This is an algorithm-specific adaptation (PLAN §8.5); the agent still
-  returns contract phase numbers.
+  `queue_mode: axis` / `approach` and S0 remain available for the ablation;
+  S2 is rejected because it belongs to the hybrid stage.
+- **Actions.** `allowed_phases: [0, 4]`; in relative mode the two actions
+  are *hold* and *switch*, translated to the through green of the served or
+  the other axis. The environment already runs the protected-left flush on
+  every switch, so choosing phases 2 or 6 directly only wastes 15 s
+  decisions. This is an algorithm-specific adaptation (PLAN §8.5); the agent
+  still returns contract phase numbers 0/4.
 - **Learning inside `act()`.** `src.reinforcement.train` calls only
   `agent.act(observation)` and never passes the reward back. The agent
   recomputes the step reward from the new observation with the contract
@@ -271,7 +282,7 @@ rows of each scenario. Reference = trained on all five.
 - **Checkpoint.** `models/rl/q_learning/<scenario>_seed<seed>/checkpoint.npz`
   holds the Q-table, config, ε and counters.
 
-### Reproduce (tuned configuration, current `q_learning:` block)
+### Reproduce (selected configuration `relative_hold30`, current `q_learning:` block)
 
 ```powershell
 foreach ($s in 42, 542, 1042) {
@@ -284,8 +295,10 @@ python -m src.reinforcement.evaluate --agent fixed
 Training seeds 42, 542 and 1042 are 500 apart, so their episode seeds
 (`seed + 1000 + episode`, 400 episodes) never overlap. They give
 independent training runs, unlike the earlier 42/43/44 (caveat below).
-Training seed 1042 is the median run and is the checkpoint used for the
-diagnostics.
+Expected all-run mean queue: 15.50 / 14.79 / 15.66. Training seed 42 is the
+median run of the selected configuration. (For the axis state `wide_hold30`,
+the median run is training seed 1042; its diagnostics sections below use
+that seed.)
 
 The hand-back (pre-tuning) configuration is the `base` variant in
 `configs/q_learning_sweep.yaml`. Its results are in the next section, kept
@@ -355,6 +368,32 @@ executed action gives the largest single gain (46.2 → 30.0).
 
 Earlier results on the contract-v1 environment were dominated by the v1
 junction deadlock (§3) and are superseded.
+
+**Repeated on the tuned configuration** (PLAN §8.9). The ablation above uses
+the hand-back settings, so it was re-run with the tuned settings (bins to
+60, `min_hold: 30`, actions 0/4) and three independent training seeds.
+Only the state changes between rows.
+
+```powershell
+python -m src.analysis.q_learning_sweep --variants tuned_s0 tuned_s1_approach relative_hold30 --seeds 42 542 1042 --workers 9
+```
+
+| State (tuned settings) | low | medium | high | uneven | changing | all queue (± sd over seeds) | all waiting (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| S0, axis | 5.0 | 12.4 | 26.3 | 26.6 | 24.6 | 19.0 ± 6.1 | 801 |
+| S1, approach | 7.5 | 12.6 | 21.5 | 32.4 | 18.3 | 18.5 ± 1.3 | 524 |
+| **S1, axis (`wide_hold30`)** | 7.4 | 12.6 | 20.1 | 13.1 | 18.3 | **14.3 ± 1.6** | **308** |
+| S1, relative (axis-symmetric, below) | 6.0 | 12.4 | 17.4 | 22.6 | 18.2 | 15.3 ± **0.5** | 328 |
+| Fixed-time (reference) | 6.6 | 13.8 | 17.6 | 29.2 | 19.2 | 17.3 | 352 |
+
+- **S1 adds value with the tuned settings too.** S0 is worse on average
+  (19.0 vs 14.3) and unstable: training seed 42 gave 26.0, the others about
+  15.5. Waiting under S0 reaches 1,612 s on `high` and 1,600 s on
+  `changing`. Even with an enforced 30 s hold, the agent needs to know how
+  long the current green has run.
+- Axis sums still beat per-approach queues (14.3 vs 18.5). The per-approach
+  table is larger and is visited too sparsely in 400 episodes, which shows
+  most on `uneven` (32.4).
 
 ### Training-seed variance of the hand-back agent
 
@@ -484,7 +523,7 @@ configuration: `wide_hold30`**, now in `configs/rl_agents.yaml`. Its
 3-seed mean per scenario is low 7.4, medium 12.6, high 20.1, uneven 13.1,
 changing 18.3.
 
-### Tuned agent vs fixed-time: paired statistics (PLAN §10.6)
+### Axis-state agent (`wide_hold30`) vs fixed-time: paired statistics (PLAN §10.6)
 
 ```powershell
 python -m src.analysis.rl_analysis paired --a <q_learning eval.csv> --b <fixed eval.csv> --label <name>
@@ -524,7 +563,7 @@ Per scenario (mean of the 3 training seeds, queue diff):
   than needed but keeps every red short). A hold that depends on demand,
   or shorter holds at low demand, would be the next thing to try.
 
-### Behaviour diagnostics of the tuned agent (training seed 1042)
+### Behaviour diagnostics of the axis-state agent `wide_hold30` (training seed 1042)
 
 ```powershell
 python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\q_learning\medium_seed1042 --output-dir results/rl/diagnostics/tuned
@@ -558,7 +597,7 @@ python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\
 - Reward balance: the waiting term is 1.8–2.5 times the queue term. It
   weighs more but does not swamp it (see the sensitivity below).
 
-### Interpretability (PLAN §7.7, training seed 1042)
+### Interpretability of the axis-state agent `wide_hold30` (PLAN §7.7, training seed 1042)
 
 ```powershell
 python -m src.analysis.rl_analysis trace --agent q_learning --checkpoint models\rl\q_learning\medium_seed1042 --label q_learning_tuned
@@ -598,7 +637,103 @@ switch well enough. This is a concrete weakness and a reason the agent may
 not generalise to an unseen imbalance pattern (for example south-heavy).
 Proposed fix: an axis-symmetric state (served-axis queue, other-axis queue
 instead of N+S, E+W), which halves the table and forces both axes to be
-used. That is a design change for the next iteration, not done here.
+used. That iteration is the next section.
+
+### Iteration: axis-symmetric ("relative") state
+
+`queue_mode: relative` in `src/reinforcement/q_learning.py`. The state
+becomes (served-axis queue level, waiting-axis queue level, phase role
+inside its axis — through / yellow / protected left — and time-in-phase
+level), and the two actions become *hold* and *switch*, translated back to
+the contract phases 0/4. A north-south situation and its east-west mirror
+image now share one Q-table entry. Algorithm, reward, bins, `min_hold` and
+training are identical to `wide_hold30`; only the representation changes.
+Variant `relative_hold30`, training seeds 42/542/1042.
+
+**Did it fix the asymmetry?** Perturbation test, training seed 42 (median):
+
+| Input swapped | `wide_hold30` (axis) | `relative_hold30` |
+|---|---:|---:|
+| phase | 0.40 | 0.40 |
+| time in phase | 0.31 | 0.33 |
+| E+W queue | 0.10 | 0.08 |
+| **N+S queue** | **0.01** | **0.08** |
+
+Yes. The policy now reacts to both queues about equally, in every
+scenario (N+S 0.05–0.10, E+W 0.06–0.10).
+
+**Traffic outcome.** Mean of the 3 training seeds vs fixed-time, paired over
+the 20 validation cells:
+
+| Agent | Queue diff [95% CI] | Wilcoxon p | Cells better | Waiting diff (s) [95% CI] | Seed spread (queue sd) |
+|---|---|---:|---:|---|---:|
+| `wide_hold30` (axis) | −2.98 [−6.19, −0.32] | 0.31 | 12/20 | −44 [−110, +13] | 1.6 |
+| `relative_hold30` | −1.96 [−3.12, −0.93] | **0.001** | **17/20** | −24 [−62, +19] | **0.5** |
+
+| Scenario (queue diff vs fixed) | low | medium | high | uneven | changing |
+|---|---:|---:|---:|---:|---:|
+| `wide_hold30` | +0.84 | −1.13 | +2.46 | −16.13 | −0.95 |
+| `relative_hold30` | **−0.53** | −1.41 | **−0.21** | −6.66 | −0.97 |
+
+- **`relative` beats fixed-time on queue in every scenario** and gives
+  a significant improvement (p = 0.001, 17/20 cells). Its three training
+  seeds agree closely (15.5 / 14.8 / 15.7). The axis agent wins more on
+  average, but almost entirely through `uneven`; it loses on `low` and
+  `high`, and depends on the training seed (13.2 / 16.2 / 13.5).
+- **The trade-off is `uneven`** (22.6 vs 13.1 queue). The symmetric state
+  cannot tell *which* axis is which, so it cannot learn "north is always
+  heavy". The axis agent's big `uneven` win came from exactly that
+  asymmetry, the same property that made it ignore the N+S queue elsewhere.
+- Weak points of the relative agent (training seed 42): mean waiting on
+  `changing` is higher than fixed-time (+94 s, not significant). Recovery
+  after the 2,700 s drop is 315–660 s (fixed-time 285–330 s). After 30 s
+  it sometimes switches away from the longer queue (P(switch) 0.64–0.67
+  when the served axis is 5+ vehicles longer): residual inefficiencies.
+- **Interpretation for the report:** the representation decides *what kind*
+  of controller is learned. The axis state gives a specialist that exploits
+  a demand pattern it has seen. The symmetric state gives a generalist that
+  is consistently, if modestly, better than fixed-time and treats both
+  roads alike.
+**Behaviour diagnostics of the selected agent** (training seed 42, mean
+over evaluation seeds 42–45):
+
+```powershell
+python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\q_learning_sweep\relative_hold30_seed42\q_learning\medium_seed42 --output-dir results/rl/diagnostics/relative
+```
+
+| Metric | Agent | low | medium | high | uneven | changing |
+|---|---|---:|---:|---:|---:|---:|
+| Axis switches per hour | Relative | 73 | 79 | 78 | 76 | 73 |
+| | Fixed-time | 79 | 79 | 79 | 79 | 79 |
+| Mean axis green (s) | Relative | 49 | 45 | 45 | 47 | 49 |
+| Wasted-green share | Relative | 0.71 | 0.66 | 0.54 | 0.41 | 0.52 |
+| | Fixed-time | 0.75 | 0.67 | 0.53 | 0.42 | 0.54 |
+| Longest axis red (s) | Relative | 98 | 60 | 79 | 116 | **195** |
+| | Fixed-time | 60 | 60 | 60 | 60 | 60 |
+| Max waiting, worst approach (s) | Relative | 275 | 231 | 389 | 1,294 (N) | **5,516** |
+| | Fixed-time | 199 | 350 | 439 | 2,531 (N) | 919 |
+| Reward terms, queue / waiting | Relative | 5.4 / 9.2 | 12.3 / 20.8 | 16.6 / 30.8 | 23.0 / 45.7 | 19.9 / 69.6 |
+
+- Rhythm and wasted green are almost identical to fixed-time: the gain
+  comes from *when* it switches, not from switching more.
+- Peak waiting on the worst approach is lower than fixed-time on medium,
+  high and uneven.
+- **Starvation during the `changing` peak is the selected agent's main
+  weakness.** One axis can be held red for up to 195 s, and the worst
+  approach's summed waiting peaks at about 5,500 s (fixed-time 919 s). It is
+  the same episode-level weakness as its slow recovery (below). The mean
+  queue on `changing` is still slightly below fixed-time, so this is about
+  fairness and peaks, not the average. A maximum-red guard (force a
+  switch when the waiting axis has been red for N seconds), or the S2
+  demand forecast, are the obvious remedies for the next stage.
+
+- **Selection: `relative_hold30`.** The choice weighs reliability and
+  generalisation over average gain: it improves on fixed-time in all five
+  scenarios, the gain is significant, it does not depend on the training
+  seed, and it uses both roads. Mean waiting is slightly higher than the
+  axis agent's (328 vs 308 s), but that gap comes from `uneven` (+180 s) and
+  `changing` (+73 s). Averaged over the four scenarios other than `uneven`,
+  the relative agent waits less (297 vs 317 s).
 
 ### Recovery after the demand drop (PLAN §7.11 / §10.2)
 
@@ -608,38 +743,51 @@ recovered = the 60 s rolling mean is back at or below baseline × 1.1 + 1.
 
 | Controller | Baseline queue | Peak queue (1,800–2,700 s) | Mean queue in peak | Recovery time (s), seeds 42/43/44/45 | Mean |
 |---|---:|---:|---:|---|---:|
-| Tuned Q-Learning | 8.2 | 68–89 | 37.8 | 300 / 315 / 315 / 345 | 319 |
+| **Selected `relative_hold30`** (training seed 42) | 7.5 | 73–115 | 39.6 | 540 / 660 / 345 / 315 | 465 |
+| Axis state `wide_hold30` (training seed 1042) | 8.2 | 68–89 | 37.8 | 300 / 315 / 315 / 345 | 319 |
 | Fixed-time | 9.4 | 69–70 | 40.1 | 285 / 330 / 330 / 330 | 319 |
 
-Both controllers take about 5 minutes to clear the peak backlog. The tuned
-agent runs a lower queue before and during the peak, but recovers no faster.
-It has no notion of the demand change: the S2 state, with SL predictions,
-is exactly the hybrid-stage test of whether foresight shortens this.
+```powershell
+python -m src.analysis.rl_analysis trace --agent q_learning --checkpoint models\rl\q_learning_sweep\relative_hold30_seed42\q_learning\medium_seed42 --label q_learning_relative
+```
 
-### Reward-weight sensitivity (PLAN §8.8, `wide_hold30`, training seed 42)
+The axis agent and fixed-time both take about 5 minutes to clear the peak
+backlog. **The selected relative agent recovers more slowly and less
+predictably** (315–660 s, mean 465 s). It runs the lowest queue before the
+peak (7.5), but builds a higher peak (up to 115) on two seeds. This is its
+main weakness and should be stated in the report. None of the controllers
+has any notion of the demand change; the S2 state, with SL predictions, is
+exactly the hybrid-stage test of whether foresight shortens recovery.
+
+### Reward-weight sensitivity (PLAN §8.8, `wide_hold30`, training seeds 42/542/1042)
 
 ```powershell
-python -m src.analysis.q_learning_sweep --variants wide_hold30_queue_only wide_hold30_beta03 wide_hold30_waiting_only --seeds 42 --workers 3
+python -m src.analysis.q_learning_sweep --variants wide_hold30_queue_only wide_hold30_beta03 wide_hold30_waiting_only --seeds 42 542 1042 --workers 9
 ```
 
 The agent learns from the weights shown. The environment, the reported
 reward and every traffic metric keep the frozen definition (α = 1, β = 0.1),
-so the rows compare traffic outcomes, not rewards.
+so the rows compare traffic outcomes, not rewards. Mean of three training
+seeds:
 
-| Learning reward | low | medium | high | uneven | changing | all queue | all waiting (s) |
+| Learning reward | low | medium | high | uneven | changing | all queue (± sd) | all waiting (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **α=1, β=0.1 (contract)** | 6.7 | 12.4 | 17.0 | 12.0 | 18.0 | **13.2** | **262** |
-| α=1, β=0.3 | 7.4 | 12.7 | 24.6 | 23.6 | 18.4 | 17.3 | 385 |
-| α=0, β=0.1 (waiting only) | 8.9 | 12.4 | 20.9 | 22.2 | 21.0 | 17.1 | 402 |
-| α=1, β=0 (queue only) | 7.6 | 19.8 | 62.7 | 24.2 | 26.3 | 28.1 | 1,101 |
+| **α=1, β=0.1 (contract)** | 7.4 | 12.6 | 20.1 | 13.1 | 18.3 | **14.3 ± 1.6** | **308** |
+| α=0, β=0.1 (waiting only) | 8.8 | 12.5 | 20.2 | 18.7 | 22.7 | 16.6 ± 0.5 | 418 |
+| α=1, β=0.3 | 9.2 | 13.7 | 23.6 | 21.0 | 23.5 | 18.2 ± 2.7 | 488 |
+| α=1, β=0 (queue only) | 8.5 | 17.1 | 56.0 | 19.9 | 26.7 | 25.6 ± 4.4 | 1,659 |
 
-- The contract weights are the best of the four, on queue *and* waiting.
+- The contract weights are the best of the four on queue *and* waiting,
+  and this holds for the 3-seed means. The single-seed run had suggested
+  the same ranking.
 - **Dropping the waiting term is harmful:** the queue-only agent lets
-  waiting explode under `high` (3,066 s mean waiting total against 317 s),
-  so β is what prevents starvation. A larger β (0.3) or waiting-only reward
-  is also worse, so the balance matters.
-- Caveat: one training seed per row. The stage-2 spread (±1.6 queue) is
-  smaller than these gaps except for the β=0.3 / waiting-only pair.
+  waiting explode under `high` (5,876 s mean waiting total against 406 s),
+  so β is what prevents starvation. A larger β (0.3) or a waiting-only
+  reward is also worse, so the balance matters.
+- The contract weights give the lowest queue for every training seed
+  (13.2 / 16.2 / 13.5, against waiting-only 17.1 / 16.7 / 16.0), so the
+  conclusion does not rest on one lucky seed. The margin over waiting-only
+  is small for seed 542 (16.2 vs 16.7).
 
 ### Not done yet (needs integration or a later stage)
 
@@ -647,9 +795,8 @@ so the rows compare traffic outcomes, not rewards.
   is selected against lane D's DQN / Double DQN.
 - The S2 (hybrid) state, which needs the selected SL model and the online
   feature buffer (HYB-1).
-- Design follow-ups the analysis points to, not run: an axis-symmetric state,
-  a demand-dependent hold, and more independent training seeds to tighten
-  the 3-seed spread.
+- Design follow-ups the analysis points to, not run: a demand-dependent
+  hold, and more independent training seeds.
 
 ---
 
@@ -688,6 +835,6 @@ read from the frozen `rl.yaml`, so agent and environment rewards always match.
 python -m pytest -q
 ```
 
-Expected on `lane-a` (contract-v2 base): 95 passed, which is the 61
+Expected on `lane-a` (contract-v2 base): 100 passed, which is the 61
 contract-v2 tests plus the 16 Q-Learning tests, the 5 analysis tests and
-the 13 tuning/analysis tests in `tests/test_lane_a_tuning.py`.
+the 18 tuning/analysis tests in `tests/test_lane_a_tuning.py`.
