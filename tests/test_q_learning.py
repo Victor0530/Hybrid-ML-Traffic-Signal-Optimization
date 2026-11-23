@@ -78,6 +78,34 @@ def test_act_returns_a_green_phase_number() -> None:
         assert agent.act(observation()) in GREEN_PHASES
 
 
+def test_allowed_phases_restrict_actions_and_table_width() -> None:
+    agent = QLearningAgent({"allowed_phases": [0, 4], "seed": 5})
+    agent.reset()
+    for _ in range(30):
+        assert agent.act(observation()) in (0, 4)
+    assert all(values.shape == (2,) for values in agent.q_table.values())
+
+
+def test_invalid_allowed_phases_are_rejected() -> None:
+    with pytest.raises(ValueError):
+        QLearningAgent({"allowed_phases": [0, 1]})  # 1 is a yellow phase
+    with pytest.raises(ValueError):
+        QLearningAgent({"allowed_phases": [0, 0]})
+
+
+def test_switch_before_min_green_is_credited_as_hold() -> None:
+    agent = greedy_agent(allowed_phases=[0, 4], min_green=5)
+    # Phase 0 has run 3 s: a request for 4 is ignored by the environment.
+    early = observation(phase=0, time_in_phase=3.0)
+    assert agent._executed_action(early, 1) == 0
+    # After min_green the request is executed as chosen.
+    late = observation(phase=0, time_in_phase=12.0)
+    assert agent._executed_action(late, 1) == 1
+    # A phase outside allowed_phases (e.g. a forced left green) is left alone.
+    forced = observation(phase=2, time_in_phase=3.0)
+    assert agent._executed_action(forced, 1) == 1
+
+
 def test_td_update_matches_formula() -> None:
     agent = greedy_agent()
     agent.reset()

@@ -28,7 +28,11 @@ training:
 # Lane A: tabular Q-Learning (src/reinforcement/q_learning.py).
 # Reward weights are read from the frozen configs/rl.yaml reward block.
 q_learning:
-  state: S0                  # S0 or S1; S2 belongs to the hybrid stage
+  state: S1                  # S0 or S1; S2 belongs to the hybrid stage.
+                             # S1's time-in-phase bin lets the agent hold a
+                             # green against the 12 s clearance cost.
+  allowed_phases: [0, 4]     # hold-or-switch between the through greens; the
+                             # environment runs the left flush on each switch
   learning_rate: 0.1         # tabular TD step size (rl.yaml's 0.001 is for DQN)
   gamma: 0.95
   epsilon_start: 1.0

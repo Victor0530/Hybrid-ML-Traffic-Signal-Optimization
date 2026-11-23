@@ -20,8 +20,13 @@ The last transition of each episode has no next call to ``act`` and is
 dropped by ``reset``. Episodes end on a time limit (truncation), so no
 transition is ever treated as terminal.
 
-Actions are returned as green phase **numbers** from ``GREEN_PHASES``
-(0, 2, 4, 6) because ``TrafficEnvironment.step`` validates phase numbers.
+Actions are returned as green phase **numbers** (0, 2, 4, 6) because
+``TrafficEnvironment.step`` validates phase numbers. ``allowed_phases`` can
+restrict the agent to a subset, e.g. ``[0, 4]``: since contract-v2 the
+environment runs the protected-left flush on every through-to-through switch,
+so the agent only decides "hold or switch axis". When a switch is requested
+before ``min_green`` the environment keeps the current green, and the TD
+update is credited to that executed action, not the ignored request.
 
 State discretisation
 --------------------
@@ -59,6 +64,7 @@ DEFAULTS: dict[str, Any] = {
     "queue_mode": "axis",
     "queue_bins": [2, 4, 7, 11, 16, 25],
     "time_bins": [10, 20, 40],
+    "allowed_phases": list(GREEN_PHASES),
     "seed": 42,
 }
 
@@ -96,15 +102,23 @@ class QLearningAgent:
         if self.queue_bins != sorted(self.queue_bins) or self.time_bins != sorted(self.time_bins):
             raise ValueError("queue_bins and time_bins must be ascending")
 
-        # Reward weights default to the frozen environment contract so the
-        # agent optimises exactly the reward the environment reports.
-        reward = (load_rl_config().get("reward") or {}) if (
-            "reward_alpha" not in params or "reward_beta" not in params
-        ) else {}
+        self.allowed_phases = tuple(int(phase) for phase in params["allowed_phases"])
+        if not self.allowed_phases or len(set(self.allowed_phases)) != len(self.allowed_phases):
+            raise ValueError("allowed_phases must be a non-empty list without duplicates")
+        if any(phase not in GREEN_PHASES for phase in self.allowed_phases):
+            raise ValueError(f"allowed_phases must be drawn from {GREEN_PHASES}")
+
+        # Reward weights and min_green default to the frozen environment
+        # contract so the agent optimises exactly the reward the environment
+        # reports and knows when the environment ignores a switch.
+        contract = load_rl_config()
+        reward = contract.get("reward") or {}
+        environment = contract.get("environment") or {}
         self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
         self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
+        self.min_green = float(params.get("min_green", environment.get("min_green", 5)))
 
-        self.n_actions = len(GREEN_PHASES)
+        self.n_actions = len(self.allowed_phases)
         self.q_table: dict[tuple[int, ...], np.ndarray] = {}
         self.epsilon = self.epsilon_start
         self.explore = True
@@ -131,8 +145,8 @@ class QLearningAgent:
             self._update(self._previous, self.reward(observation), state)
 
         action = self._select_action(state)
-        self._previous = (state, action)
-        return GREEN_PHASES[action]
+        self._previous = (state, self._executed_action(observation, action))
+        return self.allowed_phases[action]
 
     def save(self, path: str | Path) -> Path:
         """Write the Q-table and configuration to ``<path>/checkpoint.npz``."""
@@ -187,6 +201,8 @@ class QLearningAgent:
             "queue_mode": self.queue_mode,
             "queue_bins": self.queue_bins,
             "time_bins": self.time_bins,
+            "allowed_phases": list(self.allowed_phases),
+            "min_green": self.min_green,
             "reward_alpha": self.reward_alpha,
             "reward_beta": self.reward_beta,
             "seed": self.seed,
@@ -236,6 +252,23 @@ class QLearningAgent:
         target = reward + self.gamma * float(np.max(self.q_values(next_state)))
         values[action] += self.learning_rate * (target - values[action])
         self.updates += 1
+
+    def _executed_action(self, observation: Observation, action: int) -> int:
+        """Index of the action the environment will actually execute.
+
+        The environment ignores a switch requested before ``min_green`` has
+        elapsed and keeps the current green. Crediting the TD update to the
+        ignored request would teach the agent about an action that never
+        happened, so the kept phase is recorded instead.
+        """
+        current = int(observation.phase)
+        if (
+            current in self.allowed_phases
+            and self.allowed_phases[action] != current
+            and float(observation.time_in_phase) < self.min_green
+        ):
+            return self.allowed_phases.index(current)
+        return action
 
     def _select_action(self, state: tuple[int, ...]) -> int:
         if self.explore and self._rng.random() < self.epsilon:
