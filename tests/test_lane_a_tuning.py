@@ -161,6 +161,50 @@ def test_relative_mode_requires_through_greens_and_round_trips(tmp_path) -> None
 
 
 # ---------------------------------------------------------------------------
+# Q-Learning max_red
+# ---------------------------------------------------------------------------
+def test_max_red_forces_a_switch_once_the_waiting_axis_is_red_too_long() -> None:
+    learner = relative_agent(epsilon_start=0.0, epsilon_end=0.0, max_red=90, min_hold=30)
+    learner.reset()
+    learner.explore = False
+    # NS takes the right of way at t=0; greedy policy would always hold.
+    for time, tip in [(0.0, 0.0), (15.0, 15.0), (30.0, 30.0), (75.0, 75.0)]:
+        obs = observation(phase=0, time_in_phase=tip, time=time)
+        learner.q_table[learner.discretise(obs)] = np.array([0.0, -9.0])
+        assert learner.act(obs) == 0
+    late = observation(phase=0, time_in_phase=90.0, time=90.0)
+    learner.q_table[learner.discretise(late)] = np.array([0.0, -9.0])
+    assert learner.waiting_red_seconds(late) == pytest.approx(90.0)
+    assert learner.act(late) == 4  # forced, despite preferring hold
+
+
+def test_max_red_clock_restarts_when_the_other_axis_is_served() -> None:
+    learner = relative_agent(max_red=60)
+    learner.reset()
+    learner.act(observation(phase=0, time=0.0))
+    learner.act(observation(phase=1, time=50.0))  # NS clearance: EW still red
+    assert learner.waiting_red_seconds(observation(phase=2, time=56.0)) == pytest.approx(56.0)
+    learner.act(observation(phase=4, time=62.0, time_in_phase=0.0))
+    assert learner.waiting_red_seconds(observation(phase=4, time=80.0)) == pytest.approx(18.0)
+    learner.reset()
+    learner.act(observation(phase=4, time=500.0))
+    assert learner.waiting_red_seconds(observation(phase=4, time=510.0)) == pytest.approx(10.0)
+
+
+def test_max_red_waits_for_min_green_and_defaults_off(tmp_path) -> None:
+    learner = relative_agent(max_red=30)
+    learner.reset()
+    learner.act(observation(phase=0, time=0.0))
+    # Red for 40 s, but the current green is only 3 s old: env would ignore a switch.
+    assert learner._forced_action(observation(phase=0, time=40.0, time_in_phase=3.0)) is None
+    assert learner._forced_action(observation(phase=0, time=40.0, time_in_phase=10.0)) == 1
+    assert QLearningAgent({}).max_red == 0
+    assert QLearningAgent.load(learner.save(tmp_path)).max_red == 30
+    with pytest.raises(ValueError):
+        relative_agent(max_red=-5)
+
+
+# ---------------------------------------------------------------------------
 # Sweep config
 # ---------------------------------------------------------------------------
 def test_variant_overrides_only_the_q_learning_block() -> None:

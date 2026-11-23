@@ -63,3 +63,11 @@ variants:
   # N+S queue. Same algorithm, reward and hyper-parameters as wide_hold30.
   relative_hold30:
     params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: relative}
+  # Stage 5: maximum-red guard on the selected configuration, motivated by
+  # the 195 s red / ~5,500 s waiting peak in the changing scenario.
+  relative_hold30_red90:
+    params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: relative, max_red: 90}
+  relative_hold30_red120:
+    params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: relative, max_red: 120}
+  relative_hold30_red150:
+    params: {queue_bins: *wide_bins, min_hold: 30, queue_mode: relative, max_red: 150}

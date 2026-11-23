@@ -87,6 +87,7 @@ DEFAULTS: dict[str, Any] = {
     "time_bins": [10, 20, 40],
     "allowed_phases": list(GREEN_PHASES),
     "min_hold": 0.0,  # seconds the agent keeps an allowed green before it may switch
+    "max_red": 0.0,  # seconds the waiting axis may stay red before a forced switch (0 = off)
     "seed": 42,
 }
 
@@ -144,6 +145,9 @@ class QLearningAgent:
         self.min_hold = float(params["min_hold"])
         if self.min_hold < 0:
             raise ValueError("min_hold must be non-negative")
+        self.max_red = float(params["max_red"])
+        if self.max_red < 0:
+            raise ValueError("max_red must be non-negative")
 
         self.n_actions = len(self.allowed_phases)
         self.q_table: dict[tuple[int, ...], np.ndarray] = {}
@@ -154,6 +158,8 @@ class QLearningAgent:
         self.unseen_greedy_states = 0
         self._rng = np.random.default_rng(self.seed)
         self._previous: tuple[tuple[int, ...], int] | None = None
+        self._served_axis: str | None = None
+        self._served_since = 0.0
 
     # ------------------------------------------------------------------
     # Harness interface
@@ -161,21 +167,23 @@ class QLearningAgent:
     def reset(self) -> None:
         """Start an episode: drop the pending transition and decay epsilon."""
         self._previous = None
+        self._served_axis = None
         if self.explore and self.episodes_seen > 0:
             self.epsilon = max(self.epsilon_end, self.epsilon * self.epsilon_decay)
         self.episodes_seen += 1
 
     def act(self, observation: Observation) -> int:
         """Learn from the previous step, then return a green phase number."""
+        self._track_served_axis(observation)
         state = self.discretise(observation)
-        hold = self.action_for(int(observation.phase), observation) if self._must_hold(observation) else None
+        forced = self._forced_action(observation)
         if self.explore and self._previous is not None:
-            self._update(self._previous, self.reward(observation), state, next_action=hold)
+            self._update(self._previous, self.reward(observation), state, next_action=forced)
 
-        if hold is not None:
-            # Agent-side minimum green: the only legal choice is to keep the
-            # current phase, so no exploration or greedy choice is made.
-            action = hold
+        if forced is not None:
+            # Agent-side rule (minimum hold or maximum red): only one action is
+            # legal, so no exploration or greedy choice is made.
+            action = forced
         else:
             action = self._select_action(state)
         self._previous = (state, self._executed_action(observation, action))
@@ -256,6 +264,7 @@ class QLearningAgent:
             "allowed_phases": list(self.allowed_phases),
             "min_green": self.min_green,
             "min_hold": self.min_hold,
+            "max_red": self.max_red,
             "reward_alpha": self.reward_alpha,
             "reward_beta": self.reward_beta,
             "seed": self.seed,
@@ -335,6 +344,48 @@ class QLearningAgent:
         ):
             return self.action_for(current, observation)
         return action
+
+    def _track_served_axis(self, observation: Observation) -> None:
+        """Remember when the currently served axis took the right of way.
+
+        Phases 0-3 serve north-south (including its clearance), 4-7
+        east-west, so the waiting axis has been red since this time.
+        """
+        axis = axis_of_phase(observation.phase)
+        if axis != self._served_axis:
+            self._served_axis = axis
+            self._served_since = float(observation.simulation_time)
+
+    def waiting_red_seconds(self, observation: Observation) -> float:
+        """Seconds the waiting axis has been red, as seen at decision points."""
+        return float(observation.simulation_time) - self._served_since
+
+    def _forced_action(self, observation: Observation) -> int | None:
+        """Action imposed by an agent-side rule, or None for a free choice.
+
+        * ``max_red`` (if > 0) wins: once the waiting axis has been red for
+          ``max_red`` seconds the agent switches to it, provided the current
+          green is past the environment's ``min_green`` (otherwise the
+          request would be ignored). Decisions are 15 s apart and a switch
+          costs up to 12 s of clearance, so the realised red can exceed
+          ``max_red`` by up to about 27 s.
+        * ``min_hold``: keep a green younger than ``min_hold``.
+        """
+        phase = int(observation.phase)
+        if phase not in self.allowed_phases:
+            return None
+        if (
+            self.max_red > 0
+            and float(observation.time_in_phase) >= self.min_green
+            and self.waiting_red_seconds(observation) >= self.max_red
+        ):
+            other = "EW" if axis_of_phase(phase) == "NS" else "NS"
+            target = THROUGH_GREEN[other]
+            if target in self.allowed_phases:
+                return self.action_for(target, observation)
+        if self._must_hold(observation):
+            return self.action_for(phase, observation)
+        return None
 
     def _must_hold(self, observation: Observation) -> bool:
         """True while the current allowed green is younger than ``min_hold``.

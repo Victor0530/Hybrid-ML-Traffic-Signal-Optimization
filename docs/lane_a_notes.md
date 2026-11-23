@@ -226,16 +226,21 @@ rows of each scenario. Reference = trained on all five.
 | `src/analysis/rl_analysis.py` | New: interpretability, recovery time, paired statistics |
 | `src/analysis/ridge_robustness.py` | New: Ridge error analysis and cross-distribution robustness |
 | `configs/sl.yaml` | `models.ridge.grid` added (lane A's own block) |
-| `tests/test_lane_a_tuning.py` | New: 18 tests for `min_hold`, the relative state and the three new scripts |
+| `tests/test_lane_a_tuning.py` | New: 21 tests for `min_hold`, `max_red`, the relative state and the three new scripts |
 
 ### Design
 
-**Selected configuration: `relative_hold30`** (the current `q_learning:`
-block). It was chosen over the axis state `wide_hold30` for reliability: it
-beats fixed-time in every scenario, significantly (p = 0.001), with a small
-spread across training seeds. The axis state has the larger mean gain, but
-that gain comes almost entirely from `uneven` and is not significant. The
-evidence is in the "Iteration: axis-symmetric state" section.
+**Selected configuration: `relative_hold30_red120`** (the current
+`q_learning:` block): the axis-symmetric state with `min_hold: 30` and
+`max_red: 120`. The symmetric state was chosen over the axis state
+`wide_hold30` for reliability: it beats fixed-time in every scenario,
+significantly, with a small spread across training seeds. The axis state has
+the larger mean gain, but that gain comes almost entirely from `uneven` and
+is not significant. The 120 s maximum-red guard was then added because it
+reduces the starvation in the `changing` peak and makes the waiting-time
+gain significant too (queue −2.05, p < 0.001, 18/20 cells; waiting −28 s,
+p = 0.036). The evidence is in the "Iteration: axis-symmetric state" and
+"Iteration: maximum-red guard" sections.
 
 - **State (S1, axis-symmetric).** Queues summed per axis and expressed
   relative to the signal (`queue_mode: relative`): the *served* axis and the
@@ -276,13 +281,17 @@ evidence is in the "Iteration: axis-symmetric state" section.
   forced hold bootstraps from the hold action only. It is an agent-side
   green-duration design parameter (PLAN §8.7); the environment, its
   `min_green: 5` and the reward are unchanged.
+- **Maximum red (tuned).** `max_red: 120`: once the waiting axis has been
+  red for 120 s, the next decision is forced to switch (it takes priority
+  over `min_hold`). Also an agent-side rule; it bounds the longest red that
+  the agent alone would allow (180 s observed without it).
 - **Hyper-parameters.** `learning_rate=0.1` (the 0.001 in `rl.yaml` is meant
   for DQN), `gamma=0.95`; `gamma=0.99` was tried and did not help (tuning
   section below).
 - **Checkpoint.** `models/rl/q_learning/<scenario>_seed<seed>/checkpoint.npz`
   holds the Q-table, config, ε and counters.
 
-### Reproduce (selected configuration `relative_hold30`, current `q_learning:` block)
+### Reproduce (selected configuration `relative_hold30_red120`, current `q_learning:` block)
 
 ```powershell
 foreach ($s in 42, 542, 1042) {
@@ -295,8 +304,9 @@ python -m src.reinforcement.evaluate --agent fixed
 Training seeds 42, 542 and 1042 are 500 apart, so their episode seeds
 (`seed + 1000 + episode`, 400 episodes) never overlap. They give
 independent training runs, unlike the earlier 42/43/44 (caveat below).
-Expected all-run mean queue: 15.50 / 14.79 / 15.66. Training seed 42 is the
-median run of the selected configuration. (For the axis state `wide_hold30`,
+Expected all-run mean queue: 15.32 / 14.58 / 15.77. Training seed 42 is the
+median run of the selected configuration. (Without the guard,
+`relative_hold30`: 15.50 / 14.79 / 15.66, median seed 42. For the axis state `wide_hold30`,
 the median run is training seed 1042; its diagnostics sections below use
 that seed.)
 
@@ -727,13 +737,82 @@ python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\
   switch when the waiting axis has been red for N seconds), or the S2
   demand forecast, are the obvious remedies for the next stage.
 
-- **Selection: `relative_hold30`.** The choice weighs reliability and
+- **Selection: the relative state** (later combined with `max_red: 120`,
+  next section). The choice weighs reliability and
   generalisation over average gain: it improves on fixed-time in all five
   scenarios, the gain is significant, it does not depend on the training
   seed, and it uses both roads. Mean waiting is slightly higher than the
   axis agent's (328 vs 308 s), but that gap comes from `uneven` (+180 s) and
   `changing` (+73 s). Averaged over the four scenarios other than `uneven`,
   the relative agent waits less (297 vs 317 s).
+
+### Iteration: maximum-red guard (`max_red`)
+
+Motivated by the selected agent's starvation in the `changing` peak (one
+axis red for up to 195 s, worst-approach waiting peak about 5,500 s). New
+agent parameter `max_red` (seconds, default 0 = off): once the waiting axis
+has been red for `max_red` seconds, the next decision is forced to switch,
+provided the current green is past the contract `min_green`. The guard takes
+priority over `min_hold`, and the forced switch is credited and bootstrapped
+like the forced hold. Decisions are 15 s apart and clearance takes up to
+12 s, so the realised red can exceed `max_red` by about 27 s. Everything else
+is `relative_hold30`; training seeds 42/542/1042.
+
+```powershell
+python -m src.analysis.q_learning_sweep --variants relative_hold30_red90 relative_hold30_red120 relative_hold30_red150 --seeds 42 542 1042 --workers 9
+python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint <checkpoint> --scenarios changing high --output-dir results/rl/diagnostics/maxred/<variant>_seed<seed>
+```
+
+**Averages** (mean of 3 training seeds; paired vs fixed-time over 20 cells):
+
+| Variant | All queue | Queue diff vs fixed [95% CI], p, cells | All waiting (s) | Waiting diff vs fixed [95% CI], p |
+|---|---:|---|---:|---|
+| no guard (`relative_hold30`) | 15.3 | −1.96 [−3.12, −0.93], 0.001, 17/20 | 328 | −24 [−62, +19], 0.07 |
+| `max_red` 90 | 15.4 | −1.83 [−4.38, +0.33], 0.96, 10/20 | 363 | +11 [−53, +68], 0.73 |
+| **`max_red` 120** | 15.2 | **−2.05 [−3.19, −1.06], <0.001, 18/20** | **324** | **−28 [−51, −5], 0.036** |
+| `max_red` 150 | 15.0 | −2.24 [−4.58, −0.30], 0.26, 14/20 | 334 | −19 [−68, +26], 0.73 |
+
+| Queue by scenario | low | medium | high | uneven | changing |
+|---|---:|---:|---:|---:|---:|
+| no guard | 6.0 | 12.4 | 17.4 | 22.6 | 18.2 |
+| `max_red` 90 | 8.3 | 12.5 | 20.1 | 17.1 | 19.3 |
+| **`max_red` 120** | 6.6 | 12.5 | 17.3 | 22.6 | **17.2** |
+| `max_red` 150 | 8.1 | 12.5 | 18.1 | 17.5 | 19.0 |
+| Fixed-time | 6.6 | 13.8 | 17.6 | 29.2 | 19.2 |
+
+**Starvation in `changing`** (decision-sampled; mean / worst over 3 training
+seeds × 4 evaluation seeds):
+
+| Variant | Longest axis red, mean / max (s) | Worst-approach waiting peak, mean / max (s) | Recovery after 2,700 s, mean (s) | Peak queue, mean of max |
+|---|---|---|---:|---:|
+| no guard | 101 / 180 | 2,250 / 6,913 | 408 | 100 |
+| `max_red` 90 | 105 / 105 | 2,152 / 3,709 | – | – |
+| **`max_red` 120** | 101 / **135** | 1,869 / 5,426 | **341** | **81** |
+| `max_red` 150 | 109 / 135 | 1,296 / 2,772 | – | – |
+| Fixed-time | 60 / 60 | 919 (mean) | 319 | 70 |
+
+- **`max_red: 120` is the best setting and is part of the selected
+  configuration.** It is the only variant that
+  improves on the unguarded agent on both averages: queue −2.05 and waiting
+  −28 s against fixed-time are both now significant (p < 0.001 and 0.036).
+  It beats or ties fixed-time on queue in every scenario (low 6.6 = 6.6). On
+  `changing` it closes most of the gap: queue 17.2 (−2.0 vs fixed, 4/4
+  cells), waiting equal to fixed-time (was +94 s), recovery 341 s (was 408 s;
+  fixed-time 319 s), and a lower backlog peak.
+- **The guard caps the red but not the waiting peak.** The longest red falls
+  as designed (max 180 → 135 s, or 105 s with 90). The worst-approach
+  waiting peak is a sum over all queued vehicles, so it depends on how big
+  the queue gets, not only on one long red. It fell on average with
+  every guard, but not monotonically. Fixed-time remains the fairest
+  controller in the worst case; the RL agents trade some worst-case fairness
+  for lower averages.
+- **A tight guard (90 s) hurts:** it interrupts useful long greens under
+  `high` (queue 20.1) and `low`, and loses significance. A loose guard
+  (150 s) behaves like an unstable mix. The guard has to sit above the
+  agent's normal cycle (green about 45–50 s + 12 s clearance per axis) and
+  below the starvation tail.
+- The guard is an agent-side rule like `min_hold`: the contract, the
+  environment and the reward are unchanged.
 
 ### Recovery after the demand drop (PLAN §7.11 / §10.2)
 
@@ -835,6 +914,6 @@ read from the frozen `rl.yaml`, so agent and environment rewards always match.
 python -m pytest -q
 ```
 
-Expected on `lane-a` (contract-v2 base): 100 passed, which is the 61
+Expected on `lane-a` (contract-v2 base): 103 passed, which is the 61
 contract-v2 tests plus the 16 Q-Learning tests, the 5 analysis tests and
-the 18 tuning/analysis tests in `tests/test_lane_a_tuning.py`.
+the 21 tuning/analysis tests in `tests/test_lane_a_tuning.py`.
