@@ -1,7 +1,9 @@
 # Lane A Hand-back Notes: Ridge (SL) and Q-Learning (RL)
 
-Status: parallel-phase deliverable for lane A (contract_v1.md §5). Validation-only for
-SL and untuned, as the contract requires. No test-split use.
+Status: parallel-phase deliverable for lane A (contract_v1.md §5), plus the
+pre-integration tuning and analysis that contract-v2 allows (parameter changes
+inside lane A's own config blocks, owner-approved 2026-11-17; see DOC-2).
+Validation only: the test split and final test scenarios are never used.
 
 Owner: Evan Chong. Branch: `lane-a`, based on tag `contract-v2`. Environment:
 Python 3.11.18, SUMO 1.28.0, packages from `requirements.txt`;
@@ -22,7 +24,7 @@ Related: [`contract_v1.md`](contract_v1.md),
 ### Reproduce
 
 ```powershell
-for %f in (F0 F1 F2 F3 F4) do python -m src.supervised.train --models ridge persistence --feature-set %f --seed 42
+foreach ($f in 'F0','F1','F2','F3','F4') { python -m src.supervised.train --models ridge persistence --feature-set $f --seed 42 }
 ```
 
 Writes `results/sl/metrics/<F>/ridge.json`, `persistence.json` and
@@ -114,10 +116,96 @@ Recent count history dominates, matching the EDA correlations. Signs of the
 correlated congestion terms (occupancy and queue negative, waiting positive)
 partly cancel one another, so read them jointly, not one by one.
 
-### Not done yet
+### Tuning `alpha` (PLAN §7.5)
 
-- No `grid` was added to `models.ridge` because the parallel phase forbids
-  tuning.
+`models.ridge.grid` searches `alpha` in {0.01, 0.1, 1, 10, 100, 1000}:
+
+```powershell
+foreach ($f in 'F0','F1','F2','F3','F4') { python -m src.supervised.train --models ridge --feature-set $f --seed 42 --tune }
+```
+
+| Feature set | CV-chosen `alpha` | Val MAE tuned | Val MAE `alpha=1` |
+|---|---:|---:|---:|
+| F0 | 0.01 | 4.858 | 4.858 |
+| F1 | 100 | 2.949 | 2.945 |
+| F2 | 10 | 2.923 | 2.914 |
+| F3 | 10 | 2.912 | 2.897 |
+| F4 | 1000 (grid edge) | 2.889 | **2.797** |
+
+A direct validation curve (F4, `alpha` 0.01 → 1e5) is flat up to `alpha=1`
+(MAE 2.797, RMSE 4.826) and only worsens after it (10: 2.807, 100: 2.852,
+1e4: 3.153). The time-block CV on the train window prefers heavy shrinkage,
+but that does not carry over to the validation window, which sits in the
+`changing` peak. **Decision: keep `alpha=1.0` (untuned).** Ridge has no other
+useful knob, so per PLAN §7.5 no further tuning is invented. The `--tune` run
+overwrites `ridge.json`; re-run the untuned command above to restore the
+hand-back JSON (the tuned rows stay in `summary.csv`).
+
+### Prediction-error analysis (PLAN §7.8, F4, validation)
+
+```powershell
+python -m src.analysis.ridge_robustness --feature-set F4
+```
+
+Writes `results/sl/ridge_robustness/F4/` (gitignored). Residual =
+prediction − truth.
+
+| Condition | n | Ridge MAE | Ridge bias | Persistence MAE |
+|---|---:|---:|---:|---:|
+| normal | 8,036 | 1.62 | −0.14 | 3.86 |
+| saturated (queue ≥ 90th pct) | 694 | **7.03** | +0.80 | **4.63** |
+| sudden change (\|Δcount\| > 10 over 5 min) | 870 | 10.32 | **+6.17** | 15.68 |
+
+- **Saturated approaches are the one place Ridge loses to persistence**
+  (MAE 7.0 vs 4.6). The linear model extrapolates queue growth that a
+  saturated approach cannot discharge.
+- **uneven-north is biased, not noisy.** It over-predicts in 94% of rows
+  (bias +6.9, MAE 7.0); the other uneven approaches have bias under ±1.
+- **`changing` errors are timing errors.** In the 2,100 s block Ridge
+  under-predicts by 7.7 (it does not foresee the rise). In the block ending at
+  2,700 s it over-predicts by 19.3 (it does not foresee the drop). 17 of the
+  25 worst errors are changing-north rows at 2,655–2,690 s, predicting about
+  32 vehicles where 4–11 arrive.
+- By demand level, Ridge under-predicts mid-high counts (16–30: bias −3.0)
+  and over-predicts the highest (>30: +2.3). On low, medium and high every
+  approach has |bias| < 0.9, with a mild over-prediction on `low` (+0.6 to
+  +0.9). The validation split has no zero-count targets.
+- **Proposed improvements:** a saturation indicator or a queue × occupancy
+  interaction (or a tree model, lanes B/C) for saturated approaches; and
+  explicit demand-trend features (count slope over 5–10 min), which F1–F4 do
+  not include, for demand steps.
+
+### Cross-distribution robustness (PLAN §7.11)
+
+Same script. Ridge is refitted on the *train* rows of a subset of scenarios
+(preprocessing refitted on that subset only) and scored on the validation
+rows of each scenario. Reference = trained on all five.
+
+| Trained on | low | medium | high | uneven | changing |
+|---|---:|---:|---:|---:|---:|
+| all five (reference) | 1.15 | 0.79 | 1.09 | 2.50 | 8.46 |
+| low + medium | 0.71 | 0.71 | 1.01 | **12.38** | 8.66 |
+| high + uneven + changing | **2.32** | 0.92 | 1.12 | 2.25 | 8.53 |
+| all but uneven | 0.93 | 0.76 | 0.93 | **15.77** | 8.49 |
+| all but low | **2.30** | 0.78 | 1.13 | 2.37 | 8.65 |
+| all but high | 1.14 | 0.86 | 1.15 | 2.43 | 8.27 |
+| all but medium | 1.12 | 0.92 | 1.12 | 2.39 | 8.35 |
+| all but changing | 1.01 | 0.75 | 1.08 | 2.79 | 8.48 |
+
+(Validation MAE; bold = largest degradation.)
+
+- **Unseen `uneven` demand is the failure case:** MAE rises 5–6× (2.5 →
+  12.4–15.8) when uneven is not in training. Only that scenario produces a
+  saturated approach with an ever-growing queue, and nothing else teaches the
+  model that regime.
+- **Unseen low demand doubles the low MAE** (1.15 → 2.3); the model
+  over-predicts small counts.
+- **`changing` is about 8.5 whichever subset is used**, so its error comes
+  from the temporal split (the validation window is in the 800 veh/h peak and
+  no training row is), not from the scenario mix.
+- High and medium transfer well; specialised models (low+medium on low and
+  medium) are slightly *better* in-distribution than the pooled model, so
+  pooling costs a little accuracy on calm scenarios.
 
 ---
 
@@ -134,11 +222,17 @@ partly cancel one another, so read them jointly, not one by one.
 | `src/analysis/ridge_report.py` | New: Ridge breakdown, run-level bootstrap and coefficients (§1) |
 | `src/analysis/rl_diagnostics.py` | New: PLAN §8.8 behaviour diagnostics |
 | `tests/test_lane_a_analysis.py` | New: 5 tests for the two analysis scripts |
+| `src/analysis/q_learning_sweep.py`, `configs/q_learning_sweep.yaml` | New: tuning sweep runner and its variants |
+| `src/analysis/rl_analysis.py` | New: interpretability, recovery time, paired statistics |
+| `src/analysis/ridge_robustness.py` | New: Ridge error analysis and cross-distribution robustness |
+| `configs/sl.yaml` | `models.ridge.grid` added (lane A's own block) |
+| `tests/test_lane_a_tuning.py` | New: 13 tests for `min_hold` and the three new scripts |
 
 ### Design
 
 - **State (S1).** Queues summed per axis, N+S and E+W (`queue_mode: axis`),
-  binned at `[2, 4, 7, 11, 16, 25]` (7 levels each); the current phase (0–7);
+  binned at `[2, 4, 7, 11, 16, 25, 40, 60]` (9 levels each; the hand-back
+  version stopped at 25, which saturated under `high`); the current phase (0–7);
   and `time_in_phase` binned at `[10, 20, 40]` s. The time bin is what lets
   the agent hold a green: since contract-v2 every through-to-through switch
   costs 12 s of clearance (yellow 3 s + protected left 6 s + yellow 3 s), and
@@ -166,18 +260,36 @@ partly cancel one another, so read them jointly, not one by one.
   floor 0.01; seeded tie-breaking. With `explore=False` and `epsilon=0` (set
   by the evaluator) the agent acts greedily, does not learn, and counts
   unseen states (`unseen_greedy_states`).
+- **Minimum hold (tuned).** `min_hold: 30`: the agent keeps an allowed green
+  for at least 30 s before it may request a switch, and the TD target of a
+  forced hold bootstraps from the hold action only. It is an agent-side
+  green-duration design parameter (PLAN §8.7); the environment, its
+  `min_green: 5` and the reward are unchanged.
 - **Hyper-parameters.** `learning_rate=0.1` (the 0.001 in `rl.yaml` is meant
-  for DQN), `gamma=0.95`. Not tuned.
+  for DQN), `gamma=0.95`; `gamma=0.99` was tried and did not help (tuning
+  section below).
 - **Checkpoint.** `models/rl/q_learning/<scenario>_seed<seed>/checkpoint.npz`
   holds the Q-table, config, ε and counters.
 
-### Reproduce
+### Reproduce (tuned configuration, current `q_learning:` block)
 
 ```powershell
-python -m src.reinforcement.train --agent q_learning --scenario medium --episodes 400 --duration 900 --seed 42
-python -m src.reinforcement.evaluate --agent q_learning --checkpoint models\rl\q_learning\medium_seed42
+foreach ($s in 42, 542, 1042) {
+  python -m src.reinforcement.train --agent q_learning --scenario medium --episodes 400 --duration 900 --seed $s
+  python -m src.reinforcement.evaluate --agent q_learning --checkpoint models\rl\q_learning\medium_seed$s
+}
 python -m src.reinforcement.evaluate --agent fixed
 ```
+
+Training seeds 42, 542 and 1042 are 500 apart, so their episode seeds
+(`seed + 1000 + episode`, 400 episodes) never overlap. They give
+independent training runs, unlike the earlier 42/43/44 (caveat below).
+Training seed 1042 is the median run and is the checkpoint used for the
+diagnostics.
+
+The hand-back (pre-tuning) configuration is the `base` variant in
+`configs/q_learning_sweep.yaml`. Its results are in the next section, kept
+for the before/after comparison.
 
 Training uses 900 s episodes (training seeds 1042+, disjoint from the
 evaluation seeds), so the agent restarts from an empty junction more often.
@@ -186,7 +298,7 @@ Evaluation is greedy over the full 3,600 s on the default grid (5 scenarios
 2 minutes. Runs are deterministic: repeating a configuration reproduced its
 evaluation exactly.
 
-### Results on contract-v2 (mean total queue ± std across seeds 42–45)
+### Hand-back results before tuning (contract-v2, mean total queue ± std across seeds 42–45)
 
 | Scenario | Q-Learning | Fixed-time | Q-Learning per seed (42/43/44/45) |
 |---|---:|---:|---|
@@ -244,9 +356,9 @@ executed action gives the largest single gain (46.2 → 30.0).
 Earlier results on the contract-v1 environment were dominated by the v1
 junction deadlock (§3) and are superseded.
 
-### Training-seed variance
+### Training-seed variance of the hand-back agent
 
-Same command with `--seed 43` and `--seed 44`. Their evaluations were written
+Hand-back (`base`) configuration with `--seed 43` and `--seed 44`. Their evaluations were written
 to `results/rl/seed43/` and `results/rl/seed44/` via `--output-dir`.
 
 | Scenario | seed 42 | seed 43 | seed 44 | mean ± std | Fixed-time |
@@ -269,7 +381,7 @@ by one or two). The variance above therefore mostly reflects the agent's own
 RNG, which is seeded from the same value, rather than fully independent
 training data.
 
-### Behaviour diagnostics (PLAN §8.8)
+### Behaviour diagnostics of the hand-back agent (PLAN §8.8)
 
 ```powershell
 python -m src.analysis.rl_diagnostics --agent fixed
@@ -313,12 +425,231 @@ Results are written to `results/rl/diagnostics/<agent>/`. Mean over seeds
 - The wasted-green and red-time figures are sampled at 15 s decisions, so
   they resolve whole decision steps, not individual seconds.
 
-### Not done yet
+### Tuning sweep (PLAN §8.7)
 
-- Tuning (queue bins, gamma, training scenarios, a switching penalty), which
-  the parallel phase forbids. The diagnostics point to longer holds as the
-  first thing to try.
-- Training seeds that give independent episode lists (see the caveat above).
+```powershell
+python -m src.analysis.q_learning_sweep --variants base wide_bins gamma99 hold20 hold30 mixed wide_hold30 wide_hold30_g99 wide_hold30_mixed wide_hold30_g99_mixed --seeds 42 --workers 10
+python -m src.analysis.q_learning_sweep --variants wide_hold30 hold30 wide_hold20 wide_hold45 --seeds 42 542 1042 --workers 12
+```
+
+`src/analysis/q_learning_sweep.py` overrides the `q_learning` block per
+variant (`configs/q_learning_sweep.yaml`). It trains single-scenario
+variants with the shared `src.reinforcement.train.train` and multi-scenario
+variants with a round-robin copy of the same loop. Every checkpoint is
+evaluated with the shared `evaluate` on the validation grid. The sweep's
+`base` reproduced the hand-back result exactly (29.96). Outputs go to
+`results/rl/q_learning_sweep/` and `models/rl/q_learning_sweep/`
+(gitignored). Each job takes about 14 minutes; the jobs run in parallel.
+
+**Stage 1, one training seed (42).** Mean total queue on the validation
+grid:
+
+| Variant | low | medium | high | uneven | changing | all |
+|---|---:|---:|---:|---:|---:|---:|
+| base (hand-back) | 3.5 | 25.5 | 58.8 | 38.7 | 23.3 | 30.0 |
+| gamma99 | 3.5 | 25.5 | 58.8 | 38.7 | 23.3 | 30.0 |
+| wide_bins | 4.1 | 28.2 | 66.9 | 38.9 | 25.3 | 32.7 |
+| mixed (train on all 5 scenarios) | 3.2 | 35.5 | 106.2 | 51.5 | 38.5 | 47.0 |
+| hold20 | 7.2 | 12.7 | 22.7 | 20.2 | 18.0 | 16.2 |
+| hold30 | 7.7 | 12.7 | 21.1 | 21.8 | 19.1 | 16.5 |
+| **wide_hold30** | 6.7 | 12.4 | 17.0 | 12.0 | 18.0 | **13.2** |
+| wide_hold30_g99 | 6.4 | 14.2 | 23.9 | 21.9 | 17.8 | 16.8 |
+| wide_hold30_mixed | 8.4 | 13.5 | 22.1 | 22.8 | 24.3 | 18.2 |
+| wide_hold30_g99_mixed | 6.3 | 12.7 | 21.0 | 22.8 | 17.8 | 16.1 |
+| Fixed-time | 6.6 | 13.8 | 17.6 | 29.2 | 19.2 | 17.3 |
+
+- **The minimum hold is the decisive factor** (30.0 → 16.2–16.5 on its
+  own). It removes the phase chatter found in the diagnostics.
+- Wider queue bins help only once the agent holds greens (16.5 → 13.2).
+  Without a hold they make things slightly worse.
+- `gamma=0.99` leaves the greedy policy identical without a hold (the
+  Q-values differ but not their argmax) and hurts with one.
+- Round-robin training on all five scenarios never helped. With 400
+  episodes each scenario gets only 80, and `high`/`changing` episodes are
+  noisier to learn from.
+
+**Stage 2, three independent training seeds (42 / 542 / 1042).** All-run
+mean ± std across training seeds:
+
+| Variant | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| **wide_hold30** | **14.3 ± 1.6** | **308 ± 68** | **112.9** | **2,006** |
+| hold30 | 16.0 ± 1.9 | 371 ± 73 | 118.5 | 2,002 |
+| wide_hold45 | 17.2 ± 2.0 | 508 ± 139 | 119.2 | 2,002 |
+| wide_hold20 | 17.4 ± 0.4 | 410 ± 55 | 121.0 | 1,998 |
+| Fixed-time | 17.3 | 352 | 119.1 | 1,991 |
+
+`wide_hold30` per training seed: 13.2 / 16.2 / 13.5. **Chosen
+configuration: `wide_hold30`**, now in `configs/rl_agents.yaml`. Its
+3-seed mean per scenario is low 7.4, medium 12.6, high 20.1, uneven 13.1,
+changing 18.3.
+
+### Tuned agent vs fixed-time: paired statistics (PLAN §10.6)
+
+```powershell
+python -m src.analysis.rl_analysis paired --a <q_learning eval.csv> --b <fixed eval.csv> --label <name>
+```
+
+Matched (scenario, evaluation seed) cells, 20 in all. The difference is
+tuned minus fixed-time, with a 95% bootstrap CI over cells and a Wilcoxon
+signed-rank test. Per scenario n = 4, where the smallest possible
+two-sided p is 0.125, so per-scenario rows are descriptive.
+
+| Tuned agent | Queue diff [95% CI] | p | Waiting diff (s) [95% CI] | p | Cells better (queue) |
+|---|---|---:|---|---:|---:|
+| training seed 42 | −4.07 [−7.35, −1.45] | 0.001 | −90 [−154, −37] | 0.002 | 17/20 |
+| training seed 542 | −1.10 [−4.80, +2.23] | 0.99 | +35 [−50, +113] | 0.45 | 11/20 |
+| training seed 1042 | −3.78 [−6.76, −1.35] | <0.001 | −76 [−137, −22] | 0.011 | 17/20 |
+| mean of the 3 seeds | −2.98 [−6.19, −0.32] | 0.31 | −44 [−110, +13] | 0.84 | 12/20 |
+| hand-back (for contrast) | +12.69 [+6.27, +20.17] | <0.001 | +199 [+65, +360] | 0.008 | 4/20 |
+
+Per scenario (mean of the 3 training seeds, queue diff):
+
+| Scenario | Queue diff | Waiting diff (s) | Travel diff (s) | Verdict |
+|---|---:|---:|---:|---|
+| low | +0.84 | +76 | +7.2 | fixed-time better |
+| medium | −1.13 | −55 | +0.6 | tuned better on queue/waiting |
+| high | +2.46 | +45 | +6.2 | fixed-time better (seed 542: +8.9) |
+| uneven | **−16.13** | **−305** | **−46.0** | tuned much better |
+| changing | −0.95 | +21 | +0.8 | about equal |
+
+- The tuning turned a significantly *worse* agent (+12.7 queue) into one
+  that beats fixed-time overall: −3.0 queue, CI excluding 0. Throughput is
+  higher in 14/20 cells (+14.5 veh/h, p = 0.03).
+- **The gain is concentrated in `uneven`.** Two training seeds are also
+  slightly better on medium, high and changing. Seed 542 learned a weaker
+  policy that loses on `high` and `low`, which is why the 3-seed Wilcoxon
+  test is not significant.
+- On `low` the 30 s hold costs waiting time (fixed-time switches more often
+  than needed but keeps every red short). A hold that depends on demand,
+  or shorter holds at low demand, would be the next thing to try.
+
+### Behaviour diagnostics of the tuned agent (training seed 1042)
+
+```powershell
+python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\q_learning\medium_seed1042 --output-dir results/rl/diagnostics/tuned
+```
+
+| Metric | Agent | low | medium | high | uneven | changing |
+|---|---|---:|---:|---:|---:|---:|
+| Axis switches per hour | Tuned | 62 | 78 | 79 | 73 | 71 |
+| | Hand-back | 111 | 116 | 95 | 115 | 110 |
+| | Fixed-time | 79 | 79 | 79 | 79 | 79 |
+| Mean axis green (s) | Tuned | 57 | 46 | 45 | 49 | 50 |
+| | Fixed-time | 45 | 45 | 45 | 45 | 45 |
+| Wasted-green share | Tuned | 0.73 | 0.65 | 0.54 | 0.57 | 0.53 |
+| | Fixed-time | 0.75 | 0.67 | 0.53 | 0.42 | 0.54 |
+| Longest axis red (s) | Tuned | 135 | 124 | 83 | 105 | 128 |
+| | Fixed-time | 60 | 60 | 60 | 60 | 60 |
+| Max waiting, worst approach (s) | Tuned | 711 | 572 | 307 | 690 (N) | 1,216 |
+| | Fixed-time | 199 | 350 | 439 | 2,531 (N) | 919 |
+| Reward terms, queue / waiting | Tuned | 6.8 / 17.0 | 12.7 / 22.5 | 16.7 / 30.6 | 13.2 / 26.6 | 17.8 / 40.9 |
+
+- **Chatter is gone.** 62–79 switches an hour (hand-back 95–116) and greens
+  of 45–57 s, the same rhythm as fixed-time.
+- **The price is responsiveness and occasional long reds.** Wasted green
+  is now close to fixed-time; the hand-back agent's low wasted green came
+  from switching constantly. The longest axis red reaches 83–135 s against
+  60 s for fixed-time, and the worst-approach waiting peak is higher on low,
+  medium and changing. That is the starvation risk to watch.
+- On `uneven` the agent serves the saturated north approach far better
+  (peak waiting 690 s vs 2,531 s), which is where its overall gain comes
+  from.
+- Reward balance: the waiting term is 1.8–2.5 times the queue term. It
+  weighs more but does not swamp it (see the sensitivity below).
+
+### Interpretability (PLAN §7.7, training seed 1042)
+
+```powershell
+python -m src.analysis.rl_analysis trace --agent q_learning --checkpoint models\rl\q_learning\medium_seed1042 --label q_learning_tuned
+```
+
+P(switch axis) on a through green, by imbalance (served-axis queue minus
+other-axis queue) and time in phase:
+
+| Imbalance \ time in phase | < 30 s | 30–45 s | 45–60 s | ≥ 60 s |
+|---|---:|---:|---:|---:|
+| ≤ −15 (other axis much longer) | 0 (hold) | 0.98 | 0.89 | 0.60 |
+| −15 to −5 | 0 | 0.71 | 0.86 | 0.91 |
+| −5 to 0 | 0 | 0.28 | 0.50 | – |
+| > 0 (served axis longer) | 0 | – | – | – |
+
+The policy reads as a sensible rule: hold for 30 s, then switch with a
+probability that grows with how much longer the other axis's queue is and
+how long the current green has run. After 30 s of green the served axis is
+practically never the longer one, which is why those cells are empty.
+
+Perturbation test: one input at a time is replaced by its value at a
+random other decision, and we count how often the greedy axis changes
+(all scenarios):
+
+| Input swapped | Action-change rate |
+|---|---:|
+| phase | 0.40 |
+| time in phase | 0.31 |
+| E+W queue | 0.10 |
+| **N+S queue** | **0.01** |
+
+The policy depends heavily on phase and time in phase (partly the
+hard-coded 30 s hold). **It barely looks at the N+S queue**, and the same
+holds in every scenario (0.001–0.019). Training only on symmetric `medium`
+demand let it learn an asymmetric shortcut: the E+W queue predicts when to
+switch well enough. This is a concrete weakness and a reason the agent may
+not generalise to an unseen imbalance pattern (for example south-heavy).
+Proposed fix: an axis-symmetric state (served-axis queue, other-axis queue
+instead of N+S, E+W), which halves the table and forces both axes to be
+used. That is a design change for the next iteration, not done here.
+
+### Recovery after the demand drop (PLAN §7.11 / §10.2)
+
+Same `trace` command; `changing` drops from 800 to 400 veh/h at 2,700 s.
+Baseline = the controller's own mean total queue over 1,200–1,800 s;
+recovered = the 60 s rolling mean is back at or below baseline × 1.1 + 1.
+
+| Controller | Baseline queue | Peak queue (1,800–2,700 s) | Mean queue in peak | Recovery time (s), seeds 42/43/44/45 | Mean |
+|---|---:|---:|---:|---|---:|
+| Tuned Q-Learning | 8.2 | 68–89 | 37.8 | 300 / 315 / 315 / 345 | 319 |
+| Fixed-time | 9.4 | 69–70 | 40.1 | 285 / 330 / 330 / 330 | 319 |
+
+Both controllers take about 5 minutes to clear the peak backlog. The tuned
+agent runs a lower queue before and during the peak, but recovers no faster.
+It has no notion of the demand change: the S2 state, with SL predictions,
+is exactly the hybrid-stage test of whether foresight shortens this.
+
+### Reward-weight sensitivity (PLAN §8.8, `wide_hold30`, training seed 42)
+
+```powershell
+python -m src.analysis.q_learning_sweep --variants wide_hold30_queue_only wide_hold30_beta03 wide_hold30_waiting_only --seeds 42 --workers 3
+```
+
+The agent learns from the weights shown. The environment, the reported
+reward and every traffic metric keep the frozen definition (α = 1, β = 0.1),
+so the rows compare traffic outcomes, not rewards.
+
+| Learning reward | low | medium | high | uneven | changing | all queue | all waiting (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **α=1, β=0.1 (contract)** | 6.7 | 12.4 | 17.0 | 12.0 | 18.0 | **13.2** | **262** |
+| α=1, β=0.3 | 7.4 | 12.7 | 24.6 | 23.6 | 18.4 | 17.3 | 385 |
+| α=0, β=0.1 (waiting only) | 8.9 | 12.4 | 20.9 | 22.2 | 21.0 | 17.1 | 402 |
+| α=1, β=0 (queue only) | 7.6 | 19.8 | 62.7 | 24.2 | 26.3 | 28.1 | 1,101 |
+
+- The contract weights are the best of the four, on queue *and* waiting.
+- **Dropping the waiting term is harmful:** the queue-only agent lets
+  waiting explode under `high` (3,066 s mean waiting total against 317 s),
+  so β is what prevents starvation. A larger β (0.3) or waiting-only reward
+  is also worse, so the balance matters.
+- Caveat: one training seed per row. The stage-2 spread (±1.6 queue) is
+  smaller than these gaps except for the β=0.3 / waiting-only pair.
+
+### Not done yet (needs integration or a later stage)
+
+- Final evaluation on held-out test scenarios/seeds, once the RL algorithm
+  is selected against lane D's DQN / Double DQN.
+- The S2 (hybrid) state, which needs the selected SL model and the online
+  feature buffer (HYB-1).
+- Design follow-ups the analysis points to, not run: an axis-symmetric state,
+  a demand-dependent hold, and more independent training seeds to tighten
+  the 3-seed spread.
 
 ---
 
@@ -337,7 +668,15 @@ resolved in `contract-v2`:
 | Parallel runs of one scenario corrupted the shared route file | Fixed: each environment instance writes its own route file |
 
 Lane A changes no shared file other than the registration lines in
-`agents.py` and its own `q_learning:` block in `configs/rl_agents.yaml`.
+`agents.py`, its own `q_learning:` block in `configs/rl_agents.yaml` and its
+own `models.ridge` block in `configs/sl.yaml`. Everything else is a new
+lane A file.
+
+Deviation to note: `min_hold` is an agent-side constraint, not an
+environment change. Lane D's agents and the fixed-time baseline still run
+with the contract `min_green: 5`. If the integration compares controllers,
+it should state that the tuned Q-Learning enforces its own 30 s minimum
+green.
 
 Assumptions: `rl.yaml` training defaults that apply to DQN (batch size,
 replay size, target update) are ignored by this agent. The reward weights are
@@ -349,5 +688,6 @@ read from the frozen `rl.yaml`, so agent and environment rewards always match.
 python -m pytest -q
 ```
 
-Expected on `lane-a` (contract-v2 base): 82 passed, which is the 61
-contract-v2 tests plus the 16 Q-Learning tests and the 5 analysis tests.
+Expected on `lane-a` (contract-v2 base): 95 passed, which is the 61
+contract-v2 tests plus the 16 Q-Learning tests, the 5 analysis tests and
+the 13 tuning/analysis tests in `tests/test_lane_a_tuning.py`.

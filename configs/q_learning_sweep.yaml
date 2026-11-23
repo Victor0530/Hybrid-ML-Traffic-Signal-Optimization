@@ -1,0 +1,54 @@
+# Lane A: Q-Learning tuning sweep (src/analysis/q_learning_sweep.py).
+#
+# Each variant overrides the q_learning block of configs/rl_agents.yaml for
+# one sweep run; neither that file nor the frozen configs/rl.yaml is edited.
+# Every variant trains 400 x 900 s episodes (training seeds seed+1000+episode)
+# and is evaluated greedily on the full rl.yaml evaluation grid
+# (5 scenarios x seeds 42-45, 3,600 s), the validation grid for RL.
+#
+#   params           overrides on the q_learning block
+#   train_scenarios  one scenario = shared harness; several = round-robin
+#   episodes, duration (optional; defaults 400 and 900)
+
+wide_bins: &wide_bins [2, 4, 7, 11, 16, 25, 40, 60]
+all_scenarios: &all_scenarios [low, medium, high, uneven, changing]
+
+variants:
+  # Stage 1: one factor at a time against the hand-back configuration.
+  base: {}
+  wide_bins:
+    params: {queue_bins: *wide_bins}
+  gamma99:
+    params: {gamma: 0.99}
+  hold20:
+    params: {min_hold: 20}
+  hold30:
+    params: {min_hold: 30}
+  mixed:
+    train_scenarios: *all_scenarios
+  # Stage 1: combinations of the factors expected to help.
+  wide_hold30:
+    params: {queue_bins: *wide_bins, min_hold: 30}
+  wide_hold30_g99:
+    params: {queue_bins: *wide_bins, min_hold: 30, gamma: 0.99}
+  wide_hold30_mixed:
+    params: {queue_bins: *wide_bins, min_hold: 30}
+    train_scenarios: *all_scenarios
+  wide_hold30_g99_mixed:
+    params: {queue_bins: *wide_bins, min_hold: 30, gamma: 0.99}
+    train_scenarios: *all_scenarios
+  # Stage 2: refine the hold length around the stage-1 winner (wide_hold30);
+  # run with independent training seeds 42 542 1042.
+  wide_hold20:
+    params: {queue_bins: *wide_bins, min_hold: 20}
+  wide_hold45:
+    params: {queue_bins: *wide_bins, min_hold: 45}
+  # Stage 3: reward-weight sensitivity (PLAN 8.8) on wide_hold30. The agent
+  # learns from these weights; the environment, its reported reward and
+  # every traffic metric keep the frozen rl.yaml definition (alpha 1, beta 0.1).
+  wide_hold30_queue_only:
+    params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 1.0, reward_beta: 0.0}
+  wide_hold30_beta03:
+    params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 1.0, reward_beta: 0.3}
+  wide_hold30_waiting_only:
+    params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 0.0, reward_beta: 0.1}

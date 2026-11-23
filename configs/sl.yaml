@@ -47,6 +47,9 @@ models:
   ridge:
     params:
       alpha: 1.0
+    grid:
+      # Lane A: L2 strength is Ridge's only meaningful knob (PLAN 7.5).
+      alpha: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
   decision_tree:
     params:
       max_depth: 12

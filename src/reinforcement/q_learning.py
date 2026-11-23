@@ -28,6 +28,13 @@ so the agent only decides "hold or switch axis". When a switch is requested
 before ``min_green`` the environment keeps the current green, and the TD
 update is credited to that executed action, not the ignored request.
 
+``min_hold`` (seconds, default 0) is an agent-side minimum green: while an
+allowed green is younger than ``min_hold`` the agent must keep it, and the TD
+target bootstraps from that forced hold rather than from the max over
+actions it cannot take. Each axis switch costs 12 s of clearance, and the
+tuning sweep (``src.analysis.q_learning_sweep``) found ``min_hold: 30`` to be
+the single most effective setting. The reward is unchanged.
+
 State discretisation
 --------------------
 * queue length binned by ``queue_bins``, either per approach (N, S, E, W;
@@ -65,6 +72,7 @@ DEFAULTS: dict[str, Any] = {
     "queue_bins": [2, 4, 7, 11, 16, 25],
     "time_bins": [10, 20, 40],
     "allowed_phases": list(GREEN_PHASES),
+    "min_hold": 0.0,  # seconds the agent keeps an allowed green before it may switch
     "seed": 42,
 }
 
@@ -117,6 +125,9 @@ class QLearningAgent:
         self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
         self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
         self.min_green = float(params.get("min_green", environment.get("min_green", 5)))
+        self.min_hold = float(params["min_hold"])
+        if self.min_hold < 0:
+            raise ValueError("min_hold must be non-negative")
 
         self.n_actions = len(self.allowed_phases)
         self.q_table: dict[tuple[int, ...], np.ndarray] = {}
@@ -141,10 +152,16 @@ class QLearningAgent:
     def act(self, observation: Observation) -> int:
         """Learn from the previous step, then return a green phase number."""
         state = self.discretise(observation)
+        hold = self.allowed_phases.index(int(observation.phase)) if self._must_hold(observation) else None
         if self.explore and self._previous is not None:
-            self._update(self._previous, self.reward(observation), state)
+            self._update(self._previous, self.reward(observation), state, next_action=hold)
 
-        action = self._select_action(state)
+        if hold is not None:
+            # Agent-side minimum green: the only legal choice is to keep the
+            # current phase, so no exploration or greedy choice is made.
+            action = hold
+        else:
+            action = self._select_action(state)
         self._previous = (state, self._executed_action(observation, action))
         return self.allowed_phases[action]
 
@@ -203,6 +220,7 @@ class QLearningAgent:
             "time_bins": self.time_bins,
             "allowed_phases": list(self.allowed_phases),
             "min_green": self.min_green,
+            "min_hold": self.min_hold,
             "reward_alpha": self.reward_alpha,
             "reward_beta": self.reward_beta,
             "seed": self.seed,
@@ -246,10 +264,14 @@ class QLearningAgent:
         previous: tuple[tuple[int, ...], int],
         reward: float,
         next_state: tuple[int, ...],
+        next_action: int | None = None,
     ) -> None:
+        """TD(0) update; ``next_action`` pins the bootstrap to a forced hold."""
         state, action = previous
         values = self.q_values(state)
-        target = reward + self.gamma * float(np.max(self.q_values(next_state)))
+        next_values = self.q_values(next_state)
+        bootstrap = float(np.max(next_values)) if next_action is None else float(next_values[next_action])
+        target = reward + self.gamma * bootstrap
         values[action] += self.learning_rate * (target - values[action])
         self.updates += 1
 
@@ -269,6 +291,20 @@ class QLearningAgent:
         ):
             return self.allowed_phases.index(current)
         return action
+
+    def _must_hold(self, observation: Observation) -> bool:
+        """True while the current allowed green is younger than ``min_hold``.
+
+        ``min_hold`` is an agent-side design parameter (PLAN section 8.7,
+        green-duration choices): each axis switch costs 12 s of clearance, so
+        forbidding very short greens removes phase chatter without changing
+        the contract reward. ``0`` disables it.
+        """
+        return (
+            self.min_hold > 0
+            and int(observation.phase) in self.allowed_phases
+            and float(observation.time_in_phase) < self.min_hold
+        )
 
     def _select_action(self, state: tuple[int, ...]) -> int:
         if self.explore and self._rng.random() < self.epsilon:
