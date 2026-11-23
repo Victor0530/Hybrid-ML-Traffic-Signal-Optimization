@@ -1,0 +1,250 @@
+"""Tabular Q-Learning agent (lane A).
+
+The simplest RL baseline in the lineup (contract_v1 section 8.2): a
+discretised state, a Q-table and an epsilon-greedy policy. Every other agent
+must beat it.
+
+How it fits the shared harness
+------------------------------
+``src.reinforcement.train`` only calls ``agent.act(observation)``; it never
+passes the reward or the next state back. The agent therefore learns
+**online inside ``act``**:
+
+1. discretise the new observation into ``s'``;
+2. recompute the step reward from ``s'`` with the same formula and weights as
+   the environment, ``-(alpha * total_queue + beta * total_waiting)``;
+3. apply the TD update to the previous ``(s, a)``;
+4. choose the next action epsilon-greedily and remember ``(s', a')``.
+
+The last transition of each episode has no next call to ``act`` and is
+dropped by ``reset``. Episodes end on a time limit (truncation), so no
+transition is ever treated as terminal.
+
+Actions are returned as green phase **numbers** from ``GREEN_PHASES``
+(0, 2, 4, 6) because ``TrafficEnvironment.step`` validates phase numbers.
+
+State discretisation
+--------------------
+* queue length binned by ``queue_bins``, either per approach (N, S, E, W;
+  ``queue_mode: approach``) or summed per axis (N+S, E+W;
+  ``queue_mode: axis``);
+* the current signal phase (0-7);
+* for ``S1`` only: ``time_in_phase`` binned by ``time_bins``.
+
+``axis`` mode keeps the table small (7 levels -> 7**2 * 8 = 392 S0 states)
+so it is visited densely; ``approach`` mode with 5 levels allows up to
+5**4 * 8 = 5,000 S0 states. Only visited states are stored.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Mapping
+
+import numpy as np
+
+from src.reinforcement.environment import GREEN_PHASES, Observation, load_rl_config
+
+CHECKPOINT_NAME = "checkpoint.npz"
+SUPPORTED_STATES = ("S0", "S1")
+
+DEFAULTS: dict[str, Any] = {
+    "state": "S0",
+    "learning_rate": 0.1,
+    "gamma": 0.95,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.98,  # multiplicative, applied once per episode
+    "queue_mode": "axis",
+    "queue_bins": [2, 4, 7, 11, 16, 25],
+    "time_bins": [10, 20, 40],
+    "seed": 42,
+}
+
+
+class QLearningAgent:
+    """Epsilon-greedy tabular Q-Learning over a discretised traffic state."""
+
+    name = "q_learning"
+
+    def __init__(self, config: Mapping[str, Any] | None = None) -> None:
+        params = dict(DEFAULTS)
+        params.update({key: value for key, value in dict(config or {}).items() if value is not None})
+
+        self.state = str(params["state"]).upper()
+        if self.state not in SUPPORTED_STATES:
+            raise ValueError(
+                f"Q-Learning supports states {SUPPORTED_STATES}, got {self.state!r}; "
+                "S2 needs SL predictions and belongs to the hybrid stage"
+            )
+        self.learning_rate = float(params["learning_rate"])
+        self.gamma = float(params["gamma"])
+        self.epsilon_start = float(params["epsilon_start"])
+        self.epsilon_end = float(params["epsilon_end"])
+        self.epsilon_decay = float(params["epsilon_decay"])
+        self.queue_mode = str(params["queue_mode"]).lower()
+        if self.queue_mode not in ("approach", "axis"):
+            raise ValueError("queue_mode must be 'approach' or 'axis'")
+        self.queue_bins = [float(edge) for edge in params["queue_bins"]]
+        self.time_bins = [float(edge) for edge in params["time_bins"]]
+        self.seed = int(params["seed"])
+        if not 0.0 < self.learning_rate <= 1.0:
+            raise ValueError("learning_rate must be in (0, 1]")
+        if not 0.0 <= self.gamma <= 1.0:
+            raise ValueError("gamma must be in [0, 1]")
+        if self.queue_bins != sorted(self.queue_bins) or self.time_bins != sorted(self.time_bins):
+            raise ValueError("queue_bins and time_bins must be ascending")
+
+        # Reward weights default to the frozen environment contract so the
+        # agent optimises exactly the reward the environment reports.
+        reward = (load_rl_config().get("reward") or {}) if (
+            "reward_alpha" not in params or "reward_beta" not in params
+        ) else {}
+        self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
+        self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
+
+        self.n_actions = len(GREEN_PHASES)
+        self.q_table: dict[tuple[int, ...], np.ndarray] = {}
+        self.epsilon = self.epsilon_start
+        self.explore = True
+        self.episodes_seen = 0
+        self.updates = 0
+        self.unseen_greedy_states = 0
+        self._rng = np.random.default_rng(self.seed)
+        self._previous: tuple[tuple[int, ...], int] | None = None
+
+    # ------------------------------------------------------------------
+    # Harness interface
+    # ------------------------------------------------------------------
+    def reset(self) -> None:
+        """Start an episode: drop the pending transition and decay epsilon."""
+        self._previous = None
+        if self.explore and self.episodes_seen > 0:
+            self.epsilon = max(self.epsilon_end, self.epsilon * self.epsilon_decay)
+        self.episodes_seen += 1
+
+    def act(self, observation: Observation) -> int:
+        """Learn from the previous step, then return a green phase number."""
+        state = self.discretise(observation)
+        if self.explore and self._previous is not None:
+            self._update(self._previous, self.reward(observation), state)
+
+        action = self._select_action(state)
+        self._previous = (state, action)
+        return GREEN_PHASES[action]
+
+    def save(self, path: str | Path) -> Path:
+        """Write the Q-table and configuration to ``<path>/checkpoint.npz``."""
+        directory = Path(path)
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / CHECKPOINT_NAME
+        keys = sorted(self.q_table)
+        width = len(keys[0]) if keys else len(self._state_shape())
+        np.savez(
+            target,
+            states=np.asarray(keys, dtype=np.int64).reshape(len(keys), width),
+            values=np.asarray([self.q_table[key] for key in keys], dtype=float).reshape(
+                len(keys), self.n_actions
+            ),
+            config=np.asarray(json.dumps(self.config())),
+            epsilon=np.asarray(self.epsilon),
+            episodes_seen=np.asarray(self.episodes_seen),
+            updates=np.asarray(self.updates),
+        )
+        return target
+
+    @classmethod
+    def load(cls, path: str | Path) -> "QLearningAgent":
+        """Restore an agent from a checkpoint file or the directory holding it."""
+        target = Path(path)
+        if target.is_dir():
+            target = target / CHECKPOINT_NAME
+        if not target.is_file():
+            raise FileNotFoundError(f"No Q-Learning checkpoint at {target}")
+        with np.load(target, allow_pickle=False) as data:
+            agent = cls(json.loads(str(data["config"])))
+            agent.q_table = {
+                tuple(int(value) for value in key): np.array(row, dtype=float)
+                for key, row in zip(data["states"], data["values"])
+            }
+            agent.epsilon = float(data["epsilon"])
+            agent.episodes_seen = int(data["episodes_seen"])
+            agent.updates = int(data["updates"])
+        return agent
+
+    # ------------------------------------------------------------------
+    # Q-Learning internals
+    # ------------------------------------------------------------------
+    def config(self) -> dict[str, Any]:
+        return {
+            "state": self.state,
+            "learning_rate": self.learning_rate,
+            "gamma": self.gamma,
+            "epsilon_start": self.epsilon_start,
+            "epsilon_end": self.epsilon_end,
+            "epsilon_decay": self.epsilon_decay,
+            "queue_mode": self.queue_mode,
+            "queue_bins": self.queue_bins,
+            "time_bins": self.time_bins,
+            "reward_alpha": self.reward_alpha,
+            "reward_beta": self.reward_beta,
+            "seed": self.seed,
+        }
+
+    def _state_shape(self) -> tuple[int, ...]:
+        queue_levels = len(self.queue_bins) + 1
+        shape = (queue_levels,) * (4 if self.queue_mode == "approach" else 2) + (8,)
+        if self.state == "S1":
+            shape += (len(self.time_bins) + 1,)
+        return shape
+
+    def discretise(self, observation: Observation) -> tuple[int, ...]:
+        """Map an observation to a hashable tuple of bin indices."""
+        queues = np.asarray(observation.queues, dtype=float)
+        if self.queue_mode == "axis":
+            # Directions are ordered N, S, E, W: sum each axis.
+            queues = np.array([queues[0] + queues[1], queues[2] + queues[3]])
+        queues = np.digitize(queues, self.queue_bins)
+        key = tuple(int(level) for level in queues) + (int(observation.phase),)
+        if self.state == "S1":
+            key += (int(np.digitize(float(observation.time_in_phase), self.time_bins)),)
+        return key
+
+    def reward(self, observation: Observation) -> float:
+        """Same reward the environment reports for the step ending here."""
+        return -(
+            self.reward_alpha * observation.total_queue
+            + self.reward_beta * observation.total_waiting
+        )
+
+    def q_values(self, state: tuple[int, ...]) -> np.ndarray:
+        values = self.q_table.get(state)
+        if values is None:
+            values = np.zeros(self.n_actions, dtype=float)
+            self.q_table[state] = values
+        return values
+
+    def _update(
+        self,
+        previous: tuple[tuple[int, ...], int],
+        reward: float,
+        next_state: tuple[int, ...],
+    ) -> None:
+        state, action = previous
+        values = self.q_values(state)
+        target = reward + self.gamma * float(np.max(self.q_values(next_state)))
+        values[action] += self.learning_rate * (target - values[action])
+        self.updates += 1
+
+    def _select_action(self, state: tuple[int, ...]) -> int:
+        if self.explore and self._rng.random() < self.epsilon:
+            return int(self._rng.integers(self.n_actions))
+        if not self.explore and state not in self.q_table:
+            # Greedy evaluation on a state never visited in training: count it
+            # as a diagnostic and do not grow the table.
+            self.unseen_greedy_states += 1
+            return int(self._rng.integers(self.n_actions))
+        values = self.q_values(state)
+        best = np.flatnonzero(values == values.max())
+        return int(self._rng.choice(best))

@@ -52,3 +52,11 @@ def make_agent(name: str, config: Mapping[str, Any] | None = None) -> Any:
     if key not in _AGENTS:
         raise KeyError(f"Unknown agent {name!r}; choose from {available_agents()}")
     return _AGENTS[key](config or {})
+
+
+# ---------------------------------------------------------------------------
+# Lane registrations
+# ---------------------------------------------------------------------------
+from src.reinforcement.q_learning import QLearningAgent  # noqa: E402  (lane A)
+
+register_agent(QLearningAgent.name, QLearningAgent)
