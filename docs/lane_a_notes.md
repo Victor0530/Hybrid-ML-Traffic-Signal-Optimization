@@ -57,12 +57,65 @@ Writes `results/sl/metrics/<F>/ridge.json`, `persistence.json` and
 - Validation contains the `changing` peak (`sl_eda.md` §3.2), so these scores
   are conservative.
 
+### Breakdown, uncertainty and coefficients (F4, validation)
+
+```powershell
+python -m src.analysis.ridge_report --feature-set F4 --resamples 2000 --seed 42
+```
+
+`src/analysis/ridge_report.py` refits Ridge and persistence exactly as the
+harness does (overall MAE 2.797 matches) and writes the tables below to
+`results/sl/ridge_report/F4/` (gitignored). It covers the contract §2.5
+reporting rules that the shared harness does not.
+
+**Run-level bootstrap.** 2,000 resamples of the 20 runs; whole runs are
+resampled, never rows.
+
+| Statistic | Point | 95% CI |
+|---|---:|---:|
+| Ridge MAE | 2.797 | [1.619, 4.217] |
+| Ridge RMSE | 4.826 | [2.980, 6.374] |
+| Ridge R² | 0.875 | [0.670, 0.952] |
+| Persistence MAE | 4.983 | [4.043, 6.090] |
+| Ridge − persistence MAE (paired) | −2.186 | [−2.742, −1.656] |
+
+The paired difference excludes zero, so Ridge beats persistence reliably.
+The wide interval on Ridge MAE itself comes from the `changing` runs (below).
+
+**Per scenario and direction (Ridge MAE).**
+
+| Scenario | north | south | east | west | all (R²) |
+|---|---:|---:|---:|---:|---:|
+| low | 1.18 | 1.14 | 1.10 | 1.16 | 1.15 (0.35) |
+| medium | 0.89 | 0.79 | 0.84 | 0.65 | 0.79 (0.89) |
+| high | 1.02 | 1.03 | 0.93 | 1.39 | 1.09 (0.82) |
+| uneven | **7.02** | 0.98 | 1.13 | 0.88 | 2.50 (0.97) |
+| changing | **8.86** | **8.11** | **8.41** | **8.44** | **8.46 (−0.44)** |
+
+By direction over all scenarios: north 3.80, south 2.41, east 2.48, west
+2.50. Persistence is worse in every cell; full tables are in
+`scenario.csv`, `direction.csv` and `scenario_direction.csv`.
+
+- Almost all error is in two places. The first is `changing`, whose
+  validation block (2,105–2,700 s) sits inside the 800 veh/h peak while
+  training mostly saw 400 veh/h (`sl_eda.md` §3.2). R² is negative there:
+  Ridge does not anticipate the demand step. The second is uneven-north, the
+  saturated approach whose queue keeps growing.
+- On the stationary scenarios the MAE is about 1 vehicle (R² 0.82–0.89 for
+  medium and high). Low has R² 0.35 only because its target variance is
+  small.
+
+**Top standardised coefficients** (`coefficients.csv` has all 41):
+`count_roll_mean_12` +7.36, `count_lag_12` +4.57, `occupancy` −2.38,
+`vehicle_count` +2.25, `queue_roll_mean_12` −1.76,
+`waiting_roll_mean_12` +1.30, `count_lag_3` −1.17,
+`speed_roll_mean_12` +1.07, `queue_length` +1.03, `count_lag_36` +0.96.
+Recent count history dominates, matching the EDA correlations. Signs of the
+correlated congestion terms (occupancy and queue negative, waiting positive)
+partly cancel one another, so read them jointly, not one by one.
+
 ### Not done yet
 
-- Per-direction and per-scenario breakdown and run-level bootstrap CIs
-  (contract §2.5). The shared harness reports overall metrics only; this
-  needs a separate lane analysis script.
-- Ridge coefficient ranking for the interpretability section (PLAN §7.7).
 - No `grid` was added to `models.ridge` because the parallel phase forbids
   tuning.
 
@@ -78,6 +131,9 @@ Writes `results/sl/metrics/<F>/ridge.json`, `persistence.json` and
 | `src/reinforcement/agents.py` | Registration at the end of the module |
 | `configs/rl_agents.yaml` | New `q_learning:` block |
 | `tests/test_q_learning.py` | New: 16 unit tests, no SUMO needed |
+| `src/analysis/ridge_report.py` | New: Ridge breakdown, run-level bootstrap and coefficients (§1) |
+| `src/analysis/rl_diagnostics.py` | New: PLAN §8.8 behaviour diagnostics |
+| `tests/test_lane_a_analysis.py` | New: 5 tests for the two analysis scripts |
 
 ### Design
 
@@ -188,13 +244,81 @@ executed action gives the largest single gain (46.2 → 30.0).
 Earlier results on the contract-v1 environment were dominated by the v1
 junction deadlock (§3) and are superseded.
 
+### Training-seed variance
+
+Same command with `--seed 43` and `--seed 44`. Their evaluations were written
+to `results/rl/seed43/` and `results/rl/seed44/` via `--output-dir`.
+
+| Scenario | seed 42 | seed 43 | seed 44 | mean ± std | Fixed-time |
+|---|---:|---:|---:|---:|---:|
+| low | 3.5 | 5.4 | 4.9 | 4.6 ± 1.0 | 6.6 |
+| medium | 25.5 | 28.4 | 26.7 | 26.9 ± 1.5 | 13.8 |
+| high | 58.8 | 68.1 | 58.9 | 61.9 ± 5.3 | 17.6 |
+| uneven | 38.7 | 41.5 | 41.0 | 40.4 ± 1.5 | 29.2 |
+| changing | 23.3 | 23.4 | 23.8 | 23.5 ± 0.3 | 19.2 |
+| all 20 runs | 30.0 | 33.4 | 31.1 | 31.5 ± 1.7 | 17.3 |
+
+Learning curves (mean queue per 50-episode block) agree closely: block means
+20.7, 18.2, 17.2, 16.6, 16.8, 16.5, 16.4, 16.2 with a standard deviation of
+at most 0.5 across seeds. The ranking against fixed-time is the same for
+every training seed.
+
+Caveat: the harness derives episode seeds as `seed + 1000 + episode`, so
+training seeds 42, 43 and 44 replay largely overlapping episode lists (shifted
+by one or two). The variance above therefore mostly reflects the agent's own
+RNG, which is seeded from the same value, rather than fully independent
+training data.
+
+### Behaviour diagnostics (PLAN §8.8)
+
+```powershell
+python -m src.analysis.rl_diagnostics --agent fixed
+python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\q_learning\medium_seed42
+```
+
+`src/analysis/rl_diagnostics.py` replays greedy episodes on the full
+evaluation grid and samples the same 15 s decision points the agent sees.
+Results are written to `results/rl/diagnostics/<agent>/`. Mean over seeds
+42–45:
+
+| Metric | Agent | low | medium | high | uneven | changing |
+|---|---|---:|---:|---:|---:|---:|
+| Axis switches per hour | Q-Learning | 111 | 116 | 95 | 115 | 110 |
+| | Fixed-time | 79 | 79 | 79 | 79 | 79 |
+| Mean axis green (s) | Q-Learning | 32 | 31 | 38 | 31 | 33 |
+| | Fixed-time | 45 | 45 | 45 | 45 | 45 |
+| Wasted-green share | Q-Learning | 0.73 | 0.35 | 0.15 | 0.21 | 0.40 |
+| | Fixed-time | 0.75 | 0.67 | 0.53 | 0.42 | 0.54 |
+| Longest axis red (s) | Q-Learning | 68 | 45 | 86 | 60 | 79 |
+| | Fixed-time | 60 | 60 | 60 | 60 | 60 |
+| Max waiting, worst approach (s) | Q-Learning | 186 | 506 | 2,385 | 2,963 (N) | 1,648 |
+| | Fixed-time | 199 | 350 | 439 | 2,531 (N) | 919 |
+| Reward terms, queue / waiting | Q-Learning | 3.5 / 4.1 | 25.4 / 43.5 | 58.6 / 118.6 | 38.5 / 64.0 | 23.2 / 44.0 |
+| | Fixed-time | 6.5 / 13.0 | 13.7 / 27.4 | 17.5 / 35.9 | 29.1 / 57.5 | 19.1 / 41.5 |
+
+- **Phase chatter is the main inefficiency.** Q-Learning changes axis 95–116
+  times an hour, against 79 for fixed-time, and holds a green for about 31 s,
+  against 45 s. Each change costs 12 s of clearance, so about a third of the
+  hour goes to clearance. This matches the hand-coded "hold at least 30 s"
+  rule beating fixed-time.
+- **The agent is responsive.** Its wasted-green share is well below
+  fixed-time on medium, high, uneven and changing, because it serves the axis
+  that is actually queuing. Fixed-time cannot.
+- **No minor-approach starvation, but high demand builds up.** The longest
+  red on an axis stays at 45–86 s. Under `high`, however, queues and waiting
+  build up on every approach (worst approach 2,385 s, against 439 s for
+  fixed-time), which is what pushes the high result down.
+- **Reward balance.** The waiting term is about 1.2–2.2 times the queue term
+  for both controllers. It weighs more but does not swamp the queue term.
+- The wasted-green and red-time figures are sampled at 15 s decisions, so
+  they resolve whole decision steps, not individual seconds.
+
 ### Not done yet
 
-- Multi-seed training (one training seed so far) and learning-curve variance
-  across seeds.
-- §8.8 diagnostics: phase-switch frequency, wasted green, starvation.
-- Tuning (queue bins, gamma, training scenarios), which the parallel phase
-  forbids.
+- Tuning (queue bins, gamma, training scenarios, a switching penalty), which
+  the parallel phase forbids. The diagnostics point to longer holds as the
+  first thing to try.
+- Training seeds that give independent episode lists (see the caveat above).
 
 ---
 
@@ -225,5 +349,5 @@ read from the frozen `rl.yaml`, so agent and environment rewards always match.
 python -m pytest -q
 ```
 
-Expected on `lane-a` (contract-v2 base): 77 passed, which is the 61
-contract-v2 tests plus the 16 Q-Learning tests.
+Expected on `lane-a` (contract-v2 base): 82 passed, which is the 61
+contract-v2 tests plus the 16 Q-Learning tests and the 5 analysis tests.
