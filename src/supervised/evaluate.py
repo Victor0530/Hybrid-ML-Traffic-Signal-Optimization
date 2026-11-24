@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from src.evaluation.metrics import regression_metrics
 from src.preprocessing.features import load_sl_config
 from src.supervised import Predictor, load_splits
@@ -24,6 +26,40 @@ from src.utils import set_global_seed
 
 DEFAULT_CONFIG = Path("configs/sl.yaml")
 
+def grouped_regression_metrics(
+    frame: pd.DataFrame,
+    y_true,
+    y_pred,
+    group_column: str,
+) -> dict[str, dict[str, Any]]:
+    """Calculate regression metrics separately for each metadata group."""
+    if not (len(frame) == len(y_true) == len(y_pred)):
+        raise ValueError(
+            "Frame, y_true and y_pred must have the same length"
+        )
+    if group_column not in frame.columns:
+        raise ValueError(
+            f"Missing grouping column: {group_column}"
+        )
+
+    grouped = frame[[group_column]].copy()
+    grouped["y_true"] = list(y_true)
+    grouped["y_pred"] = list(y_pred)
+
+    results = {}
+
+    for group_name, group in grouped.groupby(
+        group_column, sort=True, dropna=False
+    ):
+        results[str(group_name)] = {
+            "n_rows": int(len(group)),
+            **regression_metrics(
+                group["y_true"],
+                group["y_pred"],
+            ),
+        }
+
+    return results
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -52,11 +88,29 @@ def evaluate_predictor(
     output_dir: Path = Path("results/sl/metrics"),
 ) -> dict[str, Any]:
     """Score one saved predictor on one frozen split and persist the record."""
+
     if split not in ("train", "validation", "test"):
         raise ValueError(f"Unknown split {split!r}")
+
     splits = load_splits(config, feature_set=feature_set)
     data = splits[split]
+
     predictions = predictor.pipeline.predict(data.X)
+
+    by_direction = grouped_regression_metrics(
+        data.frame,
+        data.y,
+        predictions,
+        group_column="direction",
+    )
+
+    by_scenario = grouped_regression_metrics(
+        data.frame,
+        data.y,
+        predictions,
+        group_column="scenario",
+    )
+
     record = {
         "model": model_name,
         "feature_set": feature_set,
@@ -64,7 +118,11 @@ def evaluate_predictor(
         "seed": seed,
         "n_rows": int(len(data.X)),
         "metrics": regression_metrics(data.y, predictions),
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "by_direction": by_direction,
+        "by_scenario": by_scenario,
+        "created_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        ),
     }
     out = Path(output_dir) / feature_set
     out.mkdir(parents=True, exist_ok=True)
