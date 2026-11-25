@@ -52,3 +52,10 @@ def make_agent(name: str, config: Mapping[str, Any] | None = None) -> Any:
     if key not in _AGENTS:
         raise KeyError(f"Unknown agent {name!r}; choose from {available_agents()}")
     return _AGENTS[key](config or {})
+
+
+# Lane D: Deep Q-Network and Double DQN (src/reinforcement/dqn.py).
+from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent  # noqa: E402
+
+register_agent(DQNAgent.name, DQNAgent)
+register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
