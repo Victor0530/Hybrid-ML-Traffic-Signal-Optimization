@@ -24,3 +24,43 @@ training:
 #   state: S0
 #   gamma: 0.95
 #   learning_rate: 0.001
+
+# Lane D: Deep Q-Network and Double DQN (src/reinforcement/dqn.py).
+# Shared DQN settings (gamma, learning rate, batch, replay, target update)
+# come from the frozen configs/rl.yaml training block; only lane-specific
+# overrides live here. Epsilon decay is applied once per episode, following
+# the lane A convention (200 episodes x 240 decisions would otherwise stop
+# exploring after a few minutes).
+dqn:
+  state: S1                  # S0 current only, S1 + elapsed phase time.
+                             # S2 needs SL predictions and belongs to M5.
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98        # per episode; reaches the floor after ~150
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500   # gradient steps between target-network syncs
+  # Through greens only: the action is hold-or-switch between the two axes,
+  # avoiding 12 s of clearance for a protected-left phase that serves little.
+  # min_hold/max_red are agent-side green-duration constraints, not reward
+  # changes; they mirror the lane A tuning so the algorithms are comparable.
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+  # Recommended: --episodes 200 --duration 3600 on medium, seed 42.
+
+double_dqn:
+  state: S1
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+  # Same data, same seed and same network as dqn; only the target rule
+  # (online argmax, target evaluation) differs.
