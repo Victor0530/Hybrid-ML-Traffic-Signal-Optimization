@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 
+import pandas as pd
 import pytest
 
 from src.evaluation.metrics import aggregate_traffic_metrics, regression_metrics
-
+from src.supervised.evaluate import grouped_regression_metrics
 
 def test_regression_metrics_have_expected_values() -> None:
     metrics = regression_metrics([1, 2, 3], [1, 2, 4])
@@ -68,3 +69,51 @@ def test_aggregate_traffic_metrics_handles_no_completed_trips() -> None:
 
     assert metrics["completed_vehicles"] == 0
     assert math.isnan(metrics["mean_travel_time_s"])
+
+def test_grouped_regression_metrics_calculates_metrics_by_group() -> None:
+    frame = pd.DataFrame({
+        "direction": ["north", "north", "south", "south"],
+    })
+
+    metrics = grouped_regression_metrics(
+        frame,
+        y_true=[1, 2, 3, 4],
+        y_pred=[1, 3, 3, 5],
+        group_column="direction",
+    )
+
+    assert set(metrics) == {"north", "south"}
+
+    assert metrics["north"]["n_rows"] == 2
+    assert metrics["north"]["mae"] == pytest.approx(0.5)
+
+    assert metrics["south"]["n_rows"] == 2
+    assert metrics["south"]["mae"] == pytest.approx(0.5)
+
+
+def test_grouped_regression_metrics_rejects_missing_column() -> None:
+    frame = pd.DataFrame({
+        "direction": ["north", "south"],
+    })
+
+    with pytest.raises(ValueError, match="Missing grouping column"):
+        grouped_regression_metrics(
+            frame,
+            y_true=[1, 2],
+            y_pred=[1, 2],
+            group_column="scenario",
+        )
+
+
+def test_grouped_regression_metrics_rejects_mismatched_lengths() -> None:
+    frame = pd.DataFrame({
+        "direction": ["north", "south"],
+    })
+
+    with pytest.raises(ValueError, match="same length"):
+        grouped_regression_metrics(
+            frame,
+            y_true=[1, 2],
+            y_pred=[1],
+            group_column="direction",
+        )
