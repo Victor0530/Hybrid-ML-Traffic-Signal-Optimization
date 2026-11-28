@@ -69,7 +69,7 @@ models:
   hist_gradient_boosting:
     params:
       max_iter: 300
-      learning_rate: 0.08
+      learning_rate: 0.12  # M3 top-two tuning selected 0.12 on validation
       max_leaf_nodes: 10  # Lane C validation tuning (sklearn default 31)
       # Match the frozen chronological splits: sklearn's default
       # early_stopping="auto" would carve a random 10% holdout out of the
