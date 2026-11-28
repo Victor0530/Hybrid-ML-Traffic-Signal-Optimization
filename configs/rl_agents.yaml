@@ -64,3 +64,30 @@ double_dqn:
   max_red: 120
   # Same data, same seed and same network as dqn; only the target rule
   # (online argmax, target evaluation) differs.
+
+# Lane A: tabular Q-Learning (src/reinforcement/q_learning.py).
+# Reward weights are read from the frozen configs/rl.yaml reward block.
+q_learning:
+  state: S1                  # S0 or S1; S2 belongs to the hybrid stage.
+                             # S1's time-in-phase bin lets the agent hold a
+                             # green against the 12 s clearance cost.
+  allowed_phases: [0, 4]     # hold-or-switch between the through greens; the
+                             # environment runs the left flush on each switch
+  learning_rate: 0.1         # tabular TD step size (rl.yaml's 0.001 is for DQN)
+  gamma: 0.95
+  epsilon_start: 1.0
+  epsilon_end: 0.01
+  epsilon_decay: 0.99        # per episode; ~0.05 after 300 episodes
+  queue_mode: relative       # relative: (served axis, waiting axis) sums with
+                             # hold/switch actions, so mirrored NS/EW states
+                             # share one entry;
+                             # axis: (N+S, E+W) sums; approach: N, S, E, W
+  queue_bins: [2, 4, 7, 11, 16, 25, 40, 60]  # halting vehicles -> 9 levels;
+                             # 40/60 separate moderate from severe congestion
+  time_bins: [10, 20, 40]    # seconds in phase, used by S1 only
+  min_hold: 30               # agent keeps a green >= 30 s before it may switch
+                             # (tuned: sweep wide_hold30, docs/lane_a_notes.md)
+  max_red: 120               # force a switch once the waiting axis has been
+                             # red for 120 s (selected: relative_hold30_red120)
+  # Recommended training: --episodes 400 --duration 900 (short episodes
+  # restart from an empty junction more often; evaluate on the full hour).

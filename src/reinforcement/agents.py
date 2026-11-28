@@ -54,8 +54,15 @@ def make_agent(name: str, config: Mapping[str, Any] | None = None) -> Any:
     return _AGENTS[key](config or {})
 
 
-# Lane D: Deep Q-Network and Double DQN (src/reinforcement/dqn.py).
+# ---------------------------------------------------------------------------
+# Lane registrations
+# ---------------------------------------------------------------------------
+# Lane A: tabular Q-Learning.
+from src.reinforcement.q_learning import QLearningAgent  # noqa: E402
+
+# Lane D: Deep Q-Network and Double DQN.
 from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent  # noqa: E402
 
+register_agent(QLearningAgent.name, QLearningAgent)
 register_agent(DQNAgent.name, DQNAgent)
 register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
