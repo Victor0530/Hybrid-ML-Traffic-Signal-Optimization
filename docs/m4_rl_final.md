@@ -1,0 +1,235 @@
+# M4 — RL-only controller validation report
+
+**Status:** RL-only validation complete; test split untouched.
+**Selected RL-only checkpoint:** DQN, state **S0**, training seed **542**
+(`models/rl/ablation_s0/dqn/medium_seed542/checkpoint.pt`).
+**Protocol:** train on `medium` only, 200 episodes × 3,600 s, training seeds
+42 / 542 / 1042. Evaluate greedily on the fixed validation grid
+(5 scenarios × seeds 42–45, 3,600 s per cell). No validation cell was used for
+training or tuning. The held-out test scenarios and reserved seeds
+`5000–5003` have not been run.
+
+## 1. Scope and state definitions
+
+The frozen contract defines three observation variants:
+
+| State | Size | Contents |
+|---|---:|---|
+| S0 | 20 | four direction counts, queues and speeds + 8 phase one-hot values |
+| S1 | 21 | S0 + time in phase |
+| S2 | 25 | S1 + four 300 s-ahead SL count predictions |
+
+M4 covers **S0 and S1 only**. S2 requires model-generated predictions and is
+the M5 hybrid; no RL-only claim is made for S2.
+
+The action space is the two through greens `{0, 4}` with automatic yellow and
+protected-left clearance. The reward is
+`-(1.0 × total_queue + 0.1 × total_waiting)`. Both states use the same DQN
+network (`128,128`), replay buffer, exploration schedule and training seeds,
+so the S0/S1 comparison is controlled.
+
+## 2. Training stability and convergence
+
+Each run is 200 episodes on `medium`, 3,600 s per episode. All six runs
+perform 47,737 gradient updates over 47,800 stored transitions.
+
+| State | Seed | Wall time (s) | Final-episode queue | Final-episode waiting (s) | Final-episode reward |
+|---|---:|---:|---:|---:|---:|
+| S0 | 42 | 1,979.4 | 12.31 | 208.1 | −7,949.5 |
+| S0 | 542 | 1,988.3 | 12.33 | 208.2 | −7,956.2 |
+| S0 | 1042 | 1,994.6 | 12.51 | 213.9 | −8,135.7 |
+| S1 | 42 | 2,461.8 | 12.56 | 213.8 | −8,147.0 |
+| S1 | 542 | 1,644.3 | 12.69 | 218.9 | −8,298.1 |
+| S1 | 1042 | 1,685.5 | 12.76 | 222.2 | −8,396.7 |
+
+All six runs improve sharply from the random-policy start: S0 mean reward
+over the first 20 episodes is about −19,800 and over the last 20 about −8,200;
+S1 is about −20,100 and −8,270 respectively. Queue falls from about 20–22 to
+about 12.5 vehicles in both states.
+
+Convergence is measured on the 20-episode rolling mean with a 5% band around
+the final 50-episode level:
+
+| State | Metric | Convergence episodes (42 / 542 / 1042) | Final cross-seed mean ± std |
+|---|---|---:|---:|
+| S0 | queue | 60 / 63 / 62 | 12.50 ± 0.00 |
+| S0 | waiting | 111 / 105 / 117 | 215.35 ± 0.27 |
+| S0 | reward | 107 / 105 / 111 | −8,168.7 ± 7.2 |
+| S1 | queue | 58 / 65 / 62 | 12.57 ± 0.02 |
+| S1 | waiting | 98 / 101 / 108 | 217.98 ± 0.57 |
+| S1 | reward | 98 / 97 / 105 | −8,249.1 ± 17.8 |
+
+Queue converges first (around episode 60), then waiting/reward (around episode
+100–117). S0 has a slightly better final training level and visibly tighter
+cross-seed variance, but this is training-log evidence only; the greedy
+validation comparison below is the decision criterion.
+
+Figures: `results/rl/analysis/m4/learning_curves.csv` (per-episode mean ± seed
+band) and `results/rl/analysis/m4/convergence.csv`.
+
+## 3. Greedy validation results
+
+Overall means over the 20 validation cells (mean ± std across cells; the S0/S1
+rows are also averaged over the three training seeds per cell):
+
+| Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) | Reward |
+|---|---:|---:|---:|---:|---:|
+| Fixed time | 17.273 ± 7.607 | 352.042 ± 153.308 | 119.141 ± 21.930 | 1,991.150 ± 536.259 | −12,594.5 ± 5,498.1 |
+| **RL-only S0** | **12.673 ± 4.473** | **235.485 ± 94.036** | **109.515 ± 7.853** | **2,007.117 ± 531.234** | **−8,693.1 ± 3,321.1** |
+| RL-only S1 | 14.428 ± 5.720 | 267.631 ± 120.833 | 116.198 ± 16.751 | 2,001.533 ± 532.682 | −9,885.8 ± 4,267.6 |
+
+S0 improves on fixed time by **−26.6% queue**, **−33.1% waiting** and
+**−8.1% travel time**, with a small throughput gain (+0.8%). S1 improves on
+fixed time by −16.5% queue and −24.0% waiting, but is worse than S0 on every
+aggregate metric.
+
+### Per-scenario means
+
+Queue / waiting (s):
+
+| Scenario | Fixed time | S0 | S1 |
+|---|---:|---:|---:|
+| low | 6.551 / 130.297 | **5.164 / 83.726** | 4.850 / 73.397 |
+| medium | 13.770 / 275.002 | **12.384 / 209.766** | 12.407 / 210.355 |
+| high | 17.609 / 360.481 | **16.262 / 296.005** | 16.175 / 293.069 |
+| uneven | 29.222 / 577.846 | **11.899 / 232.258** | 21.320 / 412.511 |
+| changing | 19.211 / 416.585 | 17.655 / 355.668 | **17.386 / 348.822** |
+
+S0 beats fixed time on queue and waiting in all five scenarios. S1 is slightly
+better than S0 on low, high and changing demand, essentially tied on medium,
+but collapses on `uneven`: queue 21.32 vs 11.90 and waiting 412.5 s vs 232.3 s.
+The entire overall S0 advantage therefore comes from the uneven scenario.
+
+### Paired comparisons
+
+Paired bootstrap over the 20 matched validation cells (10,000 resamples),
+A minus B. Negative queue/waiting/travel differences are better; positive
+throughput/reward differences are better.
+
+**S1 − S0:**
+
+| Metric | Mean difference | 95% CI | Wilcoxon p |
+|---|---:|---:|---:|
+| Queue | +1.755 | [+0.275, +3.646] | 0.91 |
+| Waiting | +32.146 | [+2.991, +68.121] | 0.91 |
+| Travel time | +6.684 | [+1.295, +13.620] | 0.91 |
+| Throughput | −5.583 | [−10.700, −1.383] | 0.91 |
+| Reward | −1,192.633 | [−2,528.162, −141.706] | 0.91 |
+
+The overall confidence intervals exclude zero, but the Wilcoxon test is
+uninformative because S1 wins low/high/changing and S0 wins uneven (10/10 sign
+split). On `uneven` alone, S1 − S0 is queue **+9.422** [+9.000, +9.808],
+waiting **+180.252** [+170.334, +188.349], travel **+34.983** [+33.851,
++35.949] and reward **−6,587.225** [−6,874.283, −6,248.108]. On `low`, S1 is
+better: queue −0.315 [−0.346, −0.265], waiting −10.329 [−11.802, −8.856].
+
+**S0 − fixed time:**
+
+| Metric | Mean difference | 95% CI | Wilcoxon p |
+|---|---:|---:|---:|
+| Queue | −4.600 | [−7.728, −2.155] | <0.001 |
+| Waiting | −116.558 | [−171.416, −70.949] | <0.001 |
+| Travel time | −9.627 | [−19.152, −2.109] | 0.349 |
+| Throughput | +15.967 | [+5.033, +29.850] | 0.001 |
+| Reward | +3,901.348 | [+2,229.601, +6,001.265] | <0.001 |
+
+S0 is better on queue and waiting in all 20 cells. Travel-time improvement is
+smaller and not significant overall because the low-demand cell is slightly
+slower than fixed time; the gain is concentrated in `uneven` (−48.8 s).
+
+## 4. Behaviour diagnostics
+
+Greedy diagnostics over the same 5 × 4 grid. `wasted green` is the share of
+decision points where the served axis has no queue while the other axis is
+queuing. `max waiting` is the peak summed waiting time on the worst approach.
+
+| Scenario | Controller | Switches/h | Mean axis green (s) | Wasted green | Longest red (s) | Max waiting (s) |
+|---|---|---:|---:|---:|---:|---:|
+| low | fixed | 79.0 | 45.0 | 0.754 | 60.0 | 198.8 |
+| low | S0 | 78.5 | 45.3 | 0.682 | 82.5 | 141.8 |
+| low | S1 | 79.0 | 45.0 | 0.679 | 60.0 | 133.3 |
+| medium | fixed | 79.0 | 45.0 | 0.665 | 60.0 | 349.8 |
+| medium | S0 | 79.0 | 45.0 | 0.659 | 60.0 | 230.5 |
+| medium | S1 | 79.0 | 45.0 | 0.659 | 60.0 | 230.5 |
+| high | fixed | 79.0 | 45.0 | 0.526 | 60.0 | 438.8 |
+| high | S0 | 79.0 | 45.0 | 0.555 | 60.0 | 277.8 |
+| high | S1 | 79.0 | 45.0 | 0.555 | 60.0 | 277.8 |
+| uneven | fixed | 79.0 | 45.0 | 0.418 | 60.0 | **2,531.0** |
+| uneven | S0 | 74.5 | 47.7 | 0.619 | 60.0 | **439.5** |
+| uneven | S1 | 76.8 | 46.3 | 0.488 | 60.0 | **1,022.5** |
+| changing | fixed | 79.0 | 45.0 | 0.543 | 60.0 | 919.0 |
+| changing | S0 | 79.0 | 45.0 | 0.510 | 60.0 | 823.3 |
+| changing | S1 | 79.0 | 45.0 | 0.510 | 60.0 | 823.3 |
+
+Both learned policies switch about once per 45 s, close to the fixed plan.
+S0 reduces wasted green on low/medium/changing and cuts the uneven north
+starvation from 2,531 s to 440 s. S1 also reduces it, but only to 1,023 s,
+which explains its uneven queue/waiting failure. On symmetric scenarios S0
+and S1 behave identically; the state difference only matters when directional
+imbalance and elapsed phase time interact.
+
+## 5. Recovery and interpretability
+
+**Recovery after the demand drop.** The `changing` scenario rises from 400 to
+800 veh/h at 1,800 s and drops back to 400 veh/h at 2,700 s. Recovery time is
+the time after 2,700 s until the 60 s rolling queue first returns to within
+10% (+1 vehicle) of the controller's own 1,200–1,800 s baseline.
+
+| Controller | Mean recovery (s) | Recovered runs | Censored runs |
+|---|---:|---:|---:|
+| Fixed time | 318.75 | 4/4 | 0 |
+| S0 | 341.25 | 4/4 | 0 |
+| S1 | 341.25 | 4/4 | 0 |
+
+All runs recover, so no observations are censored. Fixed time is about 22 s
+faster because its pre-timed cycle happens to match the post-drop demand; the
+learned policies need roughly 5.5 minutes to return to baseline, and S0 and S1
+are identical at this resolution.
+
+**Greedy decision structure.** The switch table and perturbation test replace
+one state input at a time with a donor value from another decision. A high
+action-change rate means the policy relies on that input.
+
+| Swapped input | S0 change rate | S1 change rate |
+|---|---:|---:|
+| Phase | 0.337 | 0.354 |
+| Time in phase | 0.271 | 0.356 |
+| N+S queue | 0.015 | 0.018 |
+| E+W queue | 0.028 | 0.023 |
+
+Phase and elapsed phase time dominate the decision; queue inputs have only a
+small marginal effect. S1 is more sensitive to time in phase because that
+feature is in its state. S0 also shows a 0.271 time sensitivity, but this comes
+from the 30 s minimum-hold rule, which overrides the network, not from its
+state vector. On `uneven`, S1's queue sensitivity rises to 0.106 (N+S) and
+0.076 (E+W), consistent with the long north starvation seen in that scenario.
+
+The switch table tells the same story. When the served axis has the larger
+queue (positive imbalance), both policies keep the phase (P(switch) = 0 at
+0–20 s). When the served axis is behind, they hold for the 30 s minimum and
+then switch with probability 0.93–1.00 at 30–45 s. S0 makes more decisions in
+the 10–20 s band and switches promptly at 30 s; S1's extra time-in-phase
+feature produces a similar but slightly more dispersed pattern.
+
+## 6. Selection and limitations
+
+**Selected RL-only controller:** DQN with **S0**, training seed **542**
+(`models/rl/ablation_s0/dqn/medium_seed542/checkpoint.pt`). It has the best
+three-seed validation queue/waiting means (12.507 / 231.377), avoids the S1
+uneven failure, and is the simplest state. The checkpoint is copied to
+`models/rl/final_rl_only/` for the final comparison.
+
+Limitations:
+
+- S2 is not evaluated here. It requires SL predictions and belongs to M5.
+- The ablation uses one algorithm (DQN), one reward and one training scenario
+  (`medium`), as required for a controlled comparison; other algorithms were
+  not retrained for S0.
+- Per-scenario Wilcoxon tests have only four cells and are descriptive; the
+  20-cell overall paired bootstrap is the main uncertainty statement.
+- Diagnostics sample the agent's 15 s decision points, so shorter clearance
+  phases are not resolved.
+- Fixed-time results are the native 90 s SUMO programme; an actuated baseline
+  remains an optional extra comparison, not part of the required three-way
+  comparison.
+- The held-out test scenarios and reserved seeds `5000–5003` remain untouched.

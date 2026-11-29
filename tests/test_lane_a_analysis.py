@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
+from src.analysis.rl_analysis import greedy_phase
 from src.analysis.rl_diagnostics import axis_of, episode_diagnostics
 from src.analysis.ridge_report import grouped_metrics, run_bootstrap
 from src.reinforcement.environment import Observation
@@ -27,6 +29,19 @@ def test_axis_of_groups_greens_and_their_clearance() -> None:
     assert [axis_of(p) for p in range(8)] == ["NS"] * 4 + ["EW"] * 4
     with pytest.raises(ValueError):
         axis_of(8)
+
+
+def test_greedy_phase_uses_q_network_values() -> None:
+    class NetworkAgent:
+        allowed_phases = (0, 4)
+
+        def _must_hold(self, observation: Observation) -> bool:
+            return False
+
+        def q_values(self, observation: Observation) -> np.ndarray:
+            return np.array([0.25, 1.5])
+
+    assert greedy_phase(NetworkAgent(), obs(0, 0)) == 4
 
 
 def test_episode_diagnostics_counts_switches_waste_and_starvation() -> None:

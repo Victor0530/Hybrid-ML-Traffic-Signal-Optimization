@@ -202,9 +202,12 @@ def switch_table(trace: pd.DataFrame, imbalance_bins: list[float] | None = None)
 
 
 def greedy_phase(agent: Any, observation: Observation) -> int | None:
-    """Greedy action for a Q-table agent without side effects (None if unseen)."""
+    """Greedy phase without side effects (None for an unseen tabular state)."""
     if agent._must_hold(observation):
         return int(observation.phase)
+    if hasattr(agent, "q_values"):
+        values = agent.q_values(observation)
+        return int(agent.allowed_phases[int(np.argmax(values))])
     values = agent.q_table.get(agent.discretise(observation))
     if values is None:
         return None
