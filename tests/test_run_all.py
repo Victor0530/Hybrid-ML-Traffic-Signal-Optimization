@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from experiments.run_all import (
+    eval_files,
+    load_config,
+    parse_args,
+    project_path,
+    supervised_test_path,
+    run_sl_test,
+)
+
+
+def _config(tmp_path: Path) -> dict:
+    return {
+        "scenarios": ["medium"],
+        "seeds": [5000],
+        "duration": 3600,
+        "reference": "fixed",
+        "supervised": {
+            "model": "hist_gradient_boosting",
+            "feature_set": "F4",
+            "predictor": str(tmp_path / "predictor.joblib"),
+            "output_dir": str(tmp_path / "metrics"),
+        },
+        "controllers": {
+            "fixed": {"agent": "fixed", "output_dir": str(tmp_path / "fixed")},
+            "rl_only": {
+                "agent": "dqn",
+                "checkpoint": str(tmp_path / "rl"),
+                "state": "S0",
+                "output_dir": str(tmp_path / "rl_only"),
+            },
+            "hybrid": {
+                "agent": "hybrid_dqn",
+                "checkpoint": str(tmp_path / "hybrid"),
+                "state": "S2",
+                "output_dir": str(tmp_path / "hybrid"),
+            },
+        },
+        "aggregate": {
+            "output_dir": str(tmp_path / "final"),
+            "learning_curves": str(tmp_path / "curves.csv"),
+        },
+    }
+
+
+def test_load_config_requires_final_mapping(tmp_path: Path) -> None:
+    path = tmp_path / "final.yaml"
+    path.write_text(yaml.safe_dump({"final": _config(tmp_path)}), encoding="utf-8")
+    assert load_config(path)["seeds"] == [5000]
+
+    path.write_text(yaml.safe_dump({"wrong": {}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="top-level 'final'"):
+        load_config(path)
+
+
+def test_parse_args_defaults_to_all_stages() -> None:
+    args = parse_args([])
+    assert args.stage == "all"
+    assert args.overwrite is False
+    assert args.skip_tests is False
+
+
+def test_eval_files_are_recursive(tmp_path: Path) -> None:
+    nested = tmp_path / "seed5000" / "dqn"
+    nested.mkdir(parents=True)
+    (nested / "eval_20260101T000000Z.csv").write_text("metric\n", encoding="utf-8")
+    (nested / "summary.json").write_text("{}", encoding="utf-8")
+    assert [path.name for path in eval_files(tmp_path)] == ["eval_20260101T000000Z.csv"]
+
+
+def test_supervised_test_path_and_overwrite_guard(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    path = supervised_test_path(config)
+    assert path == tmp_path / "metrics" / "F4" / "hist_gradient_boosting_test.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="Refusing to rerun"):
+        run_sl_test(config, overwrite=True)
+
+
+def test_project_path_leaves_absolute_paths_alone(tmp_path: Path) -> None:
+    assert project_path(tmp_path) == tmp_path

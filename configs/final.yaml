@@ -1,0 +1,34 @@
+# Final held-out evaluation and reporting pipeline.
+#
+# The test seeds are reserved for the final run only. Do not tune any model on
+# these results, and do not rerun the supervised test split after inspecting it.
+final:
+  scenarios: [low, medium, high, uneven, changing]
+  seeds: [5000, 5001, 5002, 5003]
+  duration: 3600
+  reference: fixed
+
+  supervised:
+    model: hist_gradient_boosting
+    feature_set: F4
+    predictor: models/sl/F4/hist_gradient_boosting/predictor.joblib
+    output_dir: results/sl/metrics
+
+  controllers:
+    fixed:
+      agent: fixed
+      output_dir: results/final/fixed
+    rl_only:
+      agent: dqn
+      checkpoint: models/rl/final_rl_only
+      state: S0
+      output_dir: results/final/rl_only
+    hybrid:
+      agent: hybrid_dqn
+      checkpoint: models/rl/hybrid/hybrid_dqn/medium_seed42
+      state: S2
+      output_dir: results/final/hybrid
+
+  aggregate:
+    output_dir: results/final
+    learning_curves: results/rl/analysis/m5/learning_curves.csv

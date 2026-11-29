@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.analysis.rl_analysis import greedy_phase
+from src.analysis.rl_analysis import greedy_phase, observation_row, perturb, row_observation
 from src.analysis.rl_diagnostics import axis_of, episode_diagnostics
 from src.analysis.ridge_report import grouped_metrics, run_bootstrap
 from src.reinforcement.environment import Observation
@@ -42,6 +44,23 @@ def test_greedy_phase_uses_q_network_values() -> None:
             return np.array([0.25, 1.5])
 
     assert greedy_phase(NetworkAgent(), obs(0, 0)) == 4
+
+
+def test_row_observation_restores_predictions_for_s2() -> None:
+    row = {
+        **observation_row(obs(0, 0)),
+        "prediction_north": 1.0,
+        "prediction_south": 2.0,
+        "prediction_east": 3.0,
+        "prediction_west": 4.0,
+    }
+    assert row_observation(row).predictions == (1.0, 2.0, 3.0, 4.0)
+
+
+def test_perturb_replaces_predictions() -> None:
+    observation = replace(obs(0, 0), predictions=(1.0, 2.0, 3.0, 4.0))
+    donor = replace(obs(0, 0), predictions=(5.0, 6.0, 7.0, 8.0))
+    assert perturb(observation, donor, "predictions").predictions == (5.0, 6.0, 7.0, 8.0)
 
 
 def test_episode_diagnostics_counts_switches_waste_and_starvation() -> None:

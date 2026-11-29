@@ -167,6 +167,7 @@ class HybridDQNAgent(DQNAgent):
         super().__init__(params)
         self._samples: list[Observation] = []
         self._last_observation: Observation | None = None
+        self.last_predictions: tuple[float, ...] | None = None
 
     # ------------------------------------------------------------------
     # Harness interface
@@ -175,10 +176,12 @@ class HybridDQNAgent(DQNAgent):
         super().reset()
         self._samples = []
         self._last_observation = None
+        self.last_predictions = None
 
     def act(self, observation: Observation) -> int:
         self._append_history(observation)
         predictions = self._predict(observation)
+        self.last_predictions = predictions
         augmented = replace(observation, predictions=predictions)
         return super().act(augmented)
 

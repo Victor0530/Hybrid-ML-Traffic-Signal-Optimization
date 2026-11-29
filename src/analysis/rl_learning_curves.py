@@ -20,6 +20,7 @@ newest file wins, matching the checkpoint that is normally kept.
 Usage:
     python -m src.analysis.rl_learning_curves \
         --s0 results/rl/ablation_s0/dqn --s1 results/rl/dqn \
+        --s2 results/rl/hybrid/hybrid_dqn \
         --output-dir results/rl/analysis/m4
 """
 
@@ -171,6 +172,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--s0", type=Path, default=None, help="directory of S0 training logs")
     parser.add_argument("--s1", type=Path, default=None, help="directory of S1 training logs")
+    parser.add_argument("--s2", type=Path, default=None, help="directory of S2/hybrid training logs")
     parser.add_argument("--pattern", default="train_*.csv")
     parser.add_argument("--window", type=int, default=20)
     parser.add_argument("--tolerance", type=float, default=0.05)
@@ -181,13 +183,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.s0 is None and args.s1 is None:
-        raise SystemExit("provide --s0 and/or --s1")
+    if args.s0 is None and args.s1 is None and args.s2 is None:
+        raise SystemExit("provide at least one of --s0, --s1, --s2")
     logs = []
     if args.s0 is not None:
         logs.append(load_training_logs(args.s0, "S0", args.pattern))
     if args.s1 is not None:
         logs.append(load_training_logs(args.s1, "S1", args.pattern))
+    if args.s2 is not None:
+        logs.append(load_training_logs(args.s2, "S2", args.pattern))
     combined = pd.concat(logs, ignore_index=True)
 
     out_dir = Path(args.output_dir)

@@ -54,7 +54,7 @@ from src.utils import load_yaml, set_global_seed
 
 PAIRED_METRICS = ("mean_queue_total", "mean_waiting_total", "mean_travel_time_s", "throughput_veh_per_h", "total_reward")
 HIGHER_IS_BETTER = frozenset({"throughput_veh_per_h", "total_reward"})
-PERTURBED_INPUTS =("queue_ns", "queue_ew", "phase", "time_in_phase")
+PERTURBED_INPUTS = ("queue_ns", "queue_ew", "phase", "time_in_phase")
 
 
 # ---------------------------------------------------------------------------
@@ -71,11 +71,19 @@ def observation_row(observation: Observation) -> dict[str, Any]:
         row[f"waiting_{direction}"] = float(observation.waiting[index])
         row[f"count_{direction}"] = float(observation.counts[index])
         row[f"speed_{direction}"] = float(observation.speeds[index])
+        if observation.predictions is not None:
+            row[f"prediction_{direction}"] = float(observation.predictions[index])
     return row
 
 
 def row_observation(row: Mapping[str, Any]) -> Observation:
     """Rebuild an Observation from a trace row (inverse of observation_row)."""
+    prediction_keys = [f"prediction_{direction}" for direction in DIRECTIONS]
+    predictions = (
+        tuple(float(row[key]) for key in prediction_keys)
+        if all(key in row for key in prediction_keys)
+        else None
+    )
     return Observation(
         simulation_time=float(row["time"]),
         phase=int(row["phase"]),
@@ -85,6 +93,7 @@ def row_observation(row: Mapping[str, Any]) -> Observation:
         queues=tuple(float(row[f"queue_{d}"]) for d in DIRECTIONS),
         speeds=tuple(float(row[f"speed_{d}"]) for d in DIRECTIONS),
         waiting=tuple(float(row[f"waiting_{d}"]) for d in DIRECTIONS),
+        predictions=predictions,
     )
 
 
@@ -119,8 +128,13 @@ def collect_traces(
                     agent.reset()
                 while True:
                     action = None if agent is None else agent.act(observation)
-                    rows.append({"agent": agent_name, "scenario": scenario, "seed": seed,
-                                 **observation_row(observation), "action": action})
+                    row = {"agent": agent_name, "scenario": scenario, "seed": seed,
+                           **observation_row(observation), "action": action}
+                    predictions = getattr(agent, "last_predictions", None) if agent is not None else None
+                    if predictions is not None:
+                        for index, direction in enumerate(DIRECTIONS):
+                            row[f"prediction_{direction}"] = float(predictions[index])
+                    rows.append(row)
                     result = environment.step(action)
                     observation = result.observation
                     if result.terminated or result.truncated:
@@ -226,6 +240,8 @@ def perturb(observation: Observation, donor: Observation, field: str) -> Observa
         return dataclasses.replace(observation, phase=donor.phase)
     if field == "time_in_phase":
         return dataclasses.replace(observation, time_in_phase=donor.time_in_phase)
+    if field == "predictions":
+        return dataclasses.replace(observation, predictions=donor.predictions)
     raise ValueError(f"Unknown input {field!r}")
 
 
@@ -234,10 +250,13 @@ def perturbation_sensitivity(agent: Any, trace: pd.DataFrame, repeats: int = 5, 
     rng = np.random.default_rng(seed)
     observations = [row_observation(row) for row in trace.to_dict(orient="records")]
     base = [greedy_phase(agent, obs) for obs in observations]
+    fields = list(PERTURBED_INPUTS)
+    if any(obs.predictions is not None for obs in observations):
+        fields.append("predictions")
     rows: list[dict[str, Any]] = []
     for scenario in sorted(trace["scenario"].unique()) + ["all"]:
         index = np.arange(len(observations)) if scenario == "all" else np.flatnonzero(trace["scenario"].to_numpy() == scenario)
-        for field in PERTURBED_INPUTS:
+        for field in fields:
             changed = compared = 0
             for _ in range(repeats):
                 donors = rng.choice(index, size=index.size, replace=True)
