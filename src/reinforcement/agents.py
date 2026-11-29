@@ -63,6 +63,10 @@ from src.reinforcement.q_learning import QLearningAgent  # noqa: E402
 # Lane D: Deep Q-Network and Double DQN.
 from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent  # noqa: E402
 
+# M5: hybrid SL + RL controller over S2.
+from src.reinforcement.hybrid import HybridDQNAgent  # noqa: E402
+
 register_agent(QLearningAgent.name, QLearningAgent)
 register_agent(DQNAgent.name, DQNAgent)
 register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
+register_agent(HybridDQNAgent.name, HybridDQNAgent)

@@ -62,7 +62,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--episodes", type=int, default=None, help="default: rl.yaml training.episodes")
     parser.add_argument("--duration", type=int, default=None, help="sim-seconds per episode; default: traffic config")
-    parser.add_argument("--state", default=None, help="S0/S1/S2 override (S2 needs SL predictions; use S0/S1 here)")
+    parser.add_argument("--state", default=None, help="S0/S1/S2 override; S2 is handled by hybrid_dqn")
     parser.add_argument("--save-every", type=int, default=None, help="checkpoint interval in episodes; 0 = only at the end")
     parser.add_argument("--output-dir", type=Path, default=Path("results/rl"))
     parser.add_argument("--save-dir", type=Path, default=Path("models/rl"))

@@ -12,7 +12,8 @@ passes the reward or the next state back. Like the lane A tabular agent, the
 DQN therefore learns **online inside ``act``**:
 
 1. encode the new observation into ``s'`` with the shared
-   :meth:`Observation.as_vector` representation (S0 or S1);
+   :meth:`Observation.as_vector` representation (S0, S1 or S2; the hybrid
+   wrapper supplies S2 predictions);
 2. recompute the step reward from ``s'`` with the frozen formula
    ``-(alpha * total_queue + beta * total_waiting)``;
 3. append ``(s, a, r, s', done=False)`` to the replay buffer;
@@ -77,7 +78,7 @@ from src.reinforcement.environment import (
 )
 
 CHECKPOINT_NAME = "checkpoint.pt"
-SUPPORTED_STATES = ("S0", "S1")
+SUPPORTED_STATES = ("S0", "S1", "S2")
 
 DEFAULTS: dict[str, Any] = {
     "state": "S0",
@@ -130,8 +131,7 @@ class DQNAgent:
         self.state = str(params["state"]).upper()
         if self.state not in SUPPORTED_STATES:
             raise ValueError(
-                f"DQN supports states {SUPPORTED_STATES}, got {self.state!r}; "
-                "S2 needs SL predictions and belongs to the hybrid stage"
+                f"DQN supports states {SUPPORTED_STATES}, got {self.state!r}"
             )
         self.gamma = float(params["gamma"])
         self.learning_rate = float(params["learning_rate"])
@@ -314,8 +314,16 @@ class DQNAgent:
         }
 
     def encode(self, observation: Observation) -> np.ndarray:
-        """Return the S0/S1 vector as a float32 array."""
-        return np.asarray(observation.as_vector(self.state), dtype=np.float32)
+        """Return the S0/S1/S2 vector as a float32 array.
+
+        S2 requires four SL predictions on the observation; the hybrid wrapper
+        attaches them before delegating here.
+        """
+        predictions = observation.predictions if self.state == "S2" else None
+        return np.asarray(
+            observation.as_vector(self.state, predictions=predictions),
+            dtype=np.float32,
+        )
 
     def reward(self, observation: Observation) -> float:
         """Same reward the environment reports for the step ending here."""

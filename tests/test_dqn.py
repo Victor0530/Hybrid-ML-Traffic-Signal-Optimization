@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 import torch
@@ -51,6 +53,7 @@ def small_agent(agent_class=DQNAgent, **overrides):
 def test_agents_are_registered() -> None:
     assert "dqn" in available_agents()
     assert "double_dqn" in available_agents()
+    assert "hybrid_dqn" in available_agents()
     assert isinstance(make_agent("dqn", {"state": "S0", "seed": 1}), DQNAgent)
     assert isinstance(make_agent("double_dqn", {"state": "S0", "seed": 1}), DoubleDQNAgent)
 
@@ -61,9 +64,13 @@ def test_double_dqn_uses_a_different_target_rule() -> None:
     assert DoubleDQNAgent.name == "double_dqn"
 
 
-def test_s2_is_rejected() -> None:
+def test_s2_encode_uses_four_predictions() -> None:
+    agent = small_agent(state="S2")
+    assert agent.encode(
+        replace(observation(), predictions=(1.0, 2.0, 3.0, 4.0))
+    ).shape == (25,)
     with pytest.raises(ValueError):
-        DQNAgent({"state": "S2"})
+        agent.encode(observation())
 
 
 def test_encode_shapes_follow_the_contract() -> None:

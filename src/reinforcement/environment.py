@@ -106,6 +106,8 @@ class Observation:
     queues: tuple[float, ...]
     speeds: tuple[float, ...]
     waiting: tuple[float, ...]
+    occupancy: tuple[float, ...] | None = None
+    predictions: tuple[float, ...] | None = None
 
     def as_vector(
         self,
@@ -581,12 +583,14 @@ class TrafficEnvironment:
         queues: list[float] = []
         speeds: list[float] = []
         waiting: list[float] = []
+        occupancy: list[float] = []
         for direction in DIRECTIONS:
             edge = f"{direction}_in"
             counts.append(float(traci.edge.getLastStepVehicleNumber(edge)))
             queues.append(float(traci.edge.getLastStepHaltingNumber(edge)))
             speeds.append(max(0.0, float(traci.edge.getLastStepMeanSpeed(edge))))
             waiting.append(float(traci.edge.getWaitingTime(edge)))
+            occupancy.append(float(traci.edge.getLastStepOccupancy(edge)))
 
         return Observation(
             simulation_time=now,
@@ -597,6 +601,7 @@ class TrafficEnvironment:
             queues=tuple(queues),
             speeds=tuple(speeds),
             waiting=tuple(waiting),
+            occupancy=tuple(occupancy),
         )
 
 

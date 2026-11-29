@@ -1,0 +1,251 @@
+"""Hybrid SL + RL agent: DQN over S2 (state + predicted future counts).
+
+The supervised model was trained on 5 s observations with a 300 s horizon,
+while the RL harness makes a decision every 15 s. This wrapper bridges the two
+cadences:
+
+1. keep a rolling 300 s history at 5 s resolution, linearly interpolating the
+   queue/speed/waiting/occupancy observations between decisions;
+2. build the exact F4 feature frame used by the SL pipeline;
+3. ask the predictor for one future count per approach;
+4. attach those four values to the observation and delegate the decision to a
+   normal :class:`~src.reinforcement.dqn.DQNAgent` running in S2.
+
+Until a full 300 s history exists the wrapper falls back to persistence
+(current counts) so the first minutes of an episode remain well-defined.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+import pandas as pd
+import torch
+
+from src.preprocessing.features import DIRECTIONS, build_features
+from src.reinforcement.dqn import CHECKPOINT_NAME, DQNAgent
+from src.reinforcement.environment import Observation
+from src.supervised.predictor import Predictor
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PREDICTOR = (
+    PROJECT_ROOT
+    / "models"
+    / "sl"
+    / "F4"
+    / "hist_gradient_boosting"
+    / "predictor.joblib"
+)
+SAMPLE_SECONDS = 5
+HISTORY_SECONDS = 300
+HISTORY_SAMPLES = HISTORY_SECONDS // SAMPLE_SECONDS + 1
+
+
+def _interpolate(
+    previous: Observation,
+    current: Observation,
+    timestamp: float,
+) -> Observation:
+    """Linearly interpolate the continuous fields at one 5 s timestamp."""
+    span = max(current.simulation_time - previous.simulation_time, 1e-9)
+    fraction = min(max((timestamp - previous.simulation_time) / span, 0.0), 1.0)
+
+    def blend(left: Sequence[float], right: Sequence[float]) -> tuple[float, ...]:
+        return tuple(
+            float(a) + (float(b) - float(a)) * fraction
+            for a, b in zip(left, right, strict=True)
+        )
+
+    counts = blend(previous.counts, current.counts)
+    queues = blend(previous.queues, current.queues)
+    speeds = blend(previous.speeds, current.speeds)
+    waiting = blend(previous.waiting, current.waiting)
+    occupancy = blend(
+        previous.occupancy or (0.0,) * len(DIRECTIONS),
+        current.occupancy or (0.0,) * len(DIRECTIONS),
+    )
+
+    # The current phase start is known exactly from time_in_phase. Samples
+    # before it belong to the previous phase; samples after it to the current
+    # one. This keeps phase one-hot and elapsed-time features causal.
+    current_start = current.simulation_time - current.time_in_phase
+    if timestamp >= current_start:
+        phase = current.phase
+        phase_duration = current.phase_duration
+        time_in_phase = timestamp - current_start
+    else:
+        phase = previous.phase
+        phase_duration = previous.phase_duration
+        time_in_phase = previous.time_in_phase + (
+            timestamp - previous.simulation_time
+        )
+
+    return Observation(
+        simulation_time=float(timestamp),
+        phase=int(phase),
+        time_in_phase=float(max(time_in_phase, 0.0)),
+        phase_duration=float(phase_duration),
+        counts=counts,
+        queues=queues,
+        speeds=speeds,
+        waiting=waiting,
+        occupancy=occupancy,
+    )
+
+
+def _feature_frame(samples: Sequence[Observation]) -> pd.DataFrame:
+    """Build the raw long frame that ``build_features`` expects."""
+    rows: list[dict[str, Any]] = []
+    for sample in samples:
+        occupancy = sample.occupancy or (0.0,) * len(DIRECTIONS)
+        for index, direction in enumerate(DIRECTIONS):
+            count = float(sample.counts[index])
+            rows.append(
+                {
+                    "run_id": "hybrid",
+                    "scenario": "hybrid",
+                    "seed": 0,
+                    "simulation_time": float(sample.simulation_time),
+                    "direction": direction,
+                    "vehicle_count": count,
+                    "mean_speed": float(sample.speeds[index]),
+                    "queue_length": float(sample.queues[index]),
+                    "waiting_time": float(sample.waiting[index]),
+                    "occupancy": float(occupancy[index]),
+                    "traffic_light_phase": int(sample.phase),
+                    "phase_duration": float(sample.phase_duration),
+                    "time_in_phase": float(sample.time_in_phase),
+                    "no_vehicles": int(count == 0.0),
+                    "sensor_missing": 0,
+                    "departed_count": 0,
+                    "arrived_count": 0,
+                    "target_vehicle_count": 0.0,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def build_prediction_window(
+    samples: Sequence[Observation],
+    feature_names: Sequence[str],
+) -> pd.DataFrame:
+    """Return one F4 feature row per direction for the newest timestamp."""
+    if not samples:
+        raise ValueError("At least one observation is required")
+    featured = build_features(_feature_frame(samples))
+    newest = featured["simulation_time"].max()
+    window = featured.loc[featured["simulation_time"] == newest]
+    missing = [name for name in feature_names if name not in window.columns]
+    if missing:
+        raise ValueError(
+            "Hybrid feature frame is missing SL features: " + ", ".join(missing)
+        )
+    return window.loc[:, ["direction", *feature_names]].reset_index(drop=True)
+
+
+class HybridDQNAgent(DQNAgent):
+    """DQN in S2 whose four predictions come from the frozen SL model."""
+
+    name = "hybrid_dqn"
+
+    def __init__(self, config: Mapping[str, Any] | None = None) -> None:
+        params = dict(config or {})
+        params["state"] = "S2"
+        predictor_path = params.get("predictor_path") or DEFAULT_PREDICTOR
+        self.predictor_path = Path(predictor_path)
+        if not self.predictor_path.is_absolute():
+            self.predictor_path = PROJECT_ROOT / self.predictor_path
+        if not self.predictor_path.is_file():
+            raise FileNotFoundError(
+                f"Hybrid agent needs the SL predictor at {self.predictor_path}"
+            )
+        self.predictor = Predictor.load(self.predictor_path)
+        super().__init__(params)
+        self._samples: list[Observation] = []
+        self._last_observation: Observation | None = None
+
+    # ------------------------------------------------------------------
+    # Harness interface
+    # ------------------------------------------------------------------
+    def reset(self) -> None:
+        super().reset()
+        self._samples = []
+        self._last_observation = None
+
+    def act(self, observation: Observation) -> int:
+        self._append_history(observation)
+        predictions = self._predict(observation)
+        augmented = replace(observation, predictions=predictions)
+        return super().act(augmented)
+
+    def save(self, path: str | Path) -> Path:
+        target = super().save(path)
+        self.predictor.save(Path(path) / "predictor.joblib")
+        return target
+
+    @classmethod
+    def load(cls, path: str | Path) -> "HybridDQNAgent":
+        target = Path(path)
+        if target.is_dir():
+            target = target / CHECKPOINT_NAME
+        if not target.is_file():
+            raise FileNotFoundError(f"No hybrid checkpoint at {target}")
+        payload = torch.load(target, map_location="cpu", weights_only=False)
+        config = json.loads(str(payload["config"]))
+        local_predictor = target.parent / "predictor.joblib"
+        if local_predictor.is_file():
+            config["predictor_path"] = str(local_predictor)
+        agent = cls(config)
+        agent.online.load_state_dict(payload["online"])
+        agent.target.load_state_dict(payload["target"])
+        agent.optimizer.load_state_dict(payload["optimizer"])
+        agent.epsilon = float(payload["epsilon"])
+        agent.episodes_seen = int(payload["episodes_seen"])
+        agent.updates = int(payload["updates"])
+        agent.transitions = int(payload.get("transitions", 0))
+        return agent
+
+    def config(self) -> dict[str, Any]:
+        config = super().config()
+        config["predictor_path"] = str(self.predictor_path)
+        return config
+
+    # ------------------------------------------------------------------
+    # Hybrid internals
+    # ------------------------------------------------------------------
+    def _append_history(self, observation: Observation) -> None:
+        """Fill the 5 s history between the previous and current decision."""
+        previous = self._last_observation
+        if previous is None:
+            self._samples = [observation]
+        else:
+            start = previous.simulation_time
+            stop = observation.simulation_time
+            step = float(SAMPLE_SECONDS)
+            timestamp = start + step
+            while timestamp < stop - 1e-9:
+                self._samples.append(_interpolate(previous, observation, timestamp))
+                timestamp += step
+            if stop > self._samples[-1].simulation_time + 1e-9:
+                self._samples.append(observation)
+        self._samples = self._samples[-HISTORY_SAMPLES:]
+        self._last_observation = observation
+
+    def _predict(self, observation: Observation) -> tuple[float, ...]:
+        """Predict four future counts, or persist current counts while warming up."""
+        if len(self._samples) < HISTORY_SAMPLES:
+            return tuple(float(value) for value in observation.counts)
+        window = build_prediction_window(self._samples, self.predictor.feature_names)
+        predicted = self.predictor.predict(window)
+        return tuple(
+            max(0.0, float(predicted[direction])) for direction in DIRECTIONS
+        )
+
+    def prediction_vector(self, observation: Observation) -> np.ndarray:
+        """Expose the S2 prediction block for diagnostics and tests."""
+        self._append_history(observation)
+        return np.asarray(self._predict(observation), dtype=float)

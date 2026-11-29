@@ -65,6 +65,24 @@ double_dqn:
   # Same data, same seed and same network as dqn; only the target rule
   # (online argmax, target evaluation) differs.
 
+# M5: hybrid SL + RL. The wrapper interpolates the 15 s RL observations to the
+# SL model's 5 s cadence, predicts the four 300 s-ahead counts, and feeds DQN
+# the S2 vector (S1 + four predictions). The predictor stays frozen during
+# training; the hybrid policy is trained from scratch with the same DQN recipe.
+hybrid_dqn:
+  state: S2
+  predictor_path: models/sl/F4/hist_gradient_boosting/predictor.joblib
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+
 # Lane A: tabular Q-Learning (src/reinforcement/q_learning.py).
 # Reward weights are read from the frozen configs/rl.yaml reward block.
 q_learning:
