@@ -4,12 +4,18 @@
 short. `RUNBOOK.md`, `FILES.md` and the milestone reports are reference material,
 not required reading before you start.
 
-The current pipeline covers **M1 (network) + M2 (fixed-time baseline and raw
-data) + M3 (dataset and EDA) plus the shared SL/RL contract and the
-train/evaluate harnesses**. The SL models and RL agents themselves are not
-trained in this repository yet — that is the parallel team work described in
-section 3. See [`contract_v1.md`](contract_v1.md) for the frozen interfaces
-and the model-selection rationale.
+The current pipeline covers **M1–M6**: network and scenario generation, the
+fixed-time baseline and raw data, the SL dataset and EDA, SL model selection,
+RL state ablation, the hybrid SL+RL controller, and the final held-out
+comparison. The consolidated results are in
+[`final_report.md`](final_report.md); the milestone evidence is in
+[`m3_sl_final.md`](m3_sl_final.md), [`m4_rl_final.md`](m4_rl_final.md) and
+[`m5_hybrid_final.md`](m5_hybrid_final.md).
+
+`experiments.reproduce` rebuilds the M1–M3 data and analysis. The trained
+checkpoints, predictor and final result files are intentionally gitignored;
+they are reproduced by the training commands in the milestone reports and the
+final evaluation pipeline in `experiments/run_all.py`.
 
 ---
 
@@ -55,13 +61,23 @@ A clean run finishes with something close to:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-61 passed
+179 passed
 Done in ...
 ```
 
 The 20 simulations are the slow part. On a typical laptop the first full run is
 several minutes; later runs skip the existing CSVs and finish in well under a
 minute.
+
+After the data, predictor and checkpoints exist, the final M4–M6 comparison is:
+
+```powershell
+python -m experiments.run_all --stage all
+```
+
+This runs fixed-time, RL-only S0 and hybrid S2 on the five scenarios with the
+reserved test seeds `5000–5003`, aggregates the tables and figures, and runs the
+test suite. The SL test split is guarded and is not rerun once evaluated.
 
 ---
 
@@ -185,6 +201,8 @@ them so hashes and manifests stay consistent.
   [`../RUNBOOK.md`](../RUNBOOK.md)
 - Milestone-ordered file map:
   [`../FILES.md`](../FILES.md)
+- Consolidated final report:
+  [`final_report.md`](final_report.md)
 - M2 fixed-time baseline methodology:
   [`fixed_time_baseline.md`](fixed_time_baseline.md)
 - M3 dataset, target, features and splits:
