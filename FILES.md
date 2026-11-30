@@ -14,7 +14,7 @@ runbook explains **how to run and reproduce it**.
 | 🚧 | Currently being built |
 | 📋 | Planned — not in the repository yet |
 
-**Last updated:** after adding the shared SL and RL train/evaluate harnesses.
+**Last updated:** after the final held-out comparison and report (M1–M6 complete).
 
 ---
 
@@ -24,10 +24,12 @@ runbook explains **how to run and reproduce it**.
 |---|---|---|
 | **M1** | Environment and SUMO simulation work | ✅ Complete |
 | **M2** | Reproducible traffic dataset and fixed-time baseline | ✅ Complete |
-| **M3** | Supervised-learning pipeline | 🚧 In progress - dataset/EDA and interface contract done; models next |
-| **M4** | RL-only signal controller | 🚧 Contract ready - environment and fixed-time baseline done; agents next |
-| **M5** | Hybrid SL + RL controller | 📋 Planned |
-| **M6** | Final comparison and report | 📋 Planned |
+| **M3** | Supervised-learning pipeline | ✅ Complete - HGB/F4 selected and test-evaluated once |
+| **M4** | RL-only signal controller | ✅ Complete - S0/S1 ablation and S0 seed542 selected |
+| **M5** | Hybrid SL + RL controller | ✅ Complete - S2 trained, validated, traced and reported |
+| **M6** | Final comparison and report | ✅ Complete - one-shot test, aggregation, report and release |
+
+Final evidence: [`docs/final_report.md`](docs/final_report.md).
 
 ---
 
@@ -90,10 +92,9 @@ Adaptive Traffic Signal Optimisation System/
 │   │   ├── __init__.py
 │   │   ├── features.py
 │   │   └── build_dataset.py
-│   ├── supervised/                 # ✅ frozen contract + train/evaluate harness
-│   ├── reinforcement/              # ✅ env/fixed-time + RL harness (agents per lane)
-│   ├── hybrid/                     # 📋 hybrid controller
-│   ├── evaluation/                 # 🚧 shared metrics ready; final statistics next
+│   ├── supervised/                 # ✅ dataset/training/evaluation and frozen predictor
+│   ├── reinforcement/              # ✅ env, fixed-time, DQN, hybrid S2 wrapper
+│   ├── evaluation/                 # ✅ final aggregation, tables and figures
 │   └── utils/                      # ✅ shared helpers (config loading, seeding)
 │
 ├── models/                         # ✅ trained models (gitignored)
@@ -302,38 +303,40 @@ lane registers its own. Multi-seed runs, tuning and state ablation are next.
 
 ---
 
-## M5 — Hybrid SL + RL (planned)
+## M5 — Hybrid SL + RL (complete)
 
 **Goal:** add frozen SL predictions to the RL state and retrain the agent.
 
-| Path | Status | Planned purpose | Expected output |
+| Path | Status | Purpose | Output |
 |---|---|---|---|
-| `src/hybrid/` | 📋 | Build the expanded state (current observations + SL predictions), integrate the frozen SL model, and train/evaluate the hybrid agent. | Hybrid training/evaluation code. |
-| `configs/hybrid.yaml` | 📋 | Which SL model is frozen, prediction horizon, state composition, and RL hyperparameters. | Read by hybrid scripts. |
-| `models/hybrid/` | 📋 | Hybrid agent checkpoints and final model. | Model files (gitignored). |
-| `results/hybrid/` | 📋 | Hybrid learning curves and evaluation metrics. | Figures and tables (gitignored). |
+| `src/reinforcement/hybrid.py` | ✅ | S2 history, interpolation, F4 feature build and predictor wrapper; registered as `hybrid_dqn`. | Hybrid agent code. |
+| `configs/rl_agents.yaml` | ✅ | `hybrid_dqn` block: S2, predictor path and DQN hyperparameters. | Read by train/evaluate. |
+| `models/rl/hybrid/` | ✅ | Hybrid checkpoints plus predictor copies. | Model files (gitignored). |
+| `results/rl/hybrid/`, `results/rl/hybrid_eval/` | ✅ | Training curves, validation and diagnostics. | Figures and tables (gitignored). |
+| `docs/m5_hybrid_final.md` | ✅ | Hybrid design, validation, diagnostics and limitations. | Written report. |
 
-### M5 design rules to preserve
+### M5 design rules preserved
 
-- Use only the **best tuned SL model** and the **best tuned RL agent**.
-- Retrain or fine-tune the hybrid agent; do not simply append predictions to an
-  already-trained RL policy without retraining.
-- Keep the SL model frozen during hybrid training.
-- Never feed future ground-truth counts into the state.
+- Uses the **best tuned SL model** and trains a new hybrid agent.
+- Retrains the hybrid agent; predictions are not appended to an already-trained
+  RL policy without retraining.
+- Keeps the SL model frozen during hybrid training.
+- Never feeds future ground-truth counts into the state.
 
 ---
 
-## M6 — Final evaluation and reporting (planned)
+## M6 — Final evaluation and reporting (complete)
 
 **Goal:** compare fixed-time, RL-only, and hybrid controllers under identical
 conditions and produce report-ready evidence.
 
-| Path | Status | Planned purpose | Expected output |
+| Path | Status | Purpose | Output |
 |---|---|---|---|
-| `src/evaluation/` | 📋 | Compute waiting time, queue length, travel time, throughput, and cumulative reward; bootstrap confidence intervals; paired statistical tests; recovery-time analysis. | Comparison tables and figures. |
-| `experiments/run_all.py` | 📋 | One-command runner for all systems, scenarios, and seeds. | Complete experiment outputs. |
-| `configs/final.yaml` | 📋 | Held-out scenarios, seeds, episode counts, and metric settings. | Read by the final runner. |
-| `results/final/` | 📋 | Final comparison tables, confidence intervals, statistical tests, and figures. | Report-ready artifacts (gitignored). |
+| `src/evaluation/aggregate_results.py` | ✅ | Overall/per-scenario tables, paired bootstrap tests, Markdown and figures. | Comparison tables and figures. |
+| `experiments/run_all.py` | ✅ | One-command runner for SL test, controllers, aggregation and tests. | Complete experiment outputs. |
+| `configs/final.yaml` | ✅ | Held-out scenarios, seeds, duration, controllers and aggregate settings. | Read by the final runner. |
+| `results/final/` | ✅ | Final comparison tables, confidence intervals, statistical tests, and figures. | Report-ready artifacts (gitignored). |
+| `docs/final_report.md` | ✅ | Final report and held-out comparison. | Written report. |
 
 ### M6 comparison matrix to preserve
 
@@ -418,7 +421,7 @@ must either run the collector or receive a copy of `data/raw/`.
 | SL cleaning/feature code | `src/preprocessing/` |
 | SL model code | `src/supervised/` |
 | RL environment/agent code | `src/reinforcement/` |
-| Hybrid integration code | `src/hybrid/` |
+| Hybrid integration code | `src/reinforcement/hybrid.py` |
 | Final metrics/statistical tests | `src/evaluation/` |
 | A full experiment entry point | `experiments/` |
 | Tests | `tests/` |

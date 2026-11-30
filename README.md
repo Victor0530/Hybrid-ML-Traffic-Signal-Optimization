@@ -2,9 +2,15 @@
 
 A simulation-based machine learning project that investigates whether combining **Supervised Learning (SL)** and **Reinforcement Learning (RL)** can improve traffic signal control at a four-way intersection.
 
-> **Project status:** In development
+> **Project status:** Complete (M1–M6)
+> **Final report:** [`docs/final_report.md`](docs/final_report.md)
 > **Primary environment:** Eclipse SUMO  
 > **Main implementation language:** Python
+
+**Final result:** the RL-only S0 controller performed best on the held-out
+test, reducing queue by 29.5% and waiting by 36.8% versus fixed time. The
+hybrid S2 controller also beat fixed time (queue −19.4%, waiting −25.6%) but
+did not improve on S0.
 
 ---
 
@@ -18,7 +24,7 @@ This project proposes an adaptive traffic signal control system that combines tw
 - **Reinforcement Learning (RL)** learns how to control traffic lights by interacting with a simulated road environment and receiving feedback.
 - **Hybrid SL + RL** provides the RL agent with both current traffic conditions and SL predictions, allowing it to consider expected traffic when choosing signal actions.
 
-The project will use **Eclipse SUMO** to simulate a four-way intersection, generate traffic observations, and provide an interactive environment for training and testing traffic signal controllers.
+The project used **Eclipse SUMO** to simulate a four-way intersection, generate traffic observations, and provide an interactive environment for training and testing traffic signal controllers.
 
 ## 2. Problem Statement
 
@@ -30,7 +36,7 @@ This project investigates whether adding short-term traffic predictions from an 
 
 ## 3. Proposed Solution
 
-The project will develop and compare three traffic signal control approaches:
+The project developed and compared three traffic signal control approaches:
 
 | Approach | Description |
 |---|---|
@@ -42,7 +48,7 @@ The main research question is:
 
 **Does incorporating supervised traffic-volume predictions into a reinforcement learning traffic signal controller improve traffic performance compared with RL-only and fixed-time control?**
 
-The hybrid approach is a hypothesis to be tested. It is not assumed in advance that it will outperform the other approaches.
+The hybrid approach was tested as a hypothesis; it was not assumed in advance that it would outperform the other approaches.
 
 ## 4. How the System Works
 
@@ -396,15 +402,15 @@ Not every member must generate the dataset personally. A designated member can g
 
 ## 12. Development Roadmap
 
-The project is being developed in the following stages:
+The project was developed in the following stages:
 
-1. ✅ **Environment setup (complete):** Install and verify Python, SUMO and TraCI; create the four-way intersection.
-2. ✅ **Traffic data generation (complete):** Configure traffic scenarios, collect observations and prepare the dataset.
-3. 🚧 **SL development (in progress):** Dataset, feature sets, chronological splits, EDA and the shared train/evaluate harness are complete; train, select and tune the prediction models next (runs in parallel with RL).
-4. 🚧 **RL development (in progress):** The shared environment, fixed-time controller, metrics and train/evaluate harness are ready; register your own agent and run multi-seed training, tuning and state ablation next (runs in parallel with SL).
-5. 📋 **Hybrid integration (planned):** Add predictions from the selected SL model to the RL state, then train or fine-tune the hybrid agent.
-6. 📋 **Final evaluation (planned):** Compare fixed-time, RL-only and hybrid controllers under matched traffic scenarios.
-7. 📋 **Reporting (planned):** Analyse results, discuss limitations and prepare the final report.
+1. ✅ **Environment setup (complete):** Python, SUMO and TraCI verified; four-way intersection built.
+2. ✅ **Traffic data generation (complete):** Scenarios configured, observations collected and dataset prepared.
+3. ✅ **SL development (complete):** Candidate models compared; HGB/F4 selected and evaluated once on the test split.
+4. ✅ **RL development (complete):** DQN/Double DQN trained, S0/S1 ablated, and S0 seed542 selected.
+5. ✅ **Hybrid integration (complete):** Frozen SL predictions added to S2; hybrid trained and evaluated.
+6. ✅ **Final evaluation (complete):** Fixed-time, RL-only and hybrid compared on reserved seeds.
+7. ✅ **Reporting (complete):** Final report, reproduction guide and release tag prepared.
 
 For the detailed methodology, experiment plan, implementation guidance and milestones, refer to **[PLAN.md](PLAN.md)**.
 

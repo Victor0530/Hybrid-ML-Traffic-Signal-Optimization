@@ -146,12 +146,11 @@ means and the mean ± sample standard deviation across the three training
 checkpoints. Evaluation rows from different checkpoints are not pooled as if
 they were independent training samples.
 
-The final **test** set is reserved and has not been run: a new demand scenario
-kept outside the frozen `configs/traffic_scenarios.yaml`, together with seeds
-`5000–5003`. It will be evaluated once after model selection, with no tuning on
-those results. A new demand scenario is the stronger holdout because the
-contract's `vehsPerHour` arrivals are deterministic; different SUMO seeds vary
-driver behaviour and microsimulation noise rather than the demand level.
+**Final-test status (historical note):** this lane's validation results were
+produced before the project-wide final test. The final test used the five
+standard scenarios with seeds `5000–5003`, evaluated once after model freeze;
+no new demand scenario was added. See `docs/final_report.md` for the final
+comparison. The paragraph below records the original reservation rationale.
 
 ## 5. Results
 
@@ -322,13 +321,12 @@ on `medium` only, and both share the same action abstraction
 fairer than the raw budget comparison suggests, but it is still not a
 controlled compute match.
 
-The main external limitation is that these are **validation** results. The
-5-scenario × 42–45 grid was used to compare DQN and Double DQN, and the
-reserved test scenario plus seeds `5000–5003` have not been run. The
-per-cell standard deviations in the per-seed rows measure SUMO seed noise
-under a fixed checkpoint; the ± in the three-seed rows measures training
-variance and is the relevant uncertainty for model selection. A separate
-held-out test is still needed before claiming final generalization.
+The main external limitation is that these are **validation** results used for
+model selection. The project-wide final test was run once on the five standard
+scenarios with seeds `5000–5003`; see `docs/final_report.md`. The per-cell
+standard deviations in the per-seed rows measure SUMO seed noise under a fixed
+checkpoint; the ± in the three-seed rows measures training variance and is the
+relevant uncertainty for model selection.
 
 A second question is how much of the gain a classical responsive controller
 would capture. The deferred actuated baseline is the right next comparison:
@@ -362,10 +360,9 @@ weaker than the fixed-time comparison alone suggests.
 5. **Training scenario is medium only**, matching the shared harness and lane
    A. Evaluation covers all five demand scenarios, including distribution
    shift (`high`, `uneven`, `changing`).
-6. **Validation only.** The 5-scenario × seeds 42–45 grid is validation and
-   has been used for model selection. The reserved test scenario and seeds
-   `5000–5003` have not been run, so these are not final generalization
-   results.
+6. **Validation used for model selection.** The 5-scenario × seeds 42–45 grid
+   was used for selection. The project-wide final test used the five standard
+   scenarios and seeds `5000–5003`; see `docs/final_report.md`.
 7. **Results and models are gitignored**, so the JSON/CSV/checkpoint files
    are hand-back artifacts rather than committed files. The commands above
    regenerate them deterministically.

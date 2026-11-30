@@ -1,13 +1,13 @@
 # M4 — RL-only controller validation report
 
-**Status:** RL-only validation complete; test split untouched.
+**Status:** RL-only validation and one-shot held-out test complete; final comparison in `docs/final_report.md`.
 **Selected RL-only checkpoint:** DQN, state **S0**, training seed **542**
 (`models/rl/ablation_s0/dqn/medium_seed542/checkpoint.pt`).
 **Protocol:** train on `medium` only, 200 episodes × 3,600 s, training seeds
 42 / 542 / 1042. Evaluate greedily on the fixed validation grid
 (5 scenarios × seeds 42–45, 3,600 s per cell). No validation cell was used for
 training or tuning. The held-out test scenarios and reserved seeds
-`5000–5003` have not been run.
+`5000–5003` were evaluated once after model freeze; see `docs/final_report.md`.
 
 ## 1. Scope and state definitions
 
@@ -232,4 +232,4 @@ Limitations:
 - Fixed-time results are the native 90 s SUMO programme; an actuated baseline
   remains an optional extra comparison, not part of the required three-way
   comparison.
-- The held-out test scenarios and reserved seeds `5000–5003` remain untouched.
+- The held-out test scenarios and reserved seeds `5000–5003` were evaluated once after model freeze; final results are in `docs/final_report.md`.

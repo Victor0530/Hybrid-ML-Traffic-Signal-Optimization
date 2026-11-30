@@ -10,13 +10,11 @@ Use this guide with [`FILES.md`](FILES.md), which explains what each file does.
 > runbook is the detailed reference.
 
 > **Status legend**
-> ✅ implemented and runnable now · 📋 planned, command not available yet
+> ✅ implemented and runnable · 📋 planned, command not available yet
 >
-> **Current state:** M1 and M2 (dataset + fixed-time baseline) are complete.
-> The M3 dataset, feature sets, splits and EDA are built, the shared SL/RL
-> contract is frozen, and both the SL and RL train/evaluate harnesses are
-> runnable. SL model training/selection and full RL
-> agent training are next — the two lanes run in parallel.
+> **Current state:** M1–M6 are complete. The SL predictor, RL-only DQN, hybrid
+> S2 controller and final comparison pipeline are implemented and documented in
+> [`docs/final_report.md`](docs/final_report.md).
 
 ---
 
@@ -649,16 +647,16 @@ and can be recreated. Share the CSVs separately if a teammate cannot run SUMO.
 
 ---
 
-## M3 — Supervised-learning pipeline 🚧
+## M3 — Supervised-learning pipeline ✅
 
-> **Status: dataset builder, EDA, shared SL interface, and the
-> train/evaluate harness implemented and verified.**
-> Training, tuning and evaluation commands work today; candidate model
-> selection, the ensemble blend and the error-analysis outputs are still
-> pending.
+> **Status: complete.** The dataset, feature sets, chronological splits,
+> candidate comparison, tuning, blending experiment, diagnostics and one-shot
+> test evaluation are finished. The selected model is HGB/F4 (validation MAE
+> 2.5798; test MAE 1.6917).
 >
 > Full methodology, row accounting, split rationale and limitations:
 > [`docs/supervised_learning_dataset.md`](docs/supervised_learning_dataset.md).
+> Final model report: [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 > EDA findings: [`docs/sl_eda.md`](docs/sl_eda.md).
 > Frozen SL/RL APIs: [`docs/contract_v1.md`](docs/contract_v1.md).
 
@@ -725,13 +723,13 @@ This runbook only lists commands and outputs.
 
 ---
 
-## M4 — RL-only controller 🚧
+## M4 — RL-only controller ✅
 
-> **Status: environment, safe action contract, fixed-time controller, shared
-> metrics, and the RL train/evaluate harness implemented and
-> verified.** No agent implementation ships with the project — register your
-> own (see `src/reinforcement/agents.py`). Multi-seed runs, hyperparameter
-> sweeps, state ablation and §8.8 diagnostics are still pending.
+> **Status: complete.** DQN and Double DQN are implemented, the S0/S1 state
+> ablation ran on three training seeds, and the S0 seed-542 checkpoint was
+> selected (`models/rl/final_rl_only`). Learning curves, convergence,
+> behaviour diagnostics, recovery and perturbation analyses are reported in
+> [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 >
 > Frozen state/action/reward and API definitions:
 > [`docs/contract_v1.md`](docs/contract_v1.md).
@@ -745,14 +743,14 @@ python -m src.reinforcement.environment --scenario medium --seed 42 --duration 1
 # Smoke-test safe phase switching (exercises yellow transitions)
 python -m src.reinforcement.environment --scenario medium --seed 42 --duration 120 --policy alternate
 
-# Train your own agent against SUMO (hyperparameters from configs\rl_agents.yaml)
-python -m src.reinforcement.train --agent <registered_agent> --scenario medium --episodes 200
+# Train a DQN agent against SUMO (hyperparameters from configs\rl_agents.yaml)
+python -m src.reinforcement.train --agent dqn --scenario medium --seed 42 --episodes 200 --duration 3600 --state S0
 
 # Evaluate the fixed-time baseline on the held-out evaluation grid
 python -m src.reinforcement.evaluate --agent fixed --episodes 10
 
 # Evaluate a trained agent (greedy, checkpoint loaded)
-python -m src.reinforcement.evaluate --agent <registered_agent> --checkpoint models\rl\<agent>\<run> --episodes 10
+python -m src.reinforcement.evaluate --agent dqn --checkpoint models\rl\final_rl_only --state S0 --episodes 10
 ```
 
 ### Outputs
@@ -764,69 +762,82 @@ results\rl\<agent>\train_*.csv         # ✅ per-episode training log
 results\rl\<agent>\train_*.json        # ✅ training summary
 results\rl\<agent>\eval_*.csv          # ✅ per-episode evaluation rows
 results\rl\<agent>\eval_*.json         # ✅ mean/std metrics + per-scenario breakdown
-results\rl\training_curve.png          # 📋 training curve plot
+results\rl\analysis\m4\*.csv           # ✅ learning curves, convergence and ablation
+results\rl\diagnostics\*.csv           # ✅ behaviour diagnostics
 ```
 
 ### What is compared
 
-- State `S0`/`S1`: counts, queues, speeds, phase, and elapsed phase time; `S2` adds four SL predictions.
-- Action: one of four valid green phases; yellow/clearance is inserted automatically.
+- State `S0`/`S1`: counts, queues, speeds, phase, and elapsed phase time (S1 only); S2 adds four SL predictions and is the M5 hybrid.
+- Action: one of two through-green phases; yellow/clearance is inserted automatically.
 - Reward: `-(alpha × total_queue + beta × total_waiting_time)`.
 - RL-only training **without** SL predictions, so it is a fair baseline.
-- Multiple seeds; report mean and spread.
+- Three training seeds; mean and spread are reported.
 
 ---
 
-## M5 — Hybrid SL + RL controller 📋
+## M5 — Hybrid SL + RL controller ✅
 
-> **Status: planned — not implemented yet.**
-> Intended interface; command names and flags will be finalized with the code.
+> **Status: complete.** `HybridDQNAgent` is registered as `hybrid_dqn`, uses
+> state S2 and the frozen HGB/F4 predictor, and was trained from scratch on
+> three seeds. Results and limitations are in
+> [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
 
-### Planned commands
+### Commands
 
 ```powershell
-python -m src.hybrid.train --config configs\hybrid.yaml
-python -m src.hybrid.evaluate --config configs\hybrid.yaml
+# Train the hybrid (S2 + frozen SL predictions)
+python -m src.reinforcement.train --agent hybrid_dqn --scenario medium --seed 42 --episodes 200 --duration 3600 --output-dir results\rl\hybrid --save-dir models\rl\hybrid
+
+# Evaluate the selected hybrid checkpoint greedily
+python -m src.reinforcement.evaluate --agent hybrid_dqn --checkpoint models\rl\hybrid\hybrid_dqn\medium_seed42 --state S2 --scenarios low medium high uneven changing --seeds 42 43 44 45
 ```
 
-### Planned outputs
+### Outputs
 
 ```text
-models\hybrid\*.pt
-results\hybrid\training_curve.png
-results\hybrid\eval_metrics.csv
+models\rl\hybrid\hybrid_dqn\medium_seed<seed>\checkpoint.pt  # ✅ checkpoint
+models\rl\hybrid\hybrid_dqn\medium_seed<seed>\predictor.joblib # ✅ frozen predictor copy
+results\rl\hybrid\hybrid_dqn\train_*.csv/.json                # ✅ training logs
+results\rl\hybrid_eval\seed<seed>\hybrid_dqn\eval_*.csv       # ✅ validation
+results\rl\analysis\m5_hybrid\*                               # ✅ trace/recovery/switch/perturbation
 ```
 
 ### Design requirements
 
-- Use the **best tuned SL model** and the **best tuned RL agent** only.
-- Append frozen SL predictions to the RL state.
-- Retrain or fine-tune the hybrid agent; do not reuse an RL policy unchanged.
-- Keep the SL model frozen during hybrid training.
-- Never use future ground-truth counts as state features.
+- Uses the frozen tuned SL model and does not reuse the RL-only policy unchanged.
+- Appends four SL predictions to the S1 state to form S2.
+- Keeps the SL model frozen during hybrid training.
+- Never uses future ground-truth counts as state features.
 
 ---
 
-## M6 — Final comparison and reporting 📋
+## M6 — Final comparison and reporting ✅
 
-> **Status: planned — not implemented yet.**
-> Intended interface; command names and flags will be finalized with the code.
+> **Status: complete.** `experiments/run_all.py` orchestrates the one-shot
+> held-out comparison; `src/evaluation/aggregate_results.py` writes the tables
+> and figures. Results are in [`docs/final_report.md`](docs/final_report.md).
 
-### Planned command
+### Command
 
 ```powershell
-python experiments\run_all.py --config configs\final.yaml
+python -m experiments.run_all --stage all
 ```
 
-### Planned outputs
+The test split and reserved seeds are guarded: `run_all.py` skips existing
+results and refuses to overwrite the one-shot SL test metrics.
+
+### Outputs
 
 ```text
-results\final\comparison.csv
-results\final\confidence_intervals.csv
-results\final\statistical_tests.csv
-results\final\waiting_time.png
-results\final\queue_length.png
-results\final\throughput.png
+results\final\final_cells.csv
+results\final\final_summary.csv
+results\final\final_by_scenario.csv
+results\final\final_paired.csv
+results\final\final_tables.md
+results\final\final_overall.png
+results\final\final_by_scenario.png
+results\final\run_all_metadata.json
 ```
 
 ### Final comparison
@@ -834,12 +845,12 @@ results\final\throughput.png
 | System | Description |
 |---|---|
 | Fixed-time | The 90 s TLS program generated by `netconvert` |
-| RL-only | Best tuned RL agent with current observations |
-| Hybrid | Best tuned RL agent with observations + SL predictions |
+| RL-only | Selected DQN S0 checkpoint, current observations only |
+| Hybrid | Selected DQN S2 checkpoint, observations + frozen SL predictions |
 
-Use matched seeds and durations across all systems. Report waiting time, queue
-length, travel time, throughput, and cumulative reward with bootstrap confidence
-intervals and paired statistical tests.
+Matched seeds and durations are used across all systems. The report includes
+waiting time, queue length, travel time, throughput and reward, with paired
+bootstrap confidence intervals and statistical tests.
 
 ---
 
@@ -881,12 +892,12 @@ intervals and paired statistical tests.
 | M2 | `python -m pytest -q` | 61 passed |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
-| M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training harness ✅ |
+| M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
 | M4 | `python -m src.reinforcement.environment --scenario medium --seed 42 --duration 120 --policy fixed` | Fixed-time smoke metrics ✅ |
 | M4 | `python -m src.reinforcement.environment --scenario medium --seed 42 --duration 120 --policy alternate` | Safe-transition smoke metrics ✅ |
-| M4 | `python -m src.reinforcement.train --agent <registered_agent>` | RL model 📋 (register an agent first) |
-| M5 | `python -m src.hybrid.train --config configs\hybrid.yaml` | Hybrid model 📋 |
-| M6 | `python experiments\run_all.py --config configs\final.yaml` | Final results 📋 |
+| M4 | `python -m src.reinforcement.train --agent dqn --scenario medium --seed 42 --episodes 200 --duration 3600 --state S0` | RL checkpoint ✅ |
+| M5 | `python -m src.reinforcement.train --agent hybrid_dqn --scenario medium --seed 42 --episodes 200 --duration 3600` | Hybrid checkpoint ✅ |
+| M6 | `python -m experiments.run_all --stage all` | Final results ✅ |
 
 ---
 
@@ -913,11 +924,11 @@ intervals and paired statistical tests.
 - [x] Automated M2 tests pass (14 M2 tests; 61 total with M3, contract and harness).
 - [x] Reproducibility verified with fixed seeds.
 
-### M3–M6 🚧
+### M3–M6 ✅
 
 - [x] M3: dataset, feature sets, chronological splits, audit, and EDA.
 - [x] M4: fixed-time controller, safe RL environment and shared metrics.
-- [ ] M3: baseline/tuned SL models, evaluation, and error analysis.
-- [ ] M4: register agents, training/evaluation, and state ablation.
-- [ ] M5: frozen SL + retrained hybrid agent.
-- [ ] M6: fixed-time vs RL-only vs hybrid comparison and report.
+- [x] M3: baseline/tuned SL models, evaluation, and error analysis.
+- [x] M4: DQN/Double DQN, training/evaluation, and S0/S1 state ablation.
+- [x] M5: frozen SL + retrained hybrid agent.
+- [x] M6: fixed-time vs RL-only vs hybrid comparison and report.

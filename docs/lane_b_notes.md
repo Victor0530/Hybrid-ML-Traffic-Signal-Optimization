@@ -192,7 +192,7 @@ Result:
 ## 11. Limitations and Notes
 
 1. All reported model comparisons use the validation split.
-2. The test split has not been used for model selection or evaluation.
+2. The test split was not used for model selection; the project-wide final test was later run once (see `docs/final_report.md`).
 3. Both models perform poorly on the Changing scenario.
 4. Random Forest provides modest overall improvements but requires more tuning time.
 5. The observed training-validation gap suggests potential overfitting.

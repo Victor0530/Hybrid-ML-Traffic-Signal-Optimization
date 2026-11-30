@@ -1,9 +1,9 @@
 # M3 — Supervised Learning Validation Report
 
-**Status:** validation complete; test split untouched.  
-**Selected model:** HistGradientBoosting, feature set F4, `learning_rate=0.12`, `max_iter=300`.  
+**Status:** validation and one-shot test complete; final comparison in `docs/final_report.md`.
+**Selected model:** HistGradientBoosting, feature set F4, `learning_rate=0.12`, `max_iter=300`.
 **Target:** vehicle count 300 s ahead, one value per direction (north/south/east/west).  
-**Protocol:** chronological train/validation/test split; no shuffling; preprocessing fit on training data only. All results below are validation-only. The test split (`3005–3300 s`) has not been evaluated.
+**Protocol:** chronological train/validation/test split; no shuffling; preprocessing fit on training data only. Results below are validation-only unless stated. The test split (`3005–3300 s`) was evaluated once after model selection: MAE **1.6917**, RMSE **3.4851**, R² **0.9328**, MAPE **19.00%**.
 
 ## 1. Data and splits
 
@@ -155,7 +155,7 @@ Rationale: best single-model MAE/RMSE/R² after tuning; the blend’s MAE gain i
 ## 8. Limitations
 
 - `changing` performance is poor and should be reported honestly; the model is not reliable during sudden demand changes.
-- Validation only; the chronological test split remains untouched.
+- The test split was evaluated once after model selection; final metrics are in the header and `docs/final_report.md`.
 - HGB vs blend differences are small and within run-level uncertainty.
 - Cross-distribution results show that low/medium-only training does not transfer well to high/uneven/changing.
 - East/west R² is unstable because those directions have low counts and low variance.
@@ -185,4 +185,4 @@ Artifacts are under `results/sl/metrics`, `results/sl/tuning`, `results/sl/boots
 
 ## 10. Next
 
-M3 is ready to freeze. Remaining work moves to M4 RL completion, then the required M5 hybrid SL+RL phase, actuated baseline as an extra comparison, and the final held-out test. The SL test split will be evaluated once after all model selection is frozen.
+M3 is frozen. The selected predictor was used unchanged in M5, and the SL test split was evaluated once after model selection. Final project results are in `docs/final_report.md`.

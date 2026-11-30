@@ -1,12 +1,13 @@
 # M5 — Hybrid SL + RL controller report
 
-**Status:** Hybrid trained and validated; held-out test not yet run.
+**Status:** Hybrid trained, validated, and evaluated once on the held-out test; final comparison in `docs/final_report.md`.
 **Selected hybrid checkpoint:** `hybrid_dqn`, state **S2**, training seed **42**
 (`models/rl/hybrid/hybrid_dqn/medium_seed42/checkpoint.pt`).
 **Protocol:** train on `medium` only, 200 episodes × 3,600 s, seeds
 42 / 542 / 1042. Validate greedily on the fixed grid
 (5 scenarios × seeds 42–45, 3,600 s per cell). No validation cell is used for
-training. The reserved test seeds `5000–5003` remain untouched at this stage.
+training. The reserved test seeds `5000–5003` were evaluated once after model
+freeze; see `docs/final_report.md`.
 
 ## 1. Hybrid design
 
@@ -229,5 +230,5 @@ Limitations:
   paired bootstrap is the main uncertainty statement.
 - An actuated baseline remains an optional extra comparison, not part of the
   required three-way comparison.
-- The held-out test scenarios and reserved seeds `5000–5003` are still
-  untouched.
+- The held-out test scenarios and reserved seeds `5000–5003` were evaluated once
+  after model freeze; final results are in `docs/final_report.md`.

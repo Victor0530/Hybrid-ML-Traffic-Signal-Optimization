@@ -3,7 +3,8 @@
 Status: parallel-phase deliverable for lane A (contract_v1.md §5), plus the
 pre-integration tuning and analysis that contract-v2 allows (parameter changes
 inside lane A's own config blocks, owner-approved 2026-11-17; see DOC-2).
-Validation only: the test split and final test scenarios are never used.
+Validation only in this lane; the project-wide final test was later run once
+after model freeze (see `docs/final_report.md`).
 
 Owner: Evan Chong. Branch: `lane-a`, based on tag `contract-v2`. Environment:
 Python 3.11.18, SUMO 1.28.0, packages from `requirements.txt`;

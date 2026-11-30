@@ -1,7 +1,8 @@
 # Lane C notes — HistGradientBoosting & XGBoost
 
 Branch `lane-c` (from `contract-v2`) · stage 2 (validation) · F4 feature set ·
-test split **not** used.
+test split **not** used in this lane; the project-wide final test was later run
+once after model freeze (see `docs/final_report.md`).
 
 **Contract-v2 re-run:** contract-v2 sets `early_stopping: false` for HGB, so
 HGB now trains on all 24,000 training rows. Every HGB number below was re-run

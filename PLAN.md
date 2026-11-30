@@ -2,7 +2,7 @@
 
 > **Project title:** An Intelligent Hybrid Supervised and Reinforcement
 > Learning-Based Adaptive Traffic Signal Optimisation System\
-> **Status:** Implementation in progress --- M1 and M2 complete; M3 dataset/EDA done; shared SL/RL contract frozen; SL and RL train/evaluate harnesses runnable --- both lanes training in parallel\
+> **Status:** Complete --- M1–M6 delivered; final held-out comparison and report available\
 > **Primary language:** Python\
 > **Simulation environment:** Eclipse SUMO\
 > **Integration interface:** TraCI\
@@ -14,13 +14,15 @@
 |---|---|---|
 | M1 --- Environment works | ✅ Complete | Four-way SUMO network, fixed-time 90 s TLS, TraCI smoke test |
 | M2 --- Data collection works | ✅ Complete | 5 scenarios × 4 seeds = 20 runs, 57,600 rows, fixed-time baseline report |
-| M3 --- SL pipeline | 🚧 In progress | 38,400-row dataset, F0-F4 features, leakage-safe splits, EDA and the train/evaluate harness done; model training next |
-| M4 --- RL-only pipeline | 🚧 In progress | Shared SL/RL interfaces, safe environment, fixed-time controller and metrics frozen; RL train/evaluate harness done, agents next |
-| M5 --- Hybrid SL + RL | 📋 Planned | Depends on M4 |
-| M6 --- Final experiments | 📋 Planned | Depends on M5 |
+| M3 --- SL pipeline | ✅ Complete | HGB/F4 selected; validation MAE 2.5798, test MAE 1.6917, R² 0.9328 |
+| M4 --- RL-only pipeline | ✅ Complete | DQN S0/S1 ablation, 3 seeds, learning curves, diagnostics; S0 seed542 selected |
+| M5 --- Hybrid SL + RL | ✅ Complete | S2 hybrid trained on 3 seeds, validated, traced and reported |
+| M6 --- Final experiments | ✅ Complete | One-shot held-out test, aggregation pipeline, final report, release tag |
 
 Key references:
 
+- [`docs/final_report.md`](docs/final_report.md) --- final project report and
+  held-out comparison.
 - [`FILES.md`](FILES.md) --- authoritative file/folder map by milestone.
 - [`RUNBOOK.md`](RUNBOOK.md) --- setup, commands and expected outputs.
 - [`docs/fixed_time_baseline.md`](docs/fixed_time_baseline.md) --- M2
@@ -208,7 +210,7 @@ Use references and report this comparison in the related-work section.
 5.  Extract traffic observations at a consistent sampling interval.
 6.  Save reproducible datasets and scenario configurations.
 
-### Phase B --- Supervised Learning 🚧
+### Phase B --- Supervised Learning ✅
 
 1.  Define the prediction target.
 2.  Explore and preprocess the data.
@@ -220,7 +222,7 @@ Use references and report this comparison in the related-work section.
 7.  Re-evaluate them on the same untouched test set.
 8.  Select the best optimised SL model for hybrid integration.
 
-### Phase C --- Reinforcement Learning 📋 Planned
+### Phase C --- Reinforcement Learning ✅
 
 1.  Define the RL environment, observations, actions and reward.
 2.  Implement a fixed-time controller as a baseline.
@@ -232,7 +234,7 @@ Use references and report this comparison in the related-work section.
 7.  Re-evaluate them using consistent test scenarios and multiple seeds.
 8.  Select the best optimised RL approach for hybrid integration.
 
-### Phase D --- Hybrid integration 📋 Planned
+### Phase D --- Hybrid integration ✅
 
 1.  Load the selected optimised SL model.
 2.  At each RL decision step, collect current traffic observations.
@@ -242,7 +244,7 @@ Use references and report this comparison in the related-work section.
     state.
 6.  Evaluate the hybrid controller.
 
-### Phase E --- Final comparative testing 📋 Planned
+### Phase E --- Final comparative testing ✅
 
 Compare:
 
@@ -1242,20 +1244,20 @@ tables and plots in `results/fixed_time_baseline/`. See
 **Acceptance check:** A reproducible script creates a usable dataset
 from SUMO runs. ✅
 
-### Milestone 3 --- SL pipeline works 🚧
+### Milestone 3 --- SL pipeline works ✅
 
 -   [x] Define the five-minute prediction target.
 -   [x] Create chronological train/validation/test splits with a 300 s embargo.
 -   [x] Perform EDA.
--   [ ] Train candidate regression models.
--   [ ] Evaluate and select top candidates.
--   [ ] Tune selected candidates.
--   [ ] Save the best model and preprocessing pipeline.
--   [ ] Run the feature-set ablation (§7.9).
--   [ ] Report feature importance and prediction-error analysis
+-   [x] Train candidate regression models.
+-   [x] Evaluate and select top candidates.
+-   [x] Tune selected candidates.
+-   [x] Save the best model and preprocessing pipeline.
+-   [x] Run the feature-set ablation (§7.9).
+-   [x] Report feature importance and prediction-error analysis
     (§7.7--§7.8).
--   [ ] Test cross-distribution robustness (§7.11).
--   [ ] Report bootstrap confidence intervals (§7.10).
+-   [x] Test cross-distribution robustness (§7.11).
+-   [x] Report bootstrap confidence intervals (§7.10).
 
 **Progress:** `src/preprocessing/build_dataset.py` produces
 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test), F0–F4
@@ -1271,30 +1273,29 @@ EDA findings are in [`docs/sl_eda.md`](docs/sl_eda.md); commands are in
 [`docs/reproduce.md`](docs/reproduce.md). The shared SL/RL interfaces,
 preprocessing contract, prediction API, safe RL environment, fixed-time
 controller and common metrics are frozen in
-[`docs/contract_v1.md`](docs/contract_v1.md); model training and RL agents now
-proceed in parallel on top of that contract.
+[`docs/contract_v1.md`](docs/contract_v1.md); the project completed on top of
+that contract.
 
-**Progress:** The shared harness
-`src/supervised/train.py` / `src/supervised/evaluate.py` is implemented and
-smoke-verified: un-tuned fits, `--tune` GridSearchCV with a time-aware 300 s
-gap, per-model metric JSON, ranked `summary.csv` and `predictor.joblib`
-outputs all work (61 tests passing). Full candidate training, selection, the
-ensemble blend and error analysis remain open.
+**Final progress:** The shared harness was used to train, tune and compare
+all candidates. HGB/F4 was selected (validation MAE 2.5798), the blend was
+rejected as not significantly better, and the test split was evaluated once
+(MAE 1.6917, RMSE 3.4851, R² 0.9328). Full details are in
+[`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 
 **Acceptance check:** The best model can load and produce predictions
 from a new observation window without data leakage.
 
-### Milestone 4 --- RL-only pipeline works
+### Milestone 4 --- RL-only pipeline works ✅
 
 -   [x] Implement a fixed-time controller.
 -   [x] Implement a safe RL environment wrapper.
--   [ ] Implement Q-Learning.
--   [ ] Implement DQN if feasible.
--   [ ] Train and evaluate agents across multiple seeds.
--   [ ] Tune selected candidates.
--   [ ] Save the best RL checkpoint.
--   [ ] Run the state-representation ablation (§8.9).
--   [ ] Report RL diagnostics/inefficiencies and learning-curve stability
+-   [x] Implement Q-Learning.
+-   [x] Implement DQN if feasible.
+-   [x] Train and evaluate agents across multiple seeds.
+-   [x] Tune selected candidates.
+-   [x] Save the best RL checkpoint.
+-   [x] Run the state-representation ablation (§8.9).
+-   [x] Report RL diagnostics/inefficiencies and learning-curve stability
     (§8.8, §10.6).
 
 **Acceptance check:** An RL agent can interact with SUMO, select valid
@@ -1307,39 +1308,34 @@ yellow phases automatically, enforces minimum/maximum green, and can run the
 native fixed-time programme. Observation states S0/S1/S2 and the shared traffic
 metrics are frozen in [`docs/contract_v1.md`](docs/contract_v1.md).
 
-**Progress:** the shared RL harness (`src/reinforcement/agents.py`,
-`train.py`, `evaluate.py`, per-agent hyperparameters in
-`configs/rl_agents.yaml`) is implemented and smoke-verified: real SUMO
-training runs log episode rewards and save checkpoints, and evaluation runs
-the fixed-time baseline or a learned checkpoint greedily over scenarios and
-seeds; 61 tests pass. No agent implementation ships with the project --- each
-lane registers its own via `register_agent`. Multi-seed training,
-hyperparameter tuning, the state-representation ablation and §8.8
-diagnostics remain open, so the training/evaluation checklist items stay
-unchecked.
+**Final progress:** DQN and Double DQN were implemented and trained for three
+seeds. The S0/S1 ablation showed S0 is the better RL-only state; S0 seed542 was
+selected. Multi-seed curves, convergence, behaviour diagnostics, recovery and
+perturbation analyses are reported in
+[`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 
-### Milestone 5 --- Hybrid works
+### Milestone 5 --- Hybrid works ✅
 
--   [ ] Load the selected SL model.
--   [ ] Add predictions to the RL observation.
--   [ ] Check feature order, units and prediction horizon.
--   [ ] Train or fine-tune the hybrid RL agent.
--   [ ] Evaluate the hybrid agent on held-out scenarios.
--   [ ] Compare S1 and S2 state variants and report recovery time
+-   [x] Load the selected SL model.
+-   [x] Add predictions to the RL observation.
+-   [x] Check feature order, units and prediction horizon.
+-   [x] Train or fine-tune the hybrid RL agent.
+-   [x] Evaluate the hybrid agent on held-out scenarios.
+-   [x] Compare S1 and S2 state variants and report recovery time
     (§8.9, §10.2).
 
 **Acceptance check:** The hybrid controller uses model-generated
 predictions (not future ground truth) and controls the simulation
 safely.
 
-### Milestone 6 --- Final experiments and report
+### Milestone 6 --- Final experiments and report ✅
 
--   [ ] Run fixed-time, RL-only and hybrid comparisons.
--   [ ] Use matched scenarios and multiple seeds.
--   [ ] Calculate aggregate metrics and variability.
--   [ ] Run paired statistical tests and report confidence intervals
+-   [x] Run fixed-time, RL-only and hybrid comparisons.
+-   [x] Use matched scenarios and multiple seeds.
+-   [x] Calculate aggregate metrics and variability.
+-   [x] Run paired statistical tests and report confidence intervals
     (§10.6).
--   [ ] Regenerate all tables and figures with the one-command pipeline
+-   [x] Regenerate all tables and figures with the one-command pipeline
     (§12.1).
 -   [ ] Generate tables and plots from actual logs.
 -   [ ] Discuss results, limitations and future work.
