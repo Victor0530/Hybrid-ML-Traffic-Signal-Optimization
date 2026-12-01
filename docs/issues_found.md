@@ -19,7 +19,28 @@
 - **Limits:**
   - No RL agent exists yet, so RL issues come from reading the code and the
     network, not from training runs.
-  - RL issues are listed for completeness. The RL lanes are still in progress.
+  - RL issues are listed for completeness. They were raised before RL training
+    began; their resolution is recorded in the status update below.
+
+> **Status update (2026-12-01, project complete).** This report is a snapshot of
+> the code on 2026-11-20 and is kept for the record. All six milestones are now
+> complete. Fixes landed as follows: **RL-1** → `clearance_path` in
+> `src/reinforcement/environment.py` (a 0→4 jump inserts phases 1, 2 and 3,
+> flushing the protected left), covered by
+> `tests/test_reinforcement_contract.py`; the field evidence is
+> [`Junction Deadlock Report.html`](Junction%20Deadlock%20Report.html);
+> **RL-2** → evaluation forces
+> `explore=False`; **RL-3** → episode seed `seed + 1000 + episode`, disjoint
+> from evaluation seeds 42–45; **RL-4** → `_pending_target` resumes an
+> interrupted clearance walk; **RL-5** → pandas `.std()` (ddof=1); **SL-1** →
+> `early_stopping: false` in `configs/sl.yaml`; **SL-2** → the CLI seed reaches
+> the models through `random_state`; **SL-3** → expanding time-block CV with a
+> 300 s gap (`time_block_folds`); **SL-4** → `Predictor.predict_array` wraps
+> NumPy input in a named DataFrame; **HYB-1** → `src/reinforcement/hybrid.py`
+> builds the S2 state online; **REP-1** → `--seeds` argument (default remains
+> 42–45); **UTIL-1** → documented as a shell-level requirement.
+> **SIM-1 remains open**: demand is still deterministic, and this is disclosed
+> in `docs/final_report.md` §11 as a threat to validity.
 
 ## Summary
 

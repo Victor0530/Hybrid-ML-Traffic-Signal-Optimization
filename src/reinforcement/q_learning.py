@@ -50,9 +50,13 @@ actions into hold/switch. A north-south state and its east-west mirror image
 share one table entry, so the agent cannot ignore one road; it requires
 ``allowed_phases: [0, 4]``.
 
-``axis`` mode keeps the table small (7 levels -> 7**2 * 8 = 392 S0 states)
-so it is visited densely; ``approach`` mode with 5 levels allows up to
-5**4 * 8 = 5,000 S0 states. Only visited states are stored.
+``axis`` mode keeps the table small — six edges (7 levels) give
+7**2 * 8 = 392 S0 states, and the eight edges shipped in
+``configs/rl_agents.yaml`` (9 levels) give 9**2 * 8 = 648 — so it is
+visited densely; ``approach`` mode with 5 levels allows up to
+5**4 * 8 = 5,000 S0 states. ``relative`` mode halves the queue
+dimension to (served, waiting) and the phase to four axis roles. Only
+visited states are stored.
 """
 
 from __future__ import annotations

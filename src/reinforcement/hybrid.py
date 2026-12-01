@@ -13,6 +13,11 @@ cadences:
 
 Until a full 300 s history exists the wrapper falls back to persistence
 (current counts) so the first minutes of an episode remain well-defined.
+
+Before the first decision the saved predictor is validated: its feature names
+must equal the F4 ordering and its metadata must declare a 300 s horizon at
+5 s sampling. A mismatched artifact raises ``ValueError`` at load time instead
+of silently producing misaligned predictions.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from src.preprocessing.features import DIRECTIONS, build_features
+from src.preprocessing.features import DIRECTIONS, build_features, feature_columns
 from src.reinforcement.dqn import CHECKPOINT_NAME, DQNAgent
 from src.reinforcement.environment import Observation
 from src.supervised.predictor import Predictor
@@ -43,6 +48,11 @@ DEFAULT_PREDICTOR = (
 SAMPLE_SECONDS = 5
 HISTORY_SECONDS = 300
 HISTORY_SAMPLES = HISTORY_SECONDS // SAMPLE_SECONDS + 1
+FEATURE_SET = "F4"
+# The SL target is the vehicle count this many seconds after the observation.
+# It must equal `simulation.prediction_horizon` in configs/traffic_scenarios.yaml
+# and the `horizon_seconds` metadata written into every saved predictor.
+PREDICTION_HORIZON = HISTORY_SECONDS
 
 
 def _interpolate(
@@ -165,6 +175,7 @@ class HybridDQNAgent(DQNAgent):
             )
         self.predictor = Predictor.load(self.predictor_path)
         super().__init__(params)
+        self._validate_predictor()
         self._samples: list[Observation] = []
         self._last_observation: Observation | None = None
         self.last_predictions: tuple[float, ...] | None = None
@@ -220,6 +231,51 @@ class HybridDQNAgent(DQNAgent):
     # ------------------------------------------------------------------
     # Hybrid internals
     # ------------------------------------------------------------------
+    def _validate_predictor(self) -> None:
+        """Fail fast if the frozen SL model breaks the runtime contract.
+
+        A predictor trained on a different feature set, a reordered feature
+        matrix, a different prediction horizon or a different sampling interval
+        would silently feed the DQN numbers that mean something else. The
+        hybrid therefore refuses to start unless the artifact declares the
+        same contract the wrapper implements (PLAN section 9.2).
+        """
+        expected = tuple(feature_columns(FEATURE_SET))
+        actual = tuple(self.predictor.feature_names)
+        if actual != expected:
+            raise ValueError(
+                "Hybrid SL predictor does not match the runtime feature contract: "
+                f"expected {FEATURE_SET} ({len(expected)} columns) in canonical "
+                f"order, got {len(actual)} columns from {self.predictor_path}. "
+                "Re-save the predictor with src.supervised.train."
+            )
+
+        metadata = self.predictor.metadata
+        declared_set = metadata.get("feature_set")
+        if declared_set is not None and str(declared_set) != FEATURE_SET:
+            raise ValueError(
+                f"Hybrid SL predictor {self.predictor_path} declares "
+                f"feature_set={declared_set!r}; the wrapper builds {FEATURE_SET}."
+            )
+
+        required = {
+            "horizon_seconds": PREDICTION_HORIZON,
+            "sample_seconds": SAMPLE_SECONDS,
+        }
+        for key, expected_value in required.items():
+            if key not in metadata:
+                raise ValueError(
+                    f"Hybrid SL predictor {self.predictor_path} is missing "
+                    f"{key!r} metadata, so its {key.replace('_', ' ')} cannot be "
+                    "verified. Re-save it with src.supervised.train."
+                )
+            if int(metadata[key]) != expected_value:
+                raise ValueError(
+                    f"Hybrid SL predictor {self.predictor_path} declares "
+                    f"{key}={metadata[key]!r}; the hybrid requires "
+                    f"{expected_value}."
+                )
+
     def _append_history(self, observation: Observation) -> None:
         """Fill the 5 s history between the previous and current decision."""
         previous = self._last_observation

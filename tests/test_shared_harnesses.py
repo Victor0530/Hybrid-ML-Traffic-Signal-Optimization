@@ -125,6 +125,28 @@ def test_evaluate_predictor_scores_a_split(tmp_path) -> None:
     assert (tmp_path / "metrics" / "F0" / "ridge_validation.json").is_file()
 
 
+def test_evaluate_predictor_guards_the_test_split(tmp_path) -> None:
+    """The test split is unreachable without the explicit one-shot flag."""
+    from src.preprocessing.features import load_sl_config
+    from src.supervised import fit_named_predictor
+
+    config = load_sl_config("configs/sl.yaml")
+    splits = load_splits(config, feature_set="F0")
+    predictor = fit_named_predictor(
+        "ridge", splits["train"].X, splits["train"].y, metadata={"feature_set": "F0"}
+    )
+    with pytest.raises(RuntimeError, match="allow_test_split"):
+        evaluate_predictor(
+            predictor,
+            config=config,
+            feature_set="F0",
+            model_name="ridge",
+            split="test",
+            output_dir=tmp_path / "metrics",
+        )
+    assert not (tmp_path / "metrics" / "F0" / "ridge_test.json").exists()
+
+
 def test_persistence_predicts_through_a_fitted_pipeline() -> None:
     """Regression test: PersistenceRegressor must satisfy the sklearn
     estimator protocol so ``Pipeline.predict`` works (it previously raised

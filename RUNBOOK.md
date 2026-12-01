@@ -499,8 +499,8 @@ python -m pytest -q
 Expected:
 
 ```text
-.............................                                            [100%]
-61 passed
+.                                                                        [100%]
+192 passed
 ```
 
 The M2 subset covers byte-identical route generation, calibrated scenario values,
@@ -681,9 +681,18 @@ python -m src.supervised.train --models ridge decision_tree --feature-set F4
 # Tune a candidate with time-aware cross-validation (grid from configs\sl.yaml)
 python -m src.supervised.train --models random_forest --tune
 
+# Tune with seeded randomised search over the configs\sl.yaml distributions
+python -m src.supervised.train --models random_forest --tune --search random --n-iter 20 --output-dir results\sl\tuning_random --no-save
+
+# Compare grid and randomised search on validation
+python -m src.analysis.search_comparison
+
+# Run the automated F0-F4 feature-set ablation (validation only)
+python -m src.analysis.feature_ablation
+
 # Evaluate a saved predictor on validation (default) or the held-out test split
 python -m src.supervised.evaluate --model ridge --feature-set F4
-python -m src.supervised.evaluate --model ridge --feature-set F4 --split test
+python -m src.supervised.evaluate --model ridge --feature-set F4 --split test --allow-test-split
 ```
 
 ### Outputs
@@ -699,14 +708,19 @@ results\sl\eda\*.csv, *.json, *.png    # ✅ EDA tables, summary and figures
 models\sl\<set>\<model>\predictor.joblib  # ✅ fitted predictors (after train)
 results\sl\metrics\<set>\<model>.json     # ✅ train/validation metrics per model
 results\sl\metrics\<set>\summary.csv     # ✅ ranked comparison table
-results\sl\predictions.csv             # 📋 predictions and residuals
-results\sl\feature_importance.png      # 📋 feature importance
-results\sl\residuals.png               # 📋 residual diagnostics
+results\sl\tuning\F4\*.json            # ✅ grid-search records
+results\sl\tuning_random\F4\*.json    # ✅ randomised-search records
+results\sl\tuning_random\search_comparison.{csv,md}  # ✅ grid vs random
+results\sl\ablation\feature_ablation.{csv,md,json,png}  # ✅ F0-F4 ablation
+results\sl\diagnostics\F4\*.csv        # ✅ importance, PDP, residuals, cross-distribution
+results\sl\diagnostics\F4\plots\*.png  # ✅ partial-dependence / ICE plots
+results\sl\bootstrap\*_F4_*.{csv,json} # ✅ run-level bootstrap confidence intervals
 ```
 
 ### Expected result
 
-A correct rebuild prints these counts and writes the five files listed above:
+A correct rebuild prints these counts and writes the dataset, split, audit and
+figure files listed above:
 
 ```text
 runs: 20
@@ -727,8 +741,11 @@ This runbook only lists commands and outputs.
 
 > **Status: complete.** DQN and Double DQN are implemented, the S0/S1 state
 > ablation ran on three training seeds, and the S0 seed-542 checkpoint was
-> selected (`models/rl/final_rl_only`). Learning curves, convergence,
-> behaviour diagnostics, recovery and perturbation analyses are reported in
+> selected (`models/rl/final_rl_only`). Tabular Q-Learning was re-run under the
+> same harness as a second RL family; it is reported on the validation grid
+> only because the reserved test seeds were already consumed by the DQN
+> selection. Learning curves, convergence, behaviour diagnostics, recovery and
+> perturbation analyses are reported in
 > [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 >
 > Frozen state/action/reward and API definitions:
@@ -751,6 +768,14 @@ python -m src.reinforcement.evaluate --agent fixed --episodes 10
 
 # Evaluate a trained agent (greedy, checkpoint loaded)
 python -m src.reinforcement.evaluate --agent dqn --checkpoint models\rl\final_rl_only --state S0 --episodes 10
+
+# Second RL family: tabular Q-Learning (200 episodes x 3600 s, one seed per call)
+python -m src.reinforcement.train --agent q_learning --scenario medium --seed 42 --episodes 200 --duration 3600
+python -m src.reinforcement.evaluate --agent q_learning --checkpoint models\rl\q_learning\medium_seed42
+
+# Q-Learning behaviour diagnostics and interpretability
+python -m src.analysis.rl_diagnostics --agent q_learning --checkpoint models\rl\q_learning\medium_seed42 --output-dir results\rl\diagnostics\q_learning
+python -m src.analysis.rl_analysis trace --agent q_learning --checkpoint models\rl\q_learning\medium_seed42 --label m4_q_learning --output-dir results\rl\analysis
 ```
 
 ### Outputs
@@ -763,6 +788,7 @@ results\rl\<agent>\train_*.json        # ✅ training summary
 results\rl\<agent>\eval_*.csv          # ✅ per-episode evaluation rows
 results\rl\<agent>\eval_*.json         # ✅ mean/std metrics + per-scenario breakdown
 results\rl\analysis\m4\*.csv           # ✅ learning curves, convergence and ablation
+results\rl\analysis\m4_q_learning\*    # ✅ Q-Learning curves, tables, trace, recovery
 results\rl\diagnostics\*.csv           # ✅ behaviour diagnostics
 ```
 
@@ -809,6 +835,9 @@ results\rl\analysis\m5_hybrid\*                               # ✅ trace/recove
 - Appends four SL predictions to the S1 state to form S2.
 - Keeps the SL model frozen during hybrid training.
 - Never uses future ground-truth counts as state features.
+- The saved predictor records `horizon_seconds` (300) and `sample_seconds` (5).
+  The hybrid refuses to start if those values, the feature set or the feature
+  order do not match the runtime feature builder.
 
 ---
 
@@ -837,6 +866,9 @@ results\final\final_paired.csv
 results\final\final_tables.md
 results\final\final_overall.png
 results\final\final_by_scenario.png
+results\final\final_learning_curves.png
+results\final\final_metadata.csv
+results\final\analysis\final_hybrid_vs_rl\*.csv
 results\final\run_all_metadata.json
 ```
 
@@ -889,7 +921,7 @@ bootstrap confidence intervals and statistical tests.
 | M2 | `python -m src.simulation.data_collector --seed 42 --seed 43 --seed 44 --seed 45` | 20 CSVs + manifest |
 | M2 | Add `--overwrite` | Regenerate existing runs |
 | M2 | `python -m src.analysis.characterise_baseline` | Baseline CSVs + plots + report |
-| M2 | `python -m pytest -q` | 61 passed |
+| M2 | `python -m pytest -q` | 192 passed |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
 | M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
@@ -921,7 +953,7 @@ bootstrap confidence intervals and statistical tests.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated M2 tests pass (14 M2 tests; 61 total with M3, contract and harness).
+- [x] Automated M2 tests pass (192 tests across M1–M6).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

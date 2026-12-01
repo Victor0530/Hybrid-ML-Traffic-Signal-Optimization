@@ -15,6 +15,18 @@ each fold trains on simulation times <= E and validates on the contiguous
 no training target can overlap a validation input (the same 300 s embargo
 rule the frozen splits use). ``--seed`` is passed to every seeded model as
 ``random_state`` so runs are repeatable and seed-sensitive.
+
+Two search strategies are supported (PLAN section 7.5, step 4):
+``--search grid`` (default, exhaustive over ``models.<name>.grid``) and
+``--search random`` (``RandomizedSearchCV`` over the distributions in
+``models.<name>.random_search``, ``--n-iter`` draws, seeded). Randomised
+search is the cheaper option when the space is large or mostly flat.
+
+Usage:
+    python -m src.supervised.train --config configs/sl.yaml
+    python -m src.supervised.train --models ridge persistence --feature-set F0
+    python -m src.supervised.train --models random_forest --tune
+    python -m src.supervised.train --models hist_gradient_boosting --tune --search random --n-iter 30
 """
 
 from __future__ import annotations
@@ -28,10 +40,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GridSearchCV
+from scipy.stats import loguniform, randint, uniform
+from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 
 from src.evaluation.metrics import regression_metrics
-from src.preprocessing.features import load_sl_config
+from src.preprocessing.features import load_sl_config, load_traffic_config
 from src.supervised import (
     Predictor,
     available_models,
@@ -43,6 +56,7 @@ from src.supervised.registry import build_model, model_spec
 from src.utils import set_global_seed
 
 DEFAULT_CONFIG = Path("configs/sl.yaml")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def time_block_folds(
@@ -99,7 +113,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="registered model names; default: every candidate plus the persistence baseline",
     )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--tune", action="store_true", help="grid-search on the train split with time-aware CV")
+    parser.add_argument("--tune", action="store_true", help="search the train split with time-aware CV")
+    parser.add_argument(
+        "--search",
+        choices=("grid", "random"),
+        default="grid",
+        help="tuning strategy: exhaustive grid or seeded randomised search",
+    )
+    parser.add_argument(
+        "--n-iter",
+        type=int,
+        default=30,
+        help="randomised-search draws (ignored with --search grid)",
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("results/sl/metrics"))
     parser.add_argument("--save-dir", type=Path, default=Path("models/sl"))
     parser.add_argument("--no-save", action="store_true", help="skip writing predictor artifacts")
@@ -127,6 +153,56 @@ def _effective_params(name: str, config: dict[str, Any], seed: int) -> dict[str,
     return params
 
 
+def _prediction_contract(config: dict[str, Any]) -> dict[str, int]:
+    """Return the horizon/sampling contract declared by the traffic config.
+
+    The hybrid controller verifies these values at load time, so they must be
+    written into every saved predictor. They live in
+    ``configs/traffic_scenarios.yaml`` because the dataset builder reads the
+    same single source of truth.
+    """
+    traffic_path = Path(config.get("traffic_config", "configs/traffic_scenarios.yaml"))
+    if not traffic_path.is_absolute():
+        traffic_path = PROJECT_ROOT / traffic_path
+    simulation = load_traffic_config(traffic_path)["simulation"]
+    return {
+        "horizon_seconds": int(simulation["prediction_horizon"]),
+        "sample_seconds": int(simulation["sampling_interval"]),
+    }
+
+
+def _parse_distribution(spec: Any) -> Any:
+    """Parse a YAML distribution spec into a scipy distribution.
+
+    Accepted forms (declarative strings so the config stays the source of
+    truth): ``loguniform(low, high)``, ``uniform(low, high)`` and
+    ``randint(low, high)`` (inclusive bounds). Lists pass through unchanged,
+    which makes them discrete uniform choices.
+    """
+    if not isinstance(spec, str):
+        return spec
+    name, _, arguments = spec.partition("(")
+    name = name.strip().lower()
+    if not arguments.endswith(")"):
+        raise ValueError(f"Malformed distribution spec: {spec!r}")
+    values = [float(part) for part in arguments[:-1].split(",") if part.strip()]
+    if name == "loguniform" and len(values) == 2:
+        return loguniform(values[0], values[1])
+    if name == "uniform" and len(values) == 2:
+        return uniform(values[0], values[1] - values[0])
+    if name == "randint" and len(values) == 2:
+        return randint(int(values[0]), int(values[1]) + 1)
+    raise ValueError(f"Unsupported distribution spec: {spec!r}")
+
+
+def _random_space_for(name: str, config: dict[str, Any]) -> dict[str, Any]:
+    block = (config.get("models") or {}).get(name) or {}
+    space = block.get("random_search") or {}
+    return {
+        f"model__{key}": _parse_distribution(value) for key, value in space.items()
+    }
+
+
 def _fit_one(
     name: str,
     splits: dict[str, Any],
@@ -134,43 +210,68 @@ def _fit_one(
     feature_set: str,
     seed: int,
     tune: bool,
+    search: str = "grid",
+    n_iter: int = 30,
 ) -> tuple[dict[str, Any], Predictor]:
     """Fit one model on train, score on validation, return its metrics record."""
     train, validation = splits["train"], splits["validation"]
+    contract = _prediction_contract(config)
     params = _effective_params(name, config, seed)
     spec = model_spec(name)
     started = time.perf_counter()
     best_params: dict[str, Any] | None = None
 
-    grid = _grid_for(name, config) if tune else {}
-    if tune and not grid:
-        raise ValueError(
-            f"Model {name!r} has no tuning grid in the configuration; "
-            "add a models.<name>.grid block or drop --tune"
-        )
+    space: dict[str, Any] = {}
+    if tune:
+        if search == "random":
+            space = _random_space_for(name, config)
+        else:
+            space = _grid_for(name, config)
+        if not space:
+            block = "random_search" if search == "random" else "grid"
+            raise ValueError(
+                f"Model {name!r} has no tuning space for --search {search}; "
+                f"add a models.<name>.{block} block or drop --tune"
+            )
 
-    if grid:
+    if space:
         pipeline = build_model_pipeline(build_model(name, params), scale=spec.scale)
-        search = GridSearchCV(
-            pipeline,
-            grid,
-            cv=time_block_folds(train.frame),
-            scoring="neg_mean_absolute_error",
-            n_jobs=1,  # estimators such as random_forest already use all cores
-            refit=True,
-        )
-        search.fit(train.X, train.y)
+        folds = time_block_folds(train.frame)
+        if search == "random":
+            search_object = RandomizedSearchCV(
+                pipeline,
+                space,
+                n_iter=n_iter,
+                cv=folds,
+                scoring="neg_mean_absolute_error",
+                n_jobs=1,
+                refit=True,
+                random_state=seed,
+            )
+        else:
+            search_object = GridSearchCV(
+                pipeline,
+                space,
+                cv=folds,
+                scoring="neg_mean_absolute_error",
+                n_jobs=1,  # estimators such as random_forest already use all cores
+                refit=True,
+            )
+        search_object.fit(train.X, train.y)
         predictor = Predictor(
-            pipeline=search.best_estimator_,
+            pipeline=search_object.best_estimator_,
             feature_names=tuple(train.X.columns),
             metadata={
                 "model": name,
                 "feature_set": feature_set,
                 "tuned": True,
+                "search": search,
+                "n_iter": n_iter if search == "random" else None,
                 "best_params": {
                     key.removeprefix("model__"): value
-                    for key, value in search.best_params_.items()
+                    for key, value in search_object.best_params_.items()
                 },
+                **contract,
             },
         )
         best_params = predictor.metadata["best_params"]
@@ -180,7 +281,7 @@ def _fit_one(
             train.X,
             train.y,
             params=params or None,
-            metadata={"feature_set": feature_set, "tuned": False},
+            metadata={"feature_set": feature_set, "tuned": False, **contract},
         )
 
     fit_seconds = time.perf_counter() - started
@@ -190,7 +291,9 @@ def _fit_one(
         "model": name,
         "feature_set": feature_set,
         "seed": seed,
-        "tuned": bool(grid),
+        "tuned": bool(space),
+        "search": search if space else None,
+        "n_iter": n_iter if (space and search == "random") else None,
         "best_params": best_params,
         "params": params,
         "n_train": int(len(train.X)),
@@ -211,6 +314,8 @@ def train_models(
     output_dir: Path = Path("results/sl/metrics"),
     save_dir: Path | None = Path("models/sl"),
     save: bool = True,
+    search: str = "grid",
+    n_iter: int = 30,
 ) -> list[dict[str, Any]]:
     """Train every requested model and persist metrics (and predictors)."""
     set_global_seed(seed)
@@ -218,7 +323,16 @@ def train_models(
 
     records: list[dict[str, Any]] = []
     for name in model_names:
-        record, predictor = _fit_one(name, splits, config, feature_set, seed, tune)
+        record, predictor = _fit_one(
+            name,
+            splits,
+            config,
+            feature_set,
+            seed,
+            tune,
+            search=search,
+            n_iter=n_iter,
+        )
         records.append(record)
 
         metrics_dir = Path(output_dir) / feature_set
@@ -280,6 +394,8 @@ def main(argv: list[str] | None = None) -> int:
         output_dir=args.output_dir,
         save_dir=None if args.no_save else args.save_dir,
         save=not args.no_save,
+        search=args.search,
+        n_iter=args.n_iter,
     )
     return 0
 

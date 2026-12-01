@@ -27,6 +27,33 @@ indistinguishable from S1, and both inherit a severe failure on the asymmetric
 `uneven` scenario. The fixed-time controller remains competitive on recovery
 time and is the best reference for low demand.
 
+### 1.1 Team roles, task allocation and project plan
+
+The project was delivered by four members working in parallel lanes that were
+merged into `main`. The allocation follows the lane hand-back notes in `docs/`
+and the commit history.
+
+| Member | Lane | Main responsibilities |
+|---|---|---|
+| YY | A | Ridge baseline, tabular Q-Learning agent, hyperparameter and reward-weight sweeps, SL/RL robustness and diagnostic analyses |
+| TT | C | HistGradientBoosting and XGBoost candidates, SL tuning on validation, cross-checks and review |
+| BY | B | Decision Tree and Random Forest candidates, prediction and evaluation plumbing (per-direction and per-scenario scoring) |
+| Victor | D | DQN and Double DQN agents, fixed-time baseline, M4 state ablation, M5/M6 integration, final pipeline and documentation |
+
+**Project plan.** The work followed the six milestones in `PLAN.md`:
+
+| Milestone | Window | Delivered |
+|---|---|---|
+| M1 Environment | 10–14 Nov | SUMO network, 90 s fixed-time programme, TraCI smoke test |
+| M2 Data | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
+| M3 Supervised learning | 15–28 Nov | Frozen split, EDA, six candidates, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
+| M4 RL-only | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, Q-Learning comparison, seed 542 selected |
+| M5 Hybrid | 29 Nov | Frozen HGB/F4 predictions in S2, three-seed hybrid training, recovery and perturbation analysis |
+| M6 Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
+
+Lane hand-back notes were reviewed before integration; the review issues that
+were found are recorded in `docs/issues_found.md`.
+
 ## 2. Problem definition and research question
 
 A fixed-time signal repeats a pre-programmed cycle regardless of demand. It is
@@ -49,20 +76,29 @@ DQN architecture, reward, action space, training scenario and seeds.
 ## 3. Related work and design rationale
 
 Fixed-time control is the standard baseline because it is deterministic,
-auditable and independent of sensors. Actuated control improves it by extending
-green when detectors show demand, but it remains a local heuristic and can
-still waste green under directional imbalance.
+auditable and independent of sensors (Webster, 1958; Papageorgiou et al., 2003).
+Actuated control improves it by extending green when detectors show demand, but
+it remains a local heuristic and can still waste green under directional
+imbalance (Papageorgiou et al., 2003).
 
-Reinforcement learning can learn a policy directly from simulated interaction.
-DQN is a practical choice for a compact discrete action space and a small
-state vector. Its weaknesses are sample cost, sensitivity to reward scaling and
-the difficulty of representing non-stationary demand.
+Reinforcement learning can learn a policy directly from simulated interaction,
+and deep RL has been applied to signal control at both single intersections and
+networks (Wei et al., 2018, 2021; Ault & Sharon, 2021). DQN is a
+practical choice for a compact discrete action space and a small state vector
+(Mnih et al., 2015). Its weaknesses are sample cost, sensitivity to reward
+scaling and the difficulty of representing non-stationary demand; Double DQN
+reduces the over-estimation bias of the standard target (van Hasselt et al.,
+2016).
 
 Short-horizon forecasting can supply information that the current state does
-not contain. Gradient-boosted trees are strong tabular forecasters and provide
-a frozen, deterministic component that is easy to audit. The hybrid therefore
-uses a frozen HistGradientBoosting model to predict counts 300 s ahead, and
-lets the DQN decide whether those predictions are useful.
+not contain (Vlahogianni et al., 2014). Gradient-boosted trees are strong
+tabular forecasters and provide a frozen, deterministic component that is easy
+to audit (Breiman, 2001; Ke et al., 2017; Chen & Guestrin, 2016). Prior work has
+combined prediction with RL signal control, either by adding predicted flow to
+the state or by using prediction inside a hierarchical controller (Agafonov &
+Myasnikov, 2022; Abdoos & Bazzan, 2021). This project follows the first pattern:
+a frozen HistGradientBoosting model predicts counts 300 s ahead, and the DQN
+decides whether those predictions are useful.
 
 ## 4. System architecture
 
@@ -91,11 +127,26 @@ maximum red prevent rapid switching and starvation. The reward is
 
 `-(1.0 × total_queue + 0.1 × total_waiting)`.
 
+This is a cost, so returns are negative by design and a smaller loss (a less
+negative return) is better; the sign is not an error indicator. The definition
+is identical for every learned controller and is not rescaled between runs.
+
 ## 5. Simulation, scenarios and data
 
 The canonical dataset contains 20 runs: five scenarios × four seeds (42–45),
 one simulated hour per run, 5 s sampling. It has 57,600 observation rows
 (2,880 per run), no missing values, no duplicate keys and no unmapped arrivals.
+
+SUMO produces a complete panel by construction, so the data-quality audit found
+zero missing cells and zero duplicate keys. The collector still converts SUMO's
+`-1` empty-lane speed sentinel to `NaN` and records `no_vehicles` and
+`sensor_missing` flags, and the preprocessing pipeline retains a median imputer
+with missingness indicators as a safety net, but those paths are inactive on
+this dataset. Only structurally undefined rows are removed: 4,800 warm-up rows
+without lag history and 4,800 end-of-run rows without a 300 s-ahead target.
+Zero-vehicle intervals are valid observations and are kept. Because the dataset
+is simulation-complete, a missing-data robustness experiment was not required
+for this project.
 
 | Scenario | Demand (veh/h/approach) | Purpose |
 |---|---:|---|
@@ -121,7 +172,9 @@ chronological with a 300 s embargo:
 - test: 3,005–3,300 s, evaluated once after model selection.
 
 Preprocessing is fit on training data only. Candidate models were Ridge,
-Decision Tree, Random Forest, HistGradientBoosting, XGBoost and persistence.
+Decision Tree, Random Forest, HistGradientBoosting, XGBoost and persistence;
+tree ensembles follow Breiman (2001), Ke et al. (2017) and Chen and Guestrin
+(2016).
 On F4 validation, HGB had the best MAE (2.6297) and RMSE (5.9836); Ridge had a
 higher R² but worse absolute errors, and persistence was clearly weaker
 (MAE 4.9831).
@@ -129,6 +182,14 @@ higher R² but worse absolute errors, and persistence was clearly weaker
 Tuning selected HGB with `learning_rate=0.12`, `max_iter=300`,
 `max_leaf_nodes=10` and `early_stopping=false`. Validation improved to MAE
 **2.5798**, RMSE **5.7665**, R² **0.8213**.
+
+Hyperparameters were searched with expanding-window, time-blocked
+cross-validation on the training rows with a 300 s gap. Both exhaustive grid
+search and a seeded randomised search were implemented. On the small grids used
+here (6–18 combinations), grid search won for HGB (validation MAE 2.5798 versus
+2.6807 for 30 random draws) and Random Forest (2.6523 versus 2.6604 for 20
+draws), so the grid-selected parameters were kept; randomised search remains
+available for larger spaces.
 
 The feature-set ablation was:
 
@@ -141,8 +202,10 @@ The feature-set ablation was:
 | **F4 + directional imbalance** | **2.5798** | **5.7665** | **0.8213** |
 
 Lags and rolling counts provide the large gain; queue/speed and signal state
-add little; cross-direction imbalance gives the final improvement. The 12-step
-lag dominates permutation importance.
+add little; cross-direction imbalance gives the final improvement. Persistence
+alone (MAE 4.9831) actually beats the current-counts-only F0 model (5.2163), which
+confirms that lagged history, not the instantaneous count, carries the
+predictive information. The 12-step lag dominates permutation importance.
 
 The HGB+RF blend had a slightly lower MAE (2.5512) but worse RMSE (5.9530) and
 R² (0.8096). The paired MAE difference versus HGB was −0.0286 with a 95% CI
@@ -155,11 +218,14 @@ negative R²), which is reported honestly rather than tuned away.
 
 ## 7. Reinforcement learning
 
-The RL experiments use DQN with a 128×128 network, replay buffer 10,000, batch
-64, target update every 500 steps, discount 0.95, learning rate 0.001 and
-epsilon decay 0.98 from 1.0 to 0.05. Training is 200 episodes of 3,600 s on
-`medium`, repeated for seeds 42, 542 and 1042. Evaluation is greedy on the fixed
-validation grid (5 scenarios × seeds 42–45).
+The RL experiments use DQN (Mnih et al., 2015) with a 128×128 network, replay
+buffer 10,000, batch 64, target update every 500 steps, discount 0.95, learning
+rate 0.001 and epsilon decay 0.98 from 1.0 to 0.05. Training is 200 episodes of
+3,600 s on `medium`, repeated for seeds 42, 542 and 1042. Evaluation is greedy on
+the fixed validation grid (5 scenarios × seeds 42–45). Double DQN (van Hasselt
+et al., 2016) was also trained for three seeds on S1; it was statistically
+indistinguishable from DQN S1 (queue 14.55 vs 14.43, waiting 270.1 s vs 267.6 s),
+so the simpler DQN was kept.
 
 ### State ablation
 
@@ -180,6 +246,23 @@ waiting/reward. S0 has a slightly better final training level and tighter
 cross-seed variance than S1. Behaviour diagnostics show both policies switch
 about once per 45 s; S0 cuts the uneven north starvation from 2,531 s (fixed)
 to 439.5 s, while S1 only reaches 1,022.5 s.
+
+### Tabular Q-Learning comparison
+
+A tabular Q-Learning agent was retrained under the same environment, reward,
+validation grid and reporting code, so the study compares two RL families rather
+than two variants of one network. It used the S1 relative queue encoding,
+hold/switch actions mapped to the through greens, a 30 s minimum hold and a
+120 s maximum red (recipe in `docs/m4_rl_final.md` §7). On the validation grid it
+achieved queue 14.669, waiting 311.0 s, travel time 115.9 s and throughput
+2,003 veh/h. It beat fixed time on queue (−2.598 [−4.565, −0.880], p = 0.0017)
+and throughput (+13.9 [+4.3, +25.0], p = 0.022), but its waiting and travel-time
+gains were not significant, and it was significantly worse than DQN S0 on every
+metric (queue +2.0, waiting +75.5 s, both p < 0.001). It also lost to fixed time
+on low demand (waiting +75.7 s) and starved the minor approaches on `uneven` and
+`changing` (maximum waits of 1,295 s and 1,715 s). The table has only 648
+entries and the agent visited 126 of them, which illustrates the
+sample-efficiency limit that motivated the neural network.
 
 The selected RL-only checkpoint is **S0, seed 542**
 (`models/rl/final_rl_only/checkpoint.pt`), with validation queue 12.507 and
@@ -235,7 +318,7 @@ only four cells.
 The final run used the five standard scenarios and reserved seeds
 `5000–5003` (20 cells per controller, 3,600 s per cell). It completed in
 679.4 s. The SL test split had already been evaluated once and was not rerun.
-The full test suite passed (**179 tests**).
+The full test suite passed (**192 tests**).
 
 ### Overall
 
@@ -336,6 +419,30 @@ controller is the best overall validation controller and the appropriate
 RL-only finalist. The hybrid remains a required comparison and is reported as
 trained, not as a claimed improvement.
 
+### Limitations and threats to validity
+
+**Demand is deterministic within a scenario.** Scenario routes are generated
+with SUMO's `vehsPerHour`, which inserts vehicles at equal headways. The four
+seeds per scenario therefore produce near-identical traffic rather than
+independent demand realisations. This does not bias the controller comparison,
+because every controller faces exactly the same vehicle stream, but the reported
+standard deviations and bootstrap intervals describe run-to-run variation and
+are narrower than they would be under stochastic arrivals. Future work should
+regenerate demand with a stochastic arrival process and repeat the comparison.
+
+**Some training artefacts were not retained.** The S1 state-ablation checkpoints
+and the Q-Learning sweep checkpoints are absent from the released repository,
+although their evaluation CSVs are present. The S1 and Q-Learning numbers above
+are computed from those saved outputs and can be reproduced only by retraining
+(about 2 h per DQN seed). The Q-Learning hyperparameters were selected in an
+earlier lane-A sweep, so that configuration is documented but its search
+artefacts are not re-runnable.
+
+**The test suite is not hermetic.** The shared-harness tests read
+`data/processed/` and two integration tests launch SUMO, so a fresh clone must
+run the M1–M3 pipeline before `pytest` passes. The 192 collected tests are not a
+pure unit-test suite.
+
 ## 12. Conclusion and future work
 
 The project delivered an end-to-end pipeline: simulation and scenario
@@ -384,8 +491,28 @@ the commands above.
 
 ## 14. References
 
-- Eclipse SUMO documentation: <https://eclipse.dev/sumo/>
-- TraCI documentation: <https://eclipse.dev/sumo/docs/TraCI/>
-- scikit-learn: <https://scikit-learn.org/>
-- PyTorch: <https://pytorch.org/>
-- Gymnasium: <https://gymnasium.farama.org/>
+1. Abdoos, M., & Bazzan, A. L. C. (2021). Hierarchical traffic signal optimization using reinforcement learning and traffic prediction with long-short term memory. *Expert Systems with Applications*, 171, 114580. <https://doi.org/10.1016/j.eswa.2021.114580>
+2. Agafonov, A. A., & Myasnikov, V. V. (2022). Hybrid prediction-based approach for traffic signal control problem. *Optical Memory and Neural Networks*, 31(3), 277–287. <https://doi.org/10.3103/S1060992X2203002X>
+3. Ault, J., & Sharon, G. (2021). Reinforcement learning benchmarks for traffic signal control. *Proceedings of the NeurIPS 2021 Datasets and Benchmarks Track*.
+4. Breiman, L. (2001). Random forests. *Machine Learning*, 45(1), 5–32. <https://doi.org/10.1023/A:1010933404324>
+5. Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785–794. <https://doi.org/10.1145/2939672.2939785>
+6. Efron, B. (1979). Bootstrap methods: Another look at the jackknife. *The Annals of Statistics*, 7(1), 1–26. <https://doi.org/10.1214/aos/1176344552>
+7. Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., & Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30, 3146–3154.
+8. López, P. A., Wiessner, E., Behrisch, M., Bieker-Walz, L., Erdmann, J., Flötteröd, Y.-P., et al. (2018). Microscopic traffic simulation using SUMO. *2018 21st International Conference on Intelligent Transportation Systems (ITSC)*, 2575–2582. <https://doi.org/10.1109/ITSC.2018.8569938>
+9. Mnih, V., Kavukcuoglu, K., Silver, D., Rusu, A. A., Veness, J., Bellemare, M. G., et al. (2015). Human-level control through deep reinforcement learning. *Nature*, 518(7540), 529–533. <https://doi.org/10.1038/nature14236>
+10. Papageorgiou, M., Kiakaki, C., Dinopoulou, V., Kotsialos, A., & Wang, Y. (2003). Review of road traffic control strategies. *Proceedings of the IEEE*, 91(12), 2043–2067. <https://doi.org/10.1109/JPROC.2003.819610>
+11. Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., et al. (2019). PyTorch: An imperative style, high-performance deep learning library. *Advances in Neural Information Processing Systems*, 32, 8024–8035.
+12. Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
+13. van Hasselt, H., Guez, A., & Silver, D. (2016). Deep reinforcement learning with double Q-learning. *Proceedings of the AAAI Conference on Artificial Intelligence*, 30(1), 2094–2100.
+14. Vlahogianni, E. I., Karlaftis, M. G., & Golias, J. C. (2014). Short-term traffic forecasting: Where we are and where we're going. *Transportation Research Part C: Emerging Technologies*, 43, 3–19. <https://doi.org/10.1016/j.trc.2014.01.005>
+15. Webster, F. V. (1958). *Traffic signal settings* (Road Research Technical Paper No. 39). HMSO.
+16. Wei, H., Zheng, G., Gayah, V., & Li, Z. (2021). Recent advances in reinforcement learning for traffic signal control. *ACM SIGKDD Explorations Newsletter*, 22(2), 12–18. <https://doi.org/10.1145/3447556.3447565>
+17. Wei, H., Zheng, G., Yao, H., & Li, Z. (2018). IntelliLight: A reinforcement learning approach for intelligent traffic light control. *Proceedings of the 24th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining*, 2496–2505. <https://doi.org/10.1145/3219819.3220096>
+18. Wilcoxon, F. (1945). Individual comparisons by ranking methods. *Biometrics Bulletin*, 1(6), 80–83. <https://doi.org/10.2307/3001968>
+
+**Software and documentation**
+
+- Eclipse SUMO, version 1.28.0. <https://eclipse.dev/sumo/>
+- TraCI documentation. <https://eclipse.dev/sumo/docs/TraCI/>
+- scikit-learn documentation. <https://scikit-learn.org/>
+- PyTorch documentation. <https://pytorch.org/>

@@ -179,6 +179,7 @@ def evaluate(
 
     summary: dict[str, Any] = {
         "agent": agent_name,
+        "checkpoint": str(checkpoint) if checkpoint is not None else None,
         "scenarios": scenario_list,
         "seeds": seed_list,
         "episodes_per_cell": episodes,

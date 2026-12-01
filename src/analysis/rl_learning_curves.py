@@ -173,6 +173,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--s0", type=Path, default=None, help="directory of S0 training logs")
     parser.add_argument("--s1", type=Path, default=None, help="directory of S1 training logs")
     parser.add_argument("--s2", type=Path, default=None, help="directory of S2/hybrid training logs")
+    parser.add_argument("--label-s0", default="S0", help="series label for --s0")
+    parser.add_argument("--label-s1", default="S1", help="series label for --s1")
+    parser.add_argument("--label-s2", default="S2", help="series label for --s2")
     parser.add_argument("--pattern", default="train_*.csv")
     parser.add_argument("--window", type=int, default=20)
     parser.add_argument("--tolerance", type=float, default=0.05)
@@ -187,11 +190,11 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("provide at least one of --s0, --s1, --s2")
     logs = []
     if args.s0 is not None:
-        logs.append(load_training_logs(args.s0, "S0", args.pattern))
+        logs.append(load_training_logs(args.s0, args.label_s0, args.pattern))
     if args.s1 is not None:
-        logs.append(load_training_logs(args.s1, "S1", args.pattern))
+        logs.append(load_training_logs(args.s1, args.label_s1, args.pattern))
     if args.s2 is not None:
-        logs.append(load_training_logs(args.s2, "S2", args.pattern))
+        logs.append(load_training_logs(args.s2, args.label_s2, args.pattern))
     combined = pd.concat(logs, ignore_index=True)
 
     out_dir = Path(args.output_dir)

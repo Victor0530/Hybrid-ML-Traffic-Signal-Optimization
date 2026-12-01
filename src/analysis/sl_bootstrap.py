@@ -249,6 +249,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--n-boot", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--allow-test-split",
+        action="store_true",
+        help="required to bootstrap the test split; use only after model selection",
+    )
     return parser.parse_args(argv)
 
 
@@ -270,7 +275,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"no saved predictors under {args.predictor_dir / args.feature_set}"
         )
     if args.split == "test":
-        print("WARNING: test split requested; use only after model selection.")
+        if not args.allow_test_split:
+            raise SystemExit(
+                "Refusing to bootstrap the test split without "
+                "--allow-test-split; the contract permits one test evaluation, "
+                "after model selection."
+            )
+        print("NOTICE: test split requested and explicitly allowed.")
 
     predictions = load_predictions(
         models, args.feature_set, data.X, args.predictor_dir

@@ -32,6 +32,11 @@ from typing import Any
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# Allow both ``python -m experiments.run_all`` and
+# ``python experiments/run_all.py`` from the project root.
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "final.yaml"
 STAGES = ("sl-test", "final-fixed", "final-rl", "final-hybrid", "aggregate", "tests")
 NETWORK_CONFIG = PROJECT_ROOT / "sumo" / "network" / "intersection.sumocfg"
@@ -167,6 +172,9 @@ def run_sl_test(config: dict[str, Any], overwrite: bool) -> None:
         str(project_path(supervised["predictor"])),
         "--output-dir",
         str(project_path(supervised["output_dir"])),
+        # The single permitted test-split evaluation; the one-shot guard above
+        # stops a second run even with --overwrite.
+        "--allow-test-split",
     )
 
 

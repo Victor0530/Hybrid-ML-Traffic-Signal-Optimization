@@ -1,12 +1,15 @@
 """Shared supervised-learning evaluation entry point.
 
 Loads a saved predictor and scores it on one frozen split. The default split
-is ``validation``; ``test`` must be requested explicitly because the contract
-requires touching the test split exactly once, after model selection.
+is ``validation``. The test split is guarded: scoring it requires
+``allow_test_split=True`` (CLI ``--allow-test-split``) because the frozen
+contract requires touching the test split exactly once, after model
+selection. The guard lives in this API, not only in ``experiments/run_all.py``,
+so no caller can consume the test split accidentally.
 
 Usage:
     python -m src.supervised.evaluate --model ridge --feature-set F4
-    python -m src.supervised.evaluate --model ridge --split test
+    python -m src.supervised.evaluate --model ridge --split test --allow-test-split
 """
 
 from __future__ import annotations
@@ -25,6 +28,13 @@ from src.supervised import Predictor, load_splits
 from src.utils import set_global_seed
 
 DEFAULT_CONFIG = Path("configs/sl.yaml")
+
+TEST_SPLIT_ERROR = (
+    "Refusing to evaluate on the test split without allow_test_split=True. "
+    "The frozen contract permits one test-split evaluation, after model "
+    "selection; pass --allow-test-split only for that single final run."
+)
+
 
 def grouped_regression_metrics(
     frame: pd.DataFrame,
@@ -75,6 +85,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--predictor", type=Path, default=None, help="default: models/sl/<feature_set>/<model>/predictor.joblib")
     parser.add_argument("--output-dir", type=Path, default=Path("results/sl/metrics"))
+    parser.add_argument(
+        "--allow-test-split",
+        action="store_true",
+        help="required to score the test split; use only for the single final evaluation",
+    )
     return parser.parse_args(argv)
 
 
@@ -86,11 +101,18 @@ def evaluate_predictor(
     split: str = "validation",
     seed: int = 42,
     output_dir: Path = Path("results/sl/metrics"),
+    allow_test_split: bool = False,
 ) -> dict[str, Any]:
-    """Score one saved predictor on one frozen split and persist the record."""
+    """Score one saved predictor on one frozen split and persist the record.
+
+    ``split="test"`` raises unless ``allow_test_split`` is set, so the
+    one-shot test contract is enforced at the API boundary.
+    """
 
     if split not in ("train", "validation", "test"):
         raise ValueError(f"Unknown split {split!r}")
+    if split == "test" and not allow_test_split:
+        raise RuntimeError(TEST_SPLIT_ERROR)
 
     splits = load_splits(config, feature_set=feature_set)
     data = splits[split]
@@ -145,11 +167,8 @@ def main(argv: list[str] | None = None) -> int:
             f"No saved predictor at {predictor_path}; run "
             f"`python -m src.supervised.train --models {args.model}` first"
         )
-    if args.split == "test":
-        print(
-            "WARNING: evaluating on the TEST split. Run this only once, "
-            "after the final model has been selected on validation."
-        )
+    if args.split == "test" and not args.allow_test_split:
+        raise SystemExit(TEST_SPLIT_ERROR)
 
     predictor = Predictor.load(predictor_path)
     record = evaluate_predictor(
@@ -160,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         split=args.split,
         seed=args.seed,
         output_dir=args.output_dir,
+        allow_test_split=args.allow_test_split,
     )
     metrics = record["metrics"]
     print(

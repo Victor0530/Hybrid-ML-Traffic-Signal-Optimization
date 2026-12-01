@@ -1,8 +1,9 @@
 """Agent registry shared by the RL training and evaluation entry points.
 
-This is an **extension point, not an implementation**. The project ships no
-trained or hand-written agent: each lane adds its own module under
-``src/reinforcement/`` and registers a factory here with two lines::
+The project ships tabular Q-Learning, DQN, Double DQN and the hybrid DQN,
+registered at the bottom of this module. A new agent is added by writing its
+module under ``src/reinforcement/`` and registering a factory here with two
+lines::
 
     from src.reinforcement.agents import register_agent
     from src.reinforcement.my_agent import MyAgent

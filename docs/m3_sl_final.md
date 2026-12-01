@@ -44,6 +44,32 @@ HGB and Random Forest were selected for tuning on validation.
 Best HGB parameters: `learning_rate=0.12`, `max_iter=300`; other HGB settings unchanged (`max_leaf_nodes=10`, `early_stopping=false`).  
 Best RF parameters: `max_depth=16`, `min_samples_leaf=1`, `n_estimators=300`. RF tuning produced only a negligible improvement.
 
+### 3.1 Search-strategy comparison (exhaustive grid vs randomised)
+
+Both searches use the same frozen train/validation splits, the same
+time-block CV folds and the same seed. Randomised search draws from the
+`random_search:` distributions in `configs/sl.yaml`
+(`python -m src.supervised.train --search random --n-iter N`).
+
+| Model | Grid MAE | Random MAE | ΔMAE | Δ% | Grid fit (s) | Random fit (s) | Random draws |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HistGradientBoosting | **2.5798** | 2.6807 | +0.1009 | +3.91% | 10.6 | 80.1 | 30 |
+| Random Forest | **2.6523** | 2.6604 | +0.0081 | +0.31% | 210.8 | 293.1 | 20 |
+
+Randomised search did **not** beat exhaustive grid search here. Both grids are
+small (6 HGB combinations, 18 RF combinations over three time-block folds), so
+exhaustive search was cheap and covered the space completely; spending more
+wall-clock time on 20–30 random draws was strictly worse. The random runs also
+explored different regions (HGB `learning_rate≈0.081`, `max_iter=369`,
+`max_leaf_nodes=23`; RF `max_depth=14`, `n_estimators=366`) and still scored
+worse on validation.
+
+The implementation is retained because randomised search is the appropriate
+tool when the space grows (more hyperparameters, wider ranges); at the current
+scale the exhaustive grid remains the justified choice. The frozen selected
+model was **not** changed after this comparison, because the one-shot test
+split had already been consumed once for the selected HGB pipeline.
+
 ## 4. Ensemble / blend experiment
 
 A simple average and a validation-weighted blend of tuned HGB and Random Forest were evaluated.
@@ -75,6 +101,25 @@ HGB with tuned `learning_rate=0.12`, validation:
 | **F4 — + directional imbalance** | **2.5798** | **5.7665** | **0.8213** |
 
 F0 is worse than persistence (MAE 4.9831). F1 gives the large improvement; F2 and F3 add essentially nothing; F4 is best on all three metrics. The result supports F4, with lags/rolling counts as the essential feature group.
+
+### 5.1 Automated ablation driver
+
+The table above is reproduced in one command by
+`src/analysis/feature_ablation.py`, which loops F0–F4 through the same
+training harness and writes the metrics, a delta table and a bar chart:
+
+| Feature set | HGB MAE | ΔMAE vs previous | ΔMAE vs F0 | Δ% vs F0 | Persistence MAE |
+|---|---:|---:|---:|---:|---:|
+| F0 | 5.2163 | — | — | — | 4.9831 |
+| F1 | 2.6641 | −2.5522 | −2.5522 | −48.93% | 4.9831 |
+| F2 | 2.6645 | +0.0004 | −2.5518 | −48.92% | 4.9831 |
+| F3 | 2.6610 | −0.0035 | −2.5553 | −48.99% | 4.9831 |
+| F4 | **2.5798** | −0.0812 | −2.6365 | −50.54% | 4.9831 |
+
+Artifacts: `results/sl/ablation/feature_ablation.{csv,md,json,png}` and the
+per-feature-set records under `results/sl/ablation/metrics/`. The test split is
+not touched: the driver trains only on the frozen train split and scores the
+frozen validation split.
 
 ## 6. Diagnostics
 
@@ -117,7 +162,7 @@ Negative-MAE increase, validation:
 | 4 | `count_roll_std_36` | 0.2735 ± 0.0080 | `count_lag_3` | 0.1155 ± 0.0026 |
 | 5 | `count_lag_36` | 0.2215 ± 0.0067 | `time_in_phase` | 0.1004 ± 0.0035 |
 
-The 12-step lag dominates both models. RF relies more heavily on the 36-step rolling mean; HGB also uses rolling variability. Partial-dependence and ICE plots are under `results/sl/diagnostics/F4/plots/`.
+The 12-step lag dominates both models. RF relies more heavily on the 36-step rolling mean; HGB also uses rolling variability. Partial-dependence and ICE plots are under `results/sl/diagnostics/F4/plots/` (`partial_dependence_hist_gradient_boosting.png` and `partial_dependence_random_forest.png`).
 
 ### 6.4 Cross-distribution robustness
 
@@ -169,6 +214,14 @@ Rationale: best single-model MAE/RMSE/R² after tuning; the blend’s MAE gain i
 
 # Top-two tuning
 .venv\Scripts\python.exe -m src.supervised.train --models hist_gradient_boosting random_forest --feature-set F4 --seed 42 --tune --output-dir results/sl/tuning --no-save
+
+# Search-strategy comparison (optional; does not change the frozen model)
+.venv\Scripts\python.exe -m src.supervised.train --models hist_gradient_boosting --feature-set F4 --seed 42 --tune --search random --n-iter 30 --output-dir results/sl/tuning_random --no-save
+.venv\Scripts\python.exe -m src.supervised.train --models random_forest --feature-set F4 --seed 42 --tune --search random --n-iter 20 --output-dir results/sl/tuning_random --no-save
+.venv\Scripts\python.exe -m src.analysis.search_comparison
+
+# Automated F0-F4 feature ablation
+.venv\Scripts\python.exe -m src.analysis.feature_ablation
 
 # Blends
 .venv\Scripts\python.exe -m src.supervised.blend --models hist_gradient_boosting random_forest --feature-set F4 --name blend_hgb_rf

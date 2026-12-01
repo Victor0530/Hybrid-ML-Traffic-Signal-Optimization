@@ -19,8 +19,9 @@ The frozen contract defines three observation variants:
 | S1 | 21 | S0 + time in phase |
 | S2 | 25 | S1 + four 300 s-ahead SL count predictions |
 
-M4 covers **S0 and S1 only**. S2 requires model-generated predictions and is
-the M5 hybrid; no RL-only claim is made for S2.
+M4 covers the **S0/S1 DQN ablation** plus a **tabular Q-Learning** comparison
+(§7), which supplies the second RL family. S2 requires model-generated
+predictions and is the M5 hybrid; no RL-only claim is made for S2.
 
 The action space is the two through greens `{0, 4}` with automatic yellow and
 protected-left clearance. The reward is
@@ -222,9 +223,10 @@ uneven failure, and is the simplest state. The checkpoint is copied to
 Limitations:
 
 - S2 is not evaluated here. It requires SL predictions and belongs to M5.
-- The ablation uses one algorithm (DQN), one reward and one training scenario
-  (`medium`), as required for a controlled comparison; other algorithms were
-  not retrained for S0.
+- The S0/S1 ablation uses DQN only, with one reward and one training scenario
+  (`medium`), so the state comparison is controlled. Tabular Q-Learning is
+  reported separately in §7 as the second RL family; it was not retrained for
+  S0/S1 and uses its own S1/relative state.
 - Per-scenario Wilcoxon tests have only four cells and are descriptive; the
   20-cell overall paired bootstrap is the main uncertainty statement.
 - Diagnostics sample the agent's 15 s decision points, so shorter clearance
@@ -233,3 +235,192 @@ Limitations:
   remains an optional extra comparison, not part of the required three-way
   comparison.
 - The held-out test scenarios and reserved seeds `5000–5003` were evaluated once after model freeze; final results are in `docs/final_report.md`.
+
+## 7. Tabular Q-Learning: a second RL family
+
+The DQN and Double DQN runs above are one algorithm family. The assignment
+asks for diverse methodologies, and the tabular Q-Learning agent in
+`src/reinforcement/q_learning.py` was prototyped during lane A but left no
+artefacts in the released repository. It was therefore re-run under the shared
+harness, with the same environment, reward, validation grid and reporting code
+as the DQN runs, so the final report can compare two RL families rather than
+two variants of one network.
+
+### 7.1 Recipe
+
+| Setting | Value |
+|---|---|
+| State | S1, `relative` queue mode: (served-axis queue, waiting-axis queue, phase role, time in phase) |
+| Queue bins | `2, 4, 7, 11, 16, 25, 40, 60` (9 levels) |
+| Time-in-phase bins | `10, 20, 40` s (4 levels) |
+| Actions | hold / switch, mapped to the through greens `{0, 4}` |
+| Minimum hold / maximum red | 30 s / 120 s (agent-side guard) |
+| Learning rate / discount | 0.1 / 0.95 |
+| Exploration | epsilon 1.0 ? 0.01, decay 0.985 per episode |
+| Training | 200 episodes × 3,600 s on `medium`, seeds 42 / 542 / 1042 |
+
+TD(0) updates happen online inside `act()`, because the shared training loop
+does not hand the reward and next state back to the agent. The S1/relative
+state visited only **126 of the 648 possible table entries** per seed, which
+is itself a measure of how sparse a tabular representation is at this state
+size.
+
+### 7.2 Training stability
+
+| Seed | Wall time (s) | Final-episode queue | Final-episode waiting (s) | Final epsilon |
+|---:|---:|---:|---:|---:|
+| 42 | 1,108 | 12.45 | 210.9 | 0.049 |
+| 542 | 1,122 | 12.56 | 213.7 | 0.049 |
+| 1042 | 1,092 | 12.55 | 217.8 | 0.049 |
+
+Convergence on the 20-episode rolling mean (5% band, 50-episode tail,
+`results/rl/analysis/m4_q_learning/convergence.csv`): queue at episode
+84 / 81 / 79, waiting and reward at 143 / 143 / 138. Final-episode means
+across seeds: queue **12.67 ± 0.04**, waiting **221.9 ± 1.3 s**, reward
+**-8,366.7 ± 40.9**. Training is as reproducible as the DQN runs.
+
+### 7.3 Greedy validation results
+
+Five scenarios × seeds 42–45, greedy policy, no learning.
+
+| Q-Learning seed | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) | Reward |
+|---:|---:|---:|---:|---:|---:|
+| 42 | 14.076 | **269.8** | 114.85 | 2,002 | **-9,853** |
+| 542 | **13.850** | 303.8 | **112.41** | 2,007 | -10,615 |
+| 1042 | 16.083 | 359.3 | 120.38 | 2,001 | -12,484 |
+| **Mean (3 seeds)** | **14.669 ± 4.390** | **310.975 ± 99.424** | **115.881 ± 11.436** | **2,002.98 ± 532.67** | **-10,984.1 ± 3,344.4** |
+
+Seed 1042 is a clear outlier: its queue is within 1.2 of fixed time. Seed
+instability is therefore part of the Q-Learning result, not a detail to hide.
+Seed 42 has the best waiting and reward and the second-best queue, so it is
+the representative checkpoint for the behaviour diagnostics in §7.5–§7.6;
+the family comparisons in §7.4 average all three seeds.
+
+### 7.4 Paired comparisons
+
+#### Q-Learning vs fixed time
+
+Matched on (scenario, seed), 20 validation cells, 95% bootstrap CI over cells,
+Wilcoxon signed-rank test.
+
+| Metric | Q-Learning | Fixed time | Mean difference | 95% CI | Cells better | Wilcoxon p |
+|---|---:|---:|---:|---|---:|---:|
+| Queue | 14.669 | 17.267 | **-2.598** | [-4.565, -0.880] | 15/20 | **0.0017** |
+| Waiting (s) | 310.975 | 351.942 | -40.967 | [-83.354, +0.938] | 14/20 | 0.202 |
+| Travel time (s) | 115.881 | 119.133 | -3.252 | [-8.628, +1.538] | 8/20 | 0.784 |
+| Throughput (veh/h) | 2,002.98 | 1,989.07 | **+13.92** | [+4.27, +25.02] | 13/20 | **0.022** |
+| Reward | -10,984.1 | -12,527.5 | +1,543.5 | [+155.4, +3,000.5] | 14/20 | 0.123 |
+
+The queue reduction and throughput gain are statistically supported; waiting
+time is not, because the effect is concentrated in some scenarios and reverses
+in others.
+
+| Scenario | Queue (QL / fixed) | Waiting (QL / fixed) |
+|---|---|---|
+| low | 7.378 / 6.524 | 205.5 / 129.8 |
+| medium | **12.516 / 13.770** | **214.3 / 275.0** |
+| high | **16.557 / 17.609** | **304.4 / 360.5** |
+| uneven | **18.599 / 29.222** | **385.4 / 577.8** |
+| changing | 18.297 / 19.211 | 445.3 / 416.6 |
+
+The gains come from `medium`, `high` and above all `uneven` (-10.6 queue,
+-192 s waiting). At **low demand Q-Learning is significantly worse**
+(+0.85 queue, +75.7 s waiting, CI [+65.3, +86.0]): with little traffic, longer
+green phases create 90 s reds for cars that arrive just after their phase, and
+there is no queue pressure to recover the time. On `changing` the mean queue
+is slightly better but waiting is worse, again because a few vehicles wait
+very long (§7.5).
+
+#### Q-Learning vs DQN S0
+
+| Metric | Q-Learning | DQN S0 | Mean difference | 95% CI | Cells better | Wilcoxon p |
+|---|---:|---:|---:|---|---:|---:|
+| Queue | 14.669 | 12.673 | +1.997 | [+0.928, +3.141] | 2/20 | <0.001 |
+| Waiting (s) | 310.975 | 235.485 | +75.490 | [+48.302, +103.309] | 1/20 | <0.001 |
+| Travel time (s) | 115.881 | 109.515 | +6.367 | [+2.766, +10.391] | 2/20 | 0.0002 |
+| Throughput (veh/h) | 2,002.98 | 2,007.12 | -4.133 | [-7.083, -1.517] | 5/20 | 0.011 |
+| Reward | -10,984.1 | -8,693.1 | -2,290.9 | [-3,202.5, -1,395.9] | 1/20 | <0.001 |
+
+DQN S0 dominates Q-Learning on every metric. The continuous state and the
+neural approximation are worth roughly 2 vehicles of queue and 75 s of waiting
+per decision interval, and the gap is consistent rather than seed noise.
+
+### 7.5 Behaviour diagnostics
+
+Greedy diagnostics on the 5 × 4 grid, seed-42 checkpoint (means over seeds
+42–45).
+
+| Scenario | Switches/h | Mean axis green (s) | Wasted green | Longest red (s) | Max waiting (s) |
+|---|---:|---:|---:|---:|---:|
+| low | 72.3 | 49.2 | 0.704 | 90.0 | 287.2 |
+| medium | 80.0 | 44.4 | 0.657 | 45.0 | 239.2 |
+| high | 80.0 | 44.4 | 0.537 | 45.0 | 296.2 |
+| uneven | 77.0 | 46.2 | 0.477 | 60.0 | 1,295.5 |
+| changing | 76.5 | 46.5 | 0.517 | 86.3 | 1,715.0 |
+
+The policy settles into a 45 s alternation on medium and high, close to the
+fixed plan, but holds longer at low demand, which is exactly where the extra
+red time hurts. Wasted green is high at low demand (0.704), matching fixed
+time (0.754), so the agent did not learn to skip empty phases. The strongest
+diagnostic is fairness: peak waiting on `uneven` is 1,295 s — much better than
+fixed time (2,531 s) but roughly three times DQN S0 (440 s) — and on
+`changing` it is 1,715 s against 919 s (fixed) and 823 s (S0). A better mean
+queue therefore coexists with a small number of vehicles waiting for very
+long.
+
+### 7.6 Interpretability and recovery
+
+Perturbation test: replace one state input with a value from another decision
+and count how often the greedy action changes.
+
+| Input | Q-Learning | DQN S0 (§5) |
+|---|---:|---:|
+| Phase | 0.319 | 0.337 |
+| Time in phase | 0.222 | 0.271 |
+| N+S queue | **0.000** | 0.015 |
+| E+W queue | **0.000** | 0.028 |
+
+The Q-Learning policy is even more time-driven than the DQN. The relative
+encoding collapses many queue patterns into the same bin, the 30 s minimum
+hold overrides the argmax, and the result is a time-gated switch policy: in
+the switch table P(switch) is 0.00 below 30 s, 0.69–0.97 at 30–45 s and
+0.88–1.00 after 45 s. Queue imbalance only modulates the decision at large
+negative imbalance, where the waiting axis is much busier (P(switch) = 0.97).
+This explains both the good `uneven` result and the poor low-demand fairness.
+
+Recovery after the 400 ? 800 ? 400 veh/h change in `changing`: 420 / 315 /
+240 / 300 s, **mean 318.75 s**, all runs recovered. That is the same mean as
+fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
+
+### 7.7 Selection and limitations
+
+- **The selected RL-only controller remains DQN S0 seed 542.** Q-Learning is a
+  legitimate second family: it beats fixed time on queue (-15.0%) and
+  throughput (+0.7%) and learns stably, but it does not beat DQN S0 on any
+  metric and regresses at low demand.
+- The reserved held-out test seeds `5000–5003` were consumed by the
+  pre-registered DQN selection. Q-Learning is therefore reported on the
+  validation grid only; it cannot replace the final RL-only controller after
+  the test set has been seen.
+- The 126/648 state coverage and the 0.000 queue sensitivity are limits of the
+  tabular representation, not evidence that queues are irrelevant to traffic
+  control. They motivate the DQN's continuous state.
+- The configuration is the winner of lane A's 21-variant sweep
+  (configs/q_learning_sweep.yaml). The sweep artefacts were not retained, so
+  this section reports the re-run of the selected configuration rather than a
+  fresh hyperparameter search; the sweep used the same validation grid, not the
+  held-out test seeds.
+- Q-Learning was not tuned for the S0/S1 ablation; its state is fixed at
+  S1/relative, so the algorithm and state comparisons are not fully crossed.
+
+## 8. Artefacts
+
+| Item | Path |
+|---|---|
+| Q-Learning checkpoints | `models/rl/q_learning/medium_seed{42,542,1042}/checkpoint.npz` |
+| Training logs | `results/rl/q_learning/train_medium_seed*_{csv,json}` |
+| Greedy validation | `results/rl/q_learning/eval_*.{csv,json}` |
+| Aggregated comparison | `results/rl/analysis/m4_q_learning/final_*.{csv,md,png}` |
+| Pairing vs DQN S0 | `results/rl/analysis/m4_q_learning/final_paired_vs_s0.csv` |
+| Behaviour diagnostics | `results/rl/diagnostics/q_learning/q_learning/diagnostics_*.{csv,json}` |
+| Traces, recovery, perturbation | `results/rl/analysis/m4_q_learning/{trace,recovery,switch_table,perturbation}_*.csv` |

@@ -61,7 +61,7 @@ A clean run finishes with something close to:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-179 passed
+192 passed
 Done in ...
 ```
 
@@ -81,39 +81,39 @@ test suite. The SL test split is guarded and is not rerun once evaluated.
 
 ---
 
-## 3. Your assigned task (teammates)
+## 3. Historical lane split (project complete)
 
 Sections 1–2 bring your machine to the current state of the repository:
-everything regenerated from scratch and the full test suite green. Your own
-work starts here.
+everything regenerated from scratch and the full test suite green. The work was
+then split across four lanes, recorded in `docs/lane_*_notes.md`. This section
+documents that split for reference; it is not a live onboarding step.
 
-Start from the `contract-v2` tag — it marks the frozen shared contract (the
-§1 interfaces, the train/evaluate harnesses and the v2 review fixes). Tags are
-immutable, so every lane begins from byte-identical code:
+The lanes started from the `contract-v2` tag — it marks the frozen shared
+contract (the §1 interfaces, the train/evaluate harnesses and the v2 review
+fixes). Tags are immutable, so every lane began from byte-identical code:
 
 ```powershell
 git fetch --tags
-git checkout -b lane-a contract-v2   # or lane-b, lane-c, lane-d
+git checkout -b lane-a contract-v2   # historical example; lane-b/c/d likewise
 
-# ... do your work, committing as you go ...
+# ... each lane worked and committed on its branch ...
 
-git add <your files>                # never data/results/models (gitignored)
+git add <files>                     # never data/results/models (gitignored)
 git commit -m "Lane A: ridge validation run"
-git push -u origin lane-a           # publish your branch to the GitHub repo
+git push -u origin lane-a           # branch published to the GitHub repo
 ```
 
-| Lane | You own | Files you touch | First command |
+| Lane | Scope | Files | Command used |
 |---|---|---|---|
-| A | SL: `ridge`; RL: Q-Learning | your `models.ridge` block in `configs/sl.yaml`; new `src/reinforcement/q_learning.py` + registration line in `src/reinforcement/agents.py`; your `q_learning:` block in `configs/rl_agents.yaml` | `python -m src.supervised.train --models ridge`, then smoke `python -m src.reinforcement.train --agent q_learning --scenario medium --episodes 2` |
-| B | SL: `decision_tree`, `random_forest` | only your `models.decision_tree` / `models.random_forest` blocks in `configs/sl.yaml` | `python -m src.supervised.train --models decision_tree random_forest` |
-| C | SL: `hist_gradient_boosting`, `xgboost` | only your `models.hist_gradient_boosting` / `models.xgboost` blocks in `configs/sl.yaml` | `python -m src.supervised.train --models hist_gradient_boosting xgboost` |
-| D | RL: DQN, Double DQN; baselines, review (owner) | new `src/reinforcement/dqn.py` + registration line in `src/reinforcement/agents.py`; your `dqn:` block in `configs/rl_agents.yaml`; baseline/review outputs | `python -m src.reinforcement.evaluate --agent fixed` (baseline) |
+| A | SL: `ridge`; RL: Q-Learning | `models.ridge` block in `configs/sl.yaml`; `src/reinforcement/q_learning.py` + registration in `src/reinforcement/agents.py`; `q_learning:` block in `configs/rl_agents.yaml` | `python -m src.supervised.train --models ridge`, then smoke `python -m src.reinforcement.train --agent q_learning --scenario medium --episodes 2` |
+| B | SL: `decision_tree`, `random_forest` | `models.decision_tree` / `models.random_forest` blocks in `configs/sl.yaml` | `python -m src.supervised.train --models decision_tree random_forest` |
+| C | SL: `hist_gradient_boosting`, `xgboost` | `models.hist_gradient_boosting` / `models.xgboost` blocks in `configs/sl.yaml` | `python -m src.supervised.train --models hist_gradient_boosting xgboost` |
+| D | RL: DQN, Double DQN; baselines, review (owner) | `src/reinforcement/dqn.py` + registration in `src/reinforcement/agents.py`; `dqn:` block in `configs/rl_agents.yaml`; baseline/review outputs | `python -m src.reinforcement.evaluate --agent fixed` (baseline) |
 
-Hand back per lane: your **branch pushed to GitHub**
-(`git push -u origin lane-a`), **one seeded command** that reproduces your
-validation metrics, the **metrics JSON**, and short **notes** (assumptions,
-deviations). Metrics and models are gitignored on purpose, so they travel
-outside git. Run `python -m pytest -q` before you hand anything back.
+Each lane handed back its **pushed branch**, **one seeded command** that
+reproduces its validation metrics, the **metrics JSON**, and short **notes**
+(assumptions, deviations). Metrics and models are gitignored on purpose, so they
+travelled outside Git. Each lane ran `python -m pytest -q` before hand-back.
 
 Full rules — do not edit shared contract files, param changes only inside your
 own `models.*` blocks, no test-set use,
@@ -158,6 +158,10 @@ the run.
 | Fixed-time baseline tables/figures | `results/fixed_time_baseline/` | No |
 | Processed dataset and splits | `data/processed/` | No |
 | EDA tables/figures | `results/sl/eda/` | No |
+| SL metrics, tuning, ablation, diagnostics | `results/sl/` | No |
+| Trained SL predictors | `models/sl/` | No |
+| RL checkpoints, logs and analyses | `models/rl/`, `results/rl/` | No |
+| Final comparison tables and figures | `results/final/` | No |
 | Code, configs and reports | `src/`, `configs/`, `docs/` | Yes |
 
 Everything ignored by Git is reproducible from the command above. Do not commit
@@ -203,6 +207,12 @@ them so hashes and manifests stay consistent.
   [`../FILES.md`](../FILES.md)
 - Consolidated final report:
   [`final_report.md`](final_report.md)
+- M3 SL model selection and test result:
+  [`m3_sl_final.md`](m3_sl_final.md)
+- M4 RL training, ablation and Q-Learning comparison:
+  [`m4_rl_final.md`](m4_rl_final.md)
+- M5 hybrid integration and state ablation:
+  [`m5_hybrid_final.md`](m5_hybrid_final.md)
 - M2 fixed-time baseline methodology:
   [`fixed_time_baseline.md`](fixed_time_baseline.md)
 - M3 dataset, target, features and splits:

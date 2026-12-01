@@ -39,6 +39,24 @@ architecture, reward, action space, exploration schedule, replay buffer and
 training seeds are identical to the S1 runs. The hybrid is trained from
 scratch; the predictor is frozen throughout.
 
+### Runtime prediction contract
+
+The wrapper rebuilds the F4 feature frame itself, so loading a mismatched
+artifact would feed the DQN numbers that mean something else. `HybridDQNAgent`
+verifies the contract at construction time and refuses to start unless:
+
+- the predictor's feature names equal the canonical F4 order (41 columns);
+- the declared feature set, when present, is `F4`;
+- `horizon_seconds` is present and equals **300 s**;
+- `sample_seconds` is present and equals **5 s**.
+
+Every predictor saved by `src.supervised.train` writes both values from
+`configs/traffic_scenarios.yaml`, so the SL dataset, the hybrid feature builder
+and the agent cannot drift apart silently. The existing F4 artifacts (including
+the three hybrid predictor copies) were re-saved with this metadata on
+2026-12-01; no model was retrained or changed. A mismatch raises `ValueError`
+with the offending path and value instead of producing predictions.
+
 ## 2. Training stability and convergence
 
 Each run is 200 episodes on `medium`, 3,600 s per episode.
@@ -228,6 +246,10 @@ Limitations:
   predictor failure.
 - Per-scenario tests have only four cells and are descriptive; the 20-cell
   paired bootstrap is the main uncertainty statement.
+- The three S1 training checkpoints were not retained (`models/rl/ablation_s1/`
+  is absent); the S1 validation table is supported by the saved evaluation CSVs
+  in `results/rl/ablation_s1/`, but S1 cannot be re-evaluated without
+  retraining.
 - An actuated baseline remains an optional extra comparison, not part of the
   required three-way comparison.
 - The held-out test scenarios and reserved seeds `5000–5003` were evaluated once

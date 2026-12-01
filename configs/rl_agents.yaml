@@ -10,9 +10,10 @@
 # Usage:
 #   python -m src.reinforcement.train --agent <registered_agent> --scenario medium
 #
-# No agent ships with the project. Add a top-level block named after your
-# registered agent (see src/reinforcement/agents.py) and put its
-# hyper-parameters there; the harness merges this file over configs/rl.yaml.
+# Registered agents: q_learning, dqn, double_dqn and hybrid_dqn. Add a
+# top-level block named after your registered agent (see
+# src/reinforcement/agents.py) and put its hyper-parameters there; the harness
+# merges this file over configs/rl.yaml.
 
 training:
   # Optional shared overrides for every agent (empty by default).
@@ -34,6 +35,8 @@ training:
 dqn:
   state: S1                  # S0 current only, S1 + elapsed phase time.
                              # S2 needs SL predictions and belongs to M5.
+                             # The final RL-only run overrides this to S0
+                             # (configs/final.yaml); S0 won the ablation.
   hidden_sizes: [128, 128]
   epsilon_start: 1.0
   epsilon_end: 0.05
@@ -95,7 +98,10 @@ q_learning:
   gamma: 0.95
   epsilon_start: 1.0
   epsilon_end: 0.01
-  epsilon_decay: 0.99        # per episode; ~0.05 after 300 episodes
+  epsilon_decay: 0.985       # per episode; ~0.05 after 200 episodes. The M4
+                             # final run uses 200 x 3600 s, the same episode
+                             # length as DQN, so the schedules stay comparable.
+                             # Lane A's exploratory sweep used 0.99 x 400 x 900 s.
   queue_mode: relative       # relative: (served axis, waiting axis) sums with
                              # hold/switch actions, so mirrored NS/EW states
                              # share one entry;
@@ -107,5 +113,6 @@ q_learning:
                              # (tuned: sweep wide_hold30, docs/lane_a_notes.md)
   max_red: 120               # force a switch once the waiting axis has been
                              # red for 120 s (selected: relative_hold30_red120)
-  # Recommended training: --episodes 400 --duration 900 (short episodes
-  # restart from an empty junction more often; evaluate on the full hour).
+  # M4 final recipe: --episodes 200 --duration 3600 on medium, seeds
+  # 42 542 1042 (the DQN recipe). Lane A's sweep used --episodes 400
+  # --duration 900; short episodes restart from an empty junction more often.

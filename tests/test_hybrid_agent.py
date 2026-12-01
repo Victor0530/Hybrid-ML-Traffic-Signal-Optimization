@@ -44,6 +44,12 @@ class StubPredictor:
     """Minimal stand-in so tests never depend on a trained artifact."""
 
     feature_names = tuple(FEATURE_SET_COLUMNS["F4"])
+    metadata = {
+        "model": "stub",
+        "feature_set": "F4",
+        "horizon_seconds": 300,
+        "sample_seconds": 5,
+    }
 
     def predict(self, window):
         assert sorted(window["direction"]) == sorted(DIRECTIONS)

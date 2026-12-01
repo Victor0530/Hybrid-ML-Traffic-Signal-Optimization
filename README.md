@@ -89,39 +89,31 @@ The hybrid approach was tested as a hypothesis; it was not assumed in advance th
 
 ### 4.2 Supervised Learning (SL)
 
-The SL component learns to predict future traffic volume from traffic observations collected in SUMO.
+The SL component predicts traffic volume **300 s ahead** (5 s sampling, 60 steps) from traffic observations collected in SUMO.
 
-Possible input features include:
+The final feature set (F4, 41 columns) contains:
 
-- Current vehicle count for each approach.
-- Recent vehicle counts.
-- Average vehicle speed.
-- Queue length.
-- Waiting time.
-- Traffic density, where available.
-- Time-related features, where appropriate.
+- Current vehicle count, queue length, mean speed, waiting time and occupancy per approach.
+- Count lags at 5, 15, 30, 60, 180 and 300 s.
+- Rolling means and standard deviations of the count over 60, 180 and 300 s.
+- Signal phase (one-hot) and time in phase.
+- Derived directional-imbalance features (`count_total`, `count_range`, `count_share`, `queue_total`, `queue_range`).
 
-The initial prediction target is the **vehicle count approximately five minutes into the future**. The exact prediction horizon and sampling interval must be defined consistently during implementation.
+The target is the vehicle count 300 s after each observation, built within each run so a target never crosses a run boundary. The dataset has 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test) built from 57,600 raw observations, with chronological splits and a 300 s embargo.
 
-Candidate regression models:
+Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + Random Forest blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and, as the assignment's "smarter search" experiment, seeded randomised search. Grid search won on both (HGB 2.5798 vs 2.6807 MAE; Random Forest 2.6523 vs 2.6604), and randomised search remains available for larger search spaces.
 
-1. Linear Regression
-2. Decision Tree Regressor
-3. Random Forest Regressor
-4. XGBoost Regressor (optional, depending on time and resources)
-5. Ensemble/blend of the top two tuned models (for example, averaging or stacking)
+The selected model is **HistGradientBoosting on F4**:
 
-Models will be evaluated using:
+| Metric | Validation | Held-out test (one evaluation) |
+|---|---:|---:|
+| MAE | 2.5798 | 1.6917 |
+| RMSE | 5.7665 | 3.4851 |
+| R² | 0.8213 | 0.9328 |
 
-- Mean Absolute Error (MAE)
-- Root Mean Squared Error (RMSE)
-- R-squared (R²)
+The weighted blend reached a lower validation MAE (2.5512) but the paired difference was not significant (−0.0286, 95% CI [−0.0631, +0.0132]), so the simpler single model was kept.
 
-The strongest candidates will be tuned, and the best optimised SL model will be selected for hybrid integration.
-
-The ensemble/blend is a deliberate model-combination experiment: it combines the top two tuned models rather than adding another unrelated algorithm. It must be built without using final test data and evaluated on the same validation and untouched-test protocol as the individual models, so the report can show whether combination improves accuracy or reliability.
-
-Beyond accuracy, the SL analysis reports feature importance and key drivers, prediction-error patterns, a feature-set ablation and cross-distribution robustness. The data-quality, sentinel-value and missing-data policy is specified in `PLAN.md` §6.5.
+The F0–F4 ablation explains the result: F0 (current counts only) scored 5.2163 MAE — worse than the persistence baseline at 4.9831 — while F1 (lags and rolling means) dropped to 2.6641. Queue/speed (F2, 2.6645) and signal features (F3, 2.6610) added little; directional-imbalance features (F4, 2.5798) gave the final gain. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 
 ### 4.3 Reinforcement Learning (RL)
 
@@ -129,45 +121,33 @@ The RL component learns to control the traffic lights through repeated interacti
 
 In this project:
 
-- **Agent:** The traffic signal controller.
-- **Environment:** The SUMO traffic simulation.
-- **State:** Current traffic information, such as vehicle counts, queue lengths, speeds and current signal phase.
-- **Action:** A valid traffic signal phase or permitted signal-control decision.
-- **Reward:** Feedback designed to encourage lower congestion and waiting time.
+- **Agent:** the traffic signal controller.
+- **Environment:** the SUMO simulation, wrapped with a `reset`/`step` interface.
+- **State:** per-approach counts, queues and mean speeds, plus signal phase; S1 adds time in phase, and the hybrid S2 state adds four SL predictions.
+- **Action:** one of the two through-green phases (`{0, 4}`). The environment inserts the appropriate yellow and protected-left clearance phases, so the agent cannot violate signal safety.
+- **Reward:** `reward = -(1.0 * total_queue + 0.1 * total_waiting_time)` at each 15 s decision; both components are logged separately. A negative return is a cost convention, not an error.
 
-An example reward formulation is:
+Algorithms compared: tabular Q-Learning and DQN, with Double DQN as a second DQN variant. All were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds.
 
-```python
-reward = -(alpha * total_queue + beta * total_waiting_time)
-```
+The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 542** was selected. On the validation grid it reduced queue by 26.6% and waiting by 33.1% versus fixed time. Q-Learning also beat fixed time on queue (−15.0%) but was significantly worse than DQN S0 on every metric, and Double DQN was indistinguishable from DQN S1, so the simpler DQN was kept.
 
-Here, `alpha` and `beta` are weights that determine the relative importance of queue length and waiting time. Their values must be selected and documented during experiments.
-
-Candidate RL algorithms:
-
-1. Q-Learning
-2. Deep Q-Network (DQN)
-3. Proximal Policy Optimisation (PPO) (optional)
-
-RL-only models will first be trained and evaluated **without SL predictions**. This provides a fair standalone RL approach for comparison.
-
-RL evaluation also includes learning-curve stability and variance across seeds, a state-representation ablation (base state versus phase-elapsed state versus SL-prediction state) and diagnostics such as phase-switch chatter, wasted green time and starvation of the minor approaches. See `PLAN.md` §8.8--§8.9 and §10.6.
+RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 
 ### 4.4 Hybrid Supervised Learning + Reinforcement Learning
 
-After independently developing and optimising the SL and RL components, the best optimised SL model will be integrated with the selected RL algorithm.
+After independently developing and optimising the SL and RL components, the selected HGB/F4 predictor was integrated with DQN to form the hybrid controller.
 
 The hybrid workflow is:
 
 1. SUMO provides current traffic observations.
-2. The SL model predicts future traffic volume for the approaches.
-3. The predicted values are added to the RL agent's state.
+2. The frozen SL model predicts future traffic volume for the four approaches.
+3. The four predictions are appended to the S1 state to form S2.
 4. The hybrid RL agent uses current and predicted traffic information to select a signal action.
-5. SUMO executes the action and returns updated traffic observations and feedback.
+5. SUMO executes the action and returns updated observations and reward.
 
-**Important:** The hybrid RL agent must be trained or fine-tuned using the expanded state that includes SL predictions. A previously trained RL-only agent cannot automatically make use of new prediction features without appropriate training.
+**Important:** the hybrid agent was trained from scratch on the expanded S2 state; the RL-only checkpoint was not reused unchanged. The predictor exposes a runtime contract (F4 feature order, 300 s horizon, 5 s sampling) and the hybrid refuses to start if a saved predictor does not match it.
 
-The hybrid controller must use predictions produced by the SL model. It must not receive future ground-truth traffic values as input.
+The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −19.4%, waiting −25.6%) but did not improve on RL-only S0. See [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
 
 ## 5. Role of SUMO
 
@@ -180,7 +160,7 @@ SUMO is also used during hybrid integration and final evaluation.
 
 Python communicates with SUMO through **TraCI (Traffic Control Interface)**. TraCI allows Python programs to retrieve traffic information and control traffic lights while the simulation is running.
 
-The initial simulation scope is one four-way intersection with four incoming approaches:
+The simulation scope is one four-way intersection with four incoming approaches:
 
 - North
 - South
@@ -202,9 +182,9 @@ The initial simulation scope is one four-way intersection with four incoming app
 - Comparison against fixed-time and RL-only control.
 - Testing under different traffic demand conditions.
 
-### Not included in the initial scope
+### Not included
 
-To keep the project achievable, the initial implementation will not focus on:
+To keep the project achievable, the implementation did not focus on:
 
 - Multiple interconnected intersections.
 - Multi-agent RL.
@@ -216,21 +196,29 @@ These may be considered as future improvements if time and resources permit.
 
 ## 7. Traffic Scenarios and Evaluation
 
-The system should be tested under several traffic conditions, such as:
+The system was tested on the five configured traffic conditions:
 
-- Low traffic demand.
-- Medium traffic demand.
-- High traffic demand.
-- Uneven traffic demand between approaches.
-- Changing or sudden traffic demand.
+- Low demand (300 veh/h per approach).
+- Medium demand (600 veh/h per approach).
+- High demand (700 veh/h per approach; reduced from 800 after the baseline showed permanent gridlock).
+- Uneven demand (north 800, south/east 250, west 600 veh/h).
+- Changing demand (400 → 800 at 1,800 s → 400 at 2,700 s).
 
-The final comparison will include:
+The final comparison used the same network, demand files, 3,600 s duration and reserved test seeds `5000–5003` for every controller — 20 matched cells per controller:
 
 | Controller | Purpose |
 |---|---|
-| Fixed-time | Traditional baseline. |
-| Optimised RL-only | Measures the performance of RL using current traffic information. |
-| Hybrid SL + RL | Measures whether adding predicted traffic information improves RL control. |
+| Fixed-time | Traditional 90 s signal programme. |
+| Optimised RL-only | DQN S0, using current observations only. |
+| Hybrid SL + RL | DQN S2, using observations plus frozen HGB/F4 predictions. |
+
+Held-out results (mean over the 20 matched cells):
+
+| Controller | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| Fixed-time | 17.475 | 357.919 | 120.021 | 1,991.0 |
+| Hybrid SL + RL | 14.084 | 266.144 | 114.619 | 2,003.7 |
+| RL-only | 12.317 | 226.252 | 108.634 | 2,008.7 |
 
 ### Evaluation metrics
 
@@ -239,14 +227,12 @@ The final comparison will include:
 | Average waiting time | Lower is better | Time vehicles spend waiting. |
 | Average queue length | Lower is better | Number of vehicles waiting in queues. |
 | Average travel time | Lower is better | Time taken by vehicles to complete their trips. |
-| Throughput | Higher is better | Number of vehicles that successfully pass through the intersection. |
+| Throughput | Higher is better | Vehicles that pass through the intersection per hour. |
 | Cumulative reward | Higher is better | RL feedback accumulated during an episode; compare only under the same reward definition. |
 
-For a fair comparison, the controllers should be tested using the same simulation network, traffic demand scenarios, simulation durations and test seeds wherever possible. Use multiple runs and report averages and variability.
+All controllers used identical demand files, durations, network settings and matched seeds. Means, standard deviations and 95% bootstrap confidence intervals are reported, with paired Wilcoxon tests across matched (scenario, seed) cells.
 
-Report means, standard deviations and 95% bootstrap confidence intervals, and use paired statistical tests across matched seeds or scenarios where appropriate. Also report recovery time after a demand change to a stated baseline queue/waiting level, and evaluate the SL model on demand distributions that differ from its training distribution. See `PLAN.md` §7.11 and §10.6.
-
-Keep final test scenarios separate from data and experiments used for model selection and tuning.
+The evaluation also reports recovery time after the demand change, SL performance under demand-distribution shift, and RL diagnostics (switch chatter, wasted green, minor-approach starvation). Final test scenarios and reserved seeds were kept separate from model selection and tuning. Full results are in [`docs/final_report.md`](docs/final_report.md).
 
 ## 8. Technologies and Tools
 
@@ -258,91 +244,96 @@ Keep final test scenarios separate from data and experiments used for model sele
 | Pandas | Dataset handling and preprocessing. |
 | NumPy | Numerical operations. |
 | Scikit-learn | SL models and evaluation. |
-| PyTorch | Neural-network-based RL implementations such as DQN or PPO, if selected. |
+| PyTorch | DQN and Double DQN implementations. |
 | Matplotlib | Charts and result visualisation. |
 | Git and GitHub | Version control and team collaboration. |
 
-A critical comparison of fixed-time, actuated and RL-based control, together with the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is given in `PLAN.md` §4.1. Summarise the key points in the report's related-work section rather than treating the technology table as the evaluation.
+The critical comparison of fixed-time, actuated and RL-based control, and the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is in [`docs/final_report.md`](docs/final_report.md) §3 and `PLAN.md` §4.1.
 
-Some tools are optional and should only be added if required by the chosen implementation.
+XGBoost was evaluated as an SL candidate but not selected; Gymnasium and Streamlit were not used. The final stack is the one listed above.
 
-## 9. Suggested Repository Structure
+## 9. Repository Structure
 
 ```text
-traffic-signal-hybrid-ml/
+Adaptive Traffic Signal Optimisation System/
 ├── README.md
 ├── PLAN.md
+├── FILES.md                  # milestone-ordered file map
+├── RUNBOOK.md                # exact commands and expected outputs
 ├── requirements.txt
-├── .gitignore
+├── .gitignore                # data/, models/ and results/ are Gitignored
 │
 ├── configs/
-│   ├── simulation.yaml
 │   ├── traffic_scenarios.yaml
-│   ├── sl_config.yaml
-│   ├── rl_config.yaml
-│   └── hybrid_config.yaml
+│   ├── sl.yaml
+│   ├── rl.yaml
+│   ├── rl_agents.yaml
+│   ├── q_learning_sweep.yaml
+│   └── final.yaml            # reserved test seeds and final controllers
 │
 ├── sumo/
-│   ├── network/
-│   ├── routes/
-│   └── traffic_lights/
+│   ├── network/              # nod/edg/con/net/sumocfg + build_network.py
+│   └── routes/               # medium.rou.xml + generated/<scenario>.rou.xml
 │
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── scenarios/
+├── data/                     # generated, Gitignored
+│   ├── raw/                  # 20 observation CSVs + run_manifest.csv
+│   └── processed/            # sl_dataset.csv, splits, feature_columns.json, audit
 │
 ├── src/
-│   ├── simulation/
-│   ├── preprocessing/
-│   ├── supervised/
-│   ├── reinforcement/
-│   ├── hybrid/
-│   ├── evaluation/
-│   └── utils/
+│   ├── simulation/           # check_connection, scenario_generator, data_collector
+│   ├── preprocessing/        # features.py (F0–F4, splits), build_dataset.py
+│   ├── supervised/           # registry, train, pipeline, predictor, evaluate, blend
+│   ├── reinforcement/        # environment, q_learning, dqn, hybrid, controllers, agents
+│   ├── evaluation/           # metrics.py, aggregate_results.py
+│   ├── analysis/             # EDA, SL diagnostics/bootstrap, RL analysis, ablations
+│   └── utils/                # config loading and reproducibility helpers
 │
 ├── experiments/
-│   └── run_all.py
+│   ├── reproduce.py          # M1–M3: check, routes, 20 runs, dataset, EDA, tests
+│   └── run_all.py            # M4–M6: sl-test, final-fixed/rl/hybrid, aggregate, tests
 │
 ├── notebooks/
-├── models/
-│   ├── supervised/
-│   ├── reinforcement/
-│   └── hybrid/
+│   └── 01_eda.ipynb
 │
-├── results/
-│   ├── sl/
-│   ├── rl/
-│   ├── hybrid/
-│   ├── comparisons/
-│   └── figures/
+├── models/                   # generated, Gitignored
+│   ├── sl/F4/                # selected predictor + candidate predictors
+│   └── rl/                   # per-seed DQN/QL checkpoints + hybrid checkpoints
 │
-└── tests/
+├── results/                  # generated, Gitignored
+│   ├── fixed_time_baseline/
+│   ├── sl/                   # metrics, tuning, ablation, diagnostics, bootstrap
+│   ├── rl/                   # per-agent eval logs, analysis, diagnostics
+│   └── final/                # held-out comparison tables, figures, metadata
+│
+├── tests/                    # 192 tests (contract, pipeline, integration)
+└── docs/                     # contract, milestone reports, final report, notes
 ```
 
-The structure is a suggested starting point. It can be adjusted as the implementation becomes clearer.
+[`FILES.md`](FILES.md) is the authoritative file map; generated folders are not committed.
 
 ## 10. Getting Started
 
-> **New teammate or just want to run it?** Start with the one-command quickstart:
-> [docs/reproduce.md](docs/reproduce.md). It is intentionally shorter than the
-> reference guides.
+> **Want to run it?** Start with the one-command quickstart:
+> [docs/reproduce.md](docs/reproduce.md).
 >
 > For exact Windows setup, commands, expected outputs and troubleshooting, see
 > [RUNBOOK.md](RUNBOOK.md). For a milestone-ordered map of every file and folder,
-> see [FILES.md](FILES.md). For the completed M2 fixed-time baseline analysis, see
-> [docs/fixed_time_baseline.md](docs/fixed_time_baseline.md). For the M3 dataset,
-> target, feature sets and split methodology, see
-> [docs/supervised_learning_dataset.md](docs/supervised_learning_dataset.md); for
-> the M3 EDA findings, see [docs/sl_eda.md](docs/sl_eda.md); and for the frozen
-> shared SL/RL interfaces, see [docs/contract_v1.md](docs/contract_v1.md).
+> see [FILES.md](FILES.md). Results and methodology are in
+> [docs/final_report.md](docs/final_report.md),
+> [docs/m3_sl_final.md](docs/m3_sl_final.md),
+> [docs/m4_rl_final.md](docs/m4_rl_final.md) and
+> [docs/m5_hybrid_final.md](docs/m5_hybrid_final.md). Dataset construction is in
+> [docs/supervised_learning_dataset.md](docs/supervised_learning_dataset.md) and
+> [docs/sl_eda.md](docs/sl_eda.md); the frozen interfaces are in
+> [docs/contract_v1.md](docs/contract_v1.md); the fixed-time baseline is in
+> [docs/fixed_time_baseline.md](docs/fixed_time_baseline.md).
 
 ### Prerequisites
 
 Install the following software:
 
-1. Python (use the version agreed by the team).
-2. Eclipse SUMO.
+1. Python 3.11 (the version used for the final results).
+2. Eclipse SUMO 1.28.0.
 3. Git.
 4. A Python IDE or editor, such as Visual Studio Code.
 
@@ -353,13 +344,13 @@ Install the following software:
 3. Install the project's Python dependencies.
 4. Confirm that SUMO is installed and accessible.
 5. Confirm that Python can import and communicate with TraCI.
-6. Run the basic four-way intersection simulation before implementing ML models.
+6. Verify the simulation with `python -m src.simulation.check_connection`.
 
-Example commands (adjust the Python command for your operating system):
+Example commands:
 
 ```bash
-git clone <repository-url>
-cd traffic-signal-hybrid-ml
+git clone https://github.com/Victor0530/Hybrid-ML-Traffic-Signal-Optimization.git
+cd Hybrid-ML-Traffic-Signal-Optimization
 
 python -m venv .venv
 ```
@@ -376,7 +367,7 @@ Activate the virtual environment:
 source .venv/bin/activate
 ```
 
-Install dependencies once `requirements.txt` has been prepared:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -386,19 +377,16 @@ SUMO is a separate application; installing the Python packages does not install 
 
 ## 11. Team Collaboration
 
-All team members should use the same project repository and follow the agreed folder structure.
+The project was delivered by four members working in parallel lanes on a frozen interface (`docs/contract_v1.md`):
 
-Recommended collaboration practices:
+| Member | Lane | Main contributions |
+|---|---|---|
+| YY | A | Ridge regression, tabular Q-Learning, Q-Learning sweep, SL/RL robustness and diagnostics |
+| BY | B | Decision Tree and Random Forest, prediction and evaluation plumbing |
+| TT | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
+| Victor | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
 
-- Agree on compatible Python and SUMO versions.
-- Share SUMO network, route and traffic-light configuration files.
-- Keep code and configuration changes in GitHub.
-- Document dataset columns, units, sampling intervals and prediction horizon.
-- Record experiment settings, random seeds and results.
-- Avoid committing large generated datasets or model files unless the team has agreed to store them in the repository.
-- Coordinate changes to shared interfaces, such as traffic-state features, actions and reward definitions.
-
-Not every member must generate the dataset personally. A designated member can generate and share the dataset for SL development. However, members responsible for RL training, hybrid integration or simulation testing need access to a working SUMO environment.
+Each lane recorded decisions and hand-back notes in `docs/lane_*_notes.md`; the cross-lane review is `docs/issues_found.md`. The final report's §1.1 maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
 
 ## 12. Development Roadmap
 
@@ -407,29 +395,31 @@ The project was developed in the following stages:
 1. ✅ **Environment setup (complete):** Python, SUMO and TraCI verified; four-way intersection built.
 2. ✅ **Traffic data generation (complete):** Scenarios configured, observations collected and dataset prepared.
 3. ✅ **SL development (complete):** Candidate models compared; HGB/F4 selected and evaluated once on the test split.
-4. ✅ **RL development (complete):** DQN/Double DQN trained, S0/S1 ablated, and S0 seed542 selected.
+4. ✅ **RL development (complete):** DQN, Double DQN and tabular Q-Learning trained; S0/S1 ablated; DQN S0 seed 542 selected.
 5. ✅ **Hybrid integration (complete):** Frozen SL predictions added to S2; hybrid trained and evaluated.
 6. ✅ **Final evaluation (complete):** Fixed-time, RL-only and hybrid compared on reserved seeds.
 7. ✅ **Reporting (complete):** Final report, reproduction guide and release tag prepared.
 
 For the detailed methodology, experiment plan, implementation guidance and milestones, refer to **[PLAN.md](PLAN.md)**.
 
-## 13. Important Experimental Guidelines
+## 13. Experimental Guarantees
 
-- Use chronological data splits for traffic forecasting to avoid training on future observations.
-- Do not use the final test set for model tuning or selection.
-- Ensure the SL prediction target is correctly aligned with its input timestamp.
-- Train and evaluate RL-only controllers without SL predictions.
-- Train the hybrid RL agent with actual SL model predictions as part of its state.
-- Apply safe traffic signal phase transitions, including appropriate yellow and clearance intervals.
-- Use the same test scenarios and comparable simulation settings for final controller comparisons.
-- Record experiment configurations and random seeds.
-- Report measured results honestly. Do not present hypothetical or illustrative results as actual findings.
-- Audit sentinel/undefined values and apply the missing-data policy in `PLAN.md` §6.5.
-- Report bootstrap confidence intervals and paired statistical tests, not only point estimates (`PLAN.md` §10.6).
-- Run the SL feature-set ablation and the RL state-representation ablation (`PLAN.md` §7.9 and §8.9).
-- Test demand-distribution shift, adaptation and recovery time (`PLAN.md` §7.11).
-- Regenerate final tables and figures through the one-command pipeline (`PLAN.md` §12.1).
+The final pipeline enforces the following:
+
+- **Chronological splits.** SL data are split by simulation time with a 300 s embargo; no future observations leak into training.
+- **Untouched test data.** The SL test split was evaluated once for the selected model; the final controllers used reserved seeds `5000–5003` once after model freeze.
+- **Target alignment.** `tests/test_preprocessing.py` asserts that a t=300 s row targets t=600 s.
+- **RL-only isolation.** RL-only agents were trained and evaluated without SL predictions.
+- **Hybrid state.** The hybrid agent was trained from scratch with frozen SL predictions in its state; future ground truth is never supplied.
+- **Signal safety.** The environment exposes only through-green actions and inserts yellow and protected-left clearance phases; minimum/maximum green and maximum red are enforced.
+- **Matched comparison.** All controllers used the same network, demand files, duration and seeds.
+- **Recorded runs.** Configurations, seeds, git HEAD and model checkpoints are saved with each run (`results/**/metadata`, `run_all_metadata.json`).
+- **Honest reporting.** All tables and figures come from saved outputs; the hybrid did not outperform RL-only and this is reported.
+- **Missing-data audit.** SUMO output was complete by construction (0 missing cells, 0 duplicate keys); sentinel speeds are flagged, zero-vehicle rows retained, and only warm-up/target-undefined rows dropped (`PLAN.md` §6.5).
+- **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
+- **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
+- **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
+- **Reproducible artefacts.** `python -m experiments.run_all --stage aggregate` regenerates the final tables and figures byte-identically.
 
 ## 14. Useful Resources
 
@@ -441,9 +431,9 @@ For the detailed methodology, experiment plan, implementation guidance and miles
 
 ## 15. Report Outline and Submission Checklist
 
-The detailed report outline is in `PLAN.md` §17.1. The report should cover:
+The detailed outline is in `PLAN.md` §17.1. The completed report is [`docs/final_report.md`](docs/final_report.md), covering:
 
-1. Title, team members and a brief overview.
+1. Title, team roles and overview.
 2. Problem definition and research question.
 3. Critical evaluation of current technologies and related work.
 4. Proposed solution, architecture and how it works.
@@ -457,11 +447,11 @@ The detailed report outline is in `PLAN.md` §17.1. The report should cover:
 
 **Submission checklist:**
 
-- [ ] Team has 3–4 members and a unique title/solution with no duplication.
-- [ ] Report includes task allocations and each member's individual contribution. Add this after the team agrees the final split; do not invent contributions.
-- [ ] Report is written in clear English and compiled as one group submission.
+- [x] Team has 4 members and a unique title/solution with no duplication.
+- [x] Report includes task allocations and each member's individual contribution.
+- [ ] Report is written in clear English and compiled as one group submission. *(Reference copy only; Google Docs transfer and final formatting pending.)*
 - [ ] One copy of the assessment rubric is submitted separately from the report.
-- [ ] The completed project is ready for the presentation/demo and Q&A in the practical class from week 7.
+- [x] The completed project is ready for the presentation/demo and Q&A in the practical class from week 7.
 
 ---
 

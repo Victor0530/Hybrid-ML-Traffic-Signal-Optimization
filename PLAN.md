@@ -346,11 +346,13 @@ Create a repeatable script that:
 
 Keep raw generated data separate from processed data.
 
-Suggested files:
+Delivered files:
 
--   `data/raw/traffic_observations.csv`
--   `data/processed/sl_features.csv`
--   `data/scenarios/` for scenario configurations
+-   `data/raw/<scenario>_seed<seed>.csv` plus `data/raw/run_manifest.csv`
+-   `data/processed/sl_dataset.csv`, `data/processed/splits/` and
+    `data/processed/data_audit.json`
+-   `configs/traffic_scenarios.yaml` for scenario configurations and
+    `sumo/routes/generated/` for the generated route files
 
 Avoid committing huge generated datasets or model checkpoints to version
 control unless required. Document how to regenerate them.
@@ -1070,136 +1072,87 @@ models and evaluation work correctly.
 
 ------------------------------------------------------------------------
 
-## 12. Suggested Repository Structure
+## 12. Repository Structure
 
-**Actual state:** M1 and M2 are implemented under
-`sumo/network/`, `sumo/routes/`, `configs/`, `src/simulation/`,
-`src/analysis/`, `tests/` and `docs/`. See [`FILES.md`](FILES.md) for the
-authoritative file/folder map. The tree below is the target layout for
-M3--M6, not a claim that every listed file already exists.
-
-Adapt this structure to the actual project, but keep code modular and
-avoid placing everything in one notebook.
+The tree below is the delivered implementation. See [`FILES.md`](FILES.md) for
+the authoritative, milestone-ordered file map and the artefacts each stage
+produces.
 
 ``` text
-traffic-signal-hybrid-ml/
-│
+Adaptive Traffic Signal Optimisation System/
 ├── PLAN.md
 ├── README.md
+├── FILES.md
+├── RUNBOOK.md
 ├── requirements.txt
 ├── .gitignore
 │
 ├── configs/
-│   ├── simulation.yaml
 │   ├── traffic_scenarios.yaml
-│   ├── sl_config.yaml
-│   ├── rl_config.yaml
-│   └── hybrid_config.yaml
+│   ├── sl.yaml
+│   ├── rl.yaml
+│   ├── rl_agents.yaml
+│   ├── q_learning_sweep.yaml
+│   └── final.yaml
 │
 ├── sumo/
-│   ├── network/
-│   │   ├── intersection.nod.xml
-│   │   ├── intersection.edg.xml
-│   │   ├── intersection.net.xml
-│   │   └── intersection.sumocfg
-│   ├── routes/
-│   └── traffic_lights/
+│   ├── network/          # nod/edg/con/net.xml, sumocfg, build_network.py
+│   └── routes/           # medium.rou.xml, generated/<scenario>.rou.xml
 │
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── scenarios/
+├── data/                 # generated, Gitignored
+│   ├── raw/              # 20 observation CSVs + run_manifest.csv
+│   └── processed/        # sl_dataset.csv, splits, feature_columns.json, audit
 │
 ├── src/
-│   ├── simulation/
-│   │   ├── run_simulation.py
-│   │   ├── data_collector.py
-│   │   └── scenario_generator.py
-│   │
-│   ├── preprocessing/
-│   │   ├── build_sl_dataset.py
-│   │   └── features.py
-│   │
-│   ├── supervised/
-│   │   ├── train.py
-│   │   ├── evaluate.py
-│   │   ├── tune.py
-│   │   └── predict.py
-│   │
-│   ├── reinforcement/
-│   │   ├── environment.py
-│   │   ├── controllers/
-│   │   │   └── fixed_time.py
-│   │   ├── q_learning/
-│   │   ├── dqn/
-│   │   ├── train.py
-│   │   ├── evaluate.py
-│   │   └── tune.py
-│   │
-│   ├── hybrid/
-│   │   ├── state_builder.py
-│   │   ├── train_hybrid.py
-│   │   └── evaluate_hybrid.py
-│   │
-│   ├── evaluation/
-│   │   ├── metrics.py
-│   │   ├── run_comparison.py
-│   │   ├── report_results.py
-│   │   └── aggregate_results.py
-│   │
-│   └── utils/
-│       ├── paths.py
-│       ├── reproducibility.py
-│       └── logging_utils.py
+│   ├── simulation/       # check_connection, scenario_generator, data_collector
+│   ├── preprocessing/    # features.py, build_dataset.py
+│   ├── supervised/       # registry, train, pipeline, predictor, evaluate, blend
+│   ├── reinforcement/    # environment, q_learning, dqn, hybrid, controllers, agents
+│   ├── evaluation/       # metrics.py, aggregate_results.py
+│   ├── analysis/         # EDA, diagnostics, bootstrap, RL analysis, ablations
+│   └── utils/            # config.py, reproducibility.py
 │
 ├── experiments/
-│   └── run_all.py
+│   ├── reproduce.py      # data pipeline, SL dataset and EDA stages
+│   └── run_all.py        # SL test, final controllers, aggregation, tests
 │
 ├── notebooks/
-│   ├── 01_eda.ipynb
-│   ├── 02_sl_experiments.ipynb
-│   └── 03_results_analysis.ipynb
+│   └── 01_eda.ipynb
 │
-├── models/
-│   ├── supervised/
-│   ├── reinforcement/
-│   └── hybrid/
-│
-├── results/
+├── models/               # generated, Gitignored
+├── results/              # generated, Gitignored
+│   ├── fixed_time_baseline/
 │   ├── sl/
 │   ├── rl/
-│   ├── hybrid/
-│   ├── comparisons/
-│   └── figures/
+│   └── final/
 │
-└── tests/
-    ├── test_data_pipeline.py
-    ├── test_signal_safety.py
-    ├── test_environment.py
-    └── test_prediction_alignment.py
+├── tests/                # 192 tests
+└── docs/                 # contract, milestone reports, final report, lane notes
 ```
 
-This is a suggested structure, not a requirement to create every file
-immediately. Create modules incrementally as they become necessary.
+The implementation kept the hybrid agent in `src/reinforcement/hybrid.py` rather
+than a separate `src/hybrid/` package: it subclasses `DQN` and reuses the shared
+state builder and environment, so the hybrid and RL-only paths cannot drift.
 
 ### 12.1 Experiment automation
 
-Provide one config-driven entry point that can run the pipeline in
-stages:
+Two entry points cover the pipeline:
 
-1.  Generate scenarios and raw observations.
-2.  Build and audit the SL dataset.
-3.  Train, tune and evaluate SL models.
-4.  Train and evaluate RL agents.
-5.  Build and train the hybrid agent.
-6.  Run the final comparison and produce tables/figures.
+- `python -m experiments.reproduce` runs the data pipeline and SL dataset/EDA
+  stages: environment check, route generation, 20 data-collection runs,
+  fixed-time baseline, dataset build, EDA and tests.
+- `python -m experiments.run_all [--stage STAGE]` runs the model and final
+  evaluation stages: `sl-test`, `final-fixed`, `final-rl`, `final-hybrid`,
+  `aggregate` and `tests`, or `--stage all`. It supports `--config`,
+  `--overwrite` (the SL test stage cannot be re-run), `--skip-tests` and
+  `--check-only`; it skips completed controller evaluations, records the git
+  HEAD and configuration in `results/final/run_all_metadata.json`, and fails
+  loudly rather than silently continuing.
 
-`experiments/run_all.py` should support stage selection, skip completed
-stages, record the configuration and seed, and fail loudly rather than
-silently continuing. `src/evaluation/aggregate_results.py` should
-collect metrics and regenerate the report tables from saved outputs.
-Also provide a short documented command (or Makefile/PowerShell script)
-for the full pipeline so results are reproducible.
+`python -m src.evaluation.aggregate_results` rebuilds the overall, per-scenario
+and paired tables plus the figures from saved evaluation CSVs. Re-running
+`python -m experiments.run_all --stage aggregate` reproduced the final tables and
+figures byte-identically.
 
 ------------------------------------------------------------------------
 
@@ -1310,8 +1263,12 @@ metrics are frozen in [`docs/contract_v1.md`](docs/contract_v1.md).
 
 **Final progress:** DQN and Double DQN were implemented and trained for three
 seeds. The S0/S1 ablation showed S0 is the better RL-only state; S0 seed542 was
-selected. Multi-seed curves, convergence, behaviour diagnostics, recovery and
-perturbation analyses are reported in
+selected. Tabular Q-Learning was re-run under the same harness (3 seeds ×
+200 episodes × 3,600 s) as the second RL family: it beat fixed time on queue
+(−15.0%) and throughput (+0.7%) but was dominated by DQN S0 on every metric,
+so the selection stands; it is validation-only because the reserved test seeds
+were already consumed by the DQN selection. Multi-seed curves, convergence,
+behaviour diagnostics, recovery and perturbation analyses are reported in
 [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 
 ### Milestone 5 --- Hybrid works ✅
@@ -1328,6 +1285,15 @@ perturbation analyses are reported in
 predictions (not future ground truth) and controls the simulation
 safely.
 
+**Final progress:** the wrapper now enforces the prediction contract at
+load time: `HybridDQNAgent` checks the F4 feature order (41 columns),
+the declared feature set, the 300 s horizon and the 5 s sampling
+interval recorded in the predictor metadata, and raises `ValueError`
+on any mismatch instead of predicting. Every predictor saved by
+`src.supervised.train` records these values from
+`configs/traffic_scenarios.yaml`. Results are in
+[`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
+
 ### Milestone 6 --- Final experiments and report ✅
 
 -   [x] Run fixed-time, RL-only and hybrid comparisons.
@@ -1337,84 +1303,96 @@ safely.
     (§10.6).
 -   [x] Regenerate all tables and figures with the one-command pipeline
     (§12.1).
--   [ ] Generate tables and plots from actual logs.
--   [ ] Discuss results, limitations and future work.
+-   [x] Generate tables and plots from actual logs.
+-   [x] Discuss results, limitations and future work.
+
+**Final progress:** the one-shot held-out comparison ran on the reserved seeds
+`5000–5003` for all five scenarios (20 cells per controller, 3,600 s per cell,
+679.4 s total) and produced `results/final/final_summary.csv`,
+`final_by_scenario.csv`, `final_paired.csv`, `final_tables.md` and the summary
+figures. The report is [`docs/final_report.md`](docs/final_report.md), with task
+allocation, references, statistical comparisons and an explicit limitations
+section (deterministic demand, unretained S1/Q-Learning checkpoints, non-hermetic
+test suite). The pipeline is re-runnable through `experiments/run_all.py`, and
+the SL test split is guarded by an explicit opt-in flag and a one-shot output
+check.
 
 **Acceptance check:** All headline results can be reproduced from saved
-configurations, checkpoints and scripts.
+configurations, checkpoints and scripts. ✅
 
 ------------------------------------------------------------------------
 
 ## 14. Experiment Tracking Tables
 
+All values below are measured outputs; the source files are named under each
+table.
+
 ### SL results
 
-  ------------------------------------------------------------------------------------
-  Model          Initial   Initial   Initial Tuned MAE     Tuned  Tuned R² Selected?
-                     MAE      RMSE        R²                RMSE           
-  ------------ --------- --------- --------- --------- --------- --------- -----------
-  Linear                                                                   
-  Regression                                                               
+Validation split, F4 feature set, seed 42 (`results/sl/metrics/F4/*.json`,
+`results/sl/tuning/F4/*.json`, `results/sl/tuning_random/F4/*.json`).
 
-  Decision                                                                 
-  Tree                                                                     
+| Model | Initial MAE | Initial RMSE | Initial R² | Tuned MAE | Tuned RMSE | Tuned R² | Selected? |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Ridge | 2.7974 | 4.8260 | 0.8749 | N/A | N/A | N/A | No |
+| Decision Tree | 2.7802 | 6.4054 | 0.7795 | N/A | N/A | N/A | No |
+| Random Forest | 2.6536 | 6.2929 | 0.7872 | 2.6523 | 6.2876 | 0.7876 | No |
+| HistGradientBoosting | 2.5798 | 5.7665 | 0.8213 | 2.5798 | 5.7665 | 0.8213 | **Yes** |
+| XGBoost | 2.6699 | 6.0937 | 0.8005 | N/A | N/A | N/A | No |
+| Persistence baseline | 4.9831 | 6.7020 | 0.7587 | N/A | N/A | N/A | No |
+| Blend (weighted HGB + RF) | 2.5512 | 5.9530 | 0.8096 | N/A | N/A | N/A | No |
 
-  Random                                                                   
-  Forest                                                                   
-
-  XGBoost                                                                  
-  (optional)                                                               
-  ------------------------------------------------------------------------------------
-
-Only tune the selected top candidates. For models not tuned, mark the
-tuned columns as N/A rather than implying they were optimised.
-
-If the model-combination experiment is run (§7.2, §7.5), add an
-`Ensemble / blend` row to the table. Evaluate it under the same
-validation and untouched-test protocol as the individual models.
+The HGB configuration already used the grid-search winner, so tuning reproduced
+the same score. The blend's validation advantage was not significant (paired
+difference −0.0286, 95% CI [−0.0631, +0.0132]). Test split, evaluated once:
+HGB/F4 MAE 1.6917, RMSE 3.4851, R² 0.9328. Randomised search was also run:
+HGB 2.6807 (30 draws), Random Forest 2.6604 (20 draws); both lost to grid
+search on these small spaces (`results/sl/tuning_random/search_comparison.csv`).
 
 ### RL results
 
-  ------------------------------------------------------------------------------------------
-  Algorithm      Initial   Initial      Initial     Tuned     Tuned        Tuned Selected?
-                 waiting     queue   throughput   waiting     queue   throughput 
-                    time                             time                        
-  ------------ --------- --------- ------------ --------- --------- ------------ -----------
-  Q-Learning                                                                     
+Validation grid, 5 scenarios × seeds 42–45, greedy evaluation
+(`results/rl/analysis/m4_q_learning/final_summary.csv`, `results/rl/analysis/m5/state_ablation_summary.csv`, `results/rl/double_dqn/*`).
 
-  DQN                                                                            
+| Algorithm / state | Mean waiting (s) | Mean queue | Throughput (veh/h) | Seeds | Selected? |
+|---|---:|---:|---:|---:|---|
+| Fixed-time reference | 352.04 | 17.273 | 1,991 | 20 cells | Baseline |
+| Q-Learning (S1, relative) | 310.98 | 14.669 | 2,003 | 3 | No |
+| DQN (S0) | **235.49** | **12.673** | **2,007** | 3 | **Yes** |
+| DQN (S1) | 267.63 | 14.428 | 2,002 | 3 | No |
+| Double DQN (S1) | 270.12 | 14.549 | 2,001 | 3 | No |
 
-  PPO                                                                            
-  (optional)                                                                     
-  ------------------------------------------------------------------------------------------
-
-Include reward, travel time, seed count and variability in the detailed
-experiment logs.
+Each seed trained 200 episodes × 3,600 s on `medium`. Detailed learning curves,
+convergence, diagnostics and paired tests are in `docs/m4_rl_final.md`; the
+Q-Learning comparison is in its §7.
 
 ### Final system comparison
 
-  ---------------------------------------------------------------------------
-  Controller   Scenario   Mean waiting   Mean queue  Mean travel   Throughput
-                                  time       length         time 
-  ------------ ---------- ------------ ------------ ------------ ------------
-  Fixed-time   Low                                               
+Held-out comparison, reserved seeds 5000–5003, 20 matched cells per controller
+(`results/final/final_by_scenario.csv`).
 
-  RL-only      Low                                               
+| Controller | Scenario | Mean waiting (s) | Mean queue | Mean travel (s) | Throughput (veh/h) |
+|---|---|---:|---:|---:|---:|
+| Fixed-time | Low | 133.533 | 6.677 | 99.015 | 1,171.00 |
+| RL-only | Low | 74.593 | 4.894 | 98.764 | 1,172.75 |
+| Hybrid SL + RL | Low | 75.470 | 4.960 | 99.045 | 1,172.75 |
+| Fixed-time | Medium | 277.663 | 13.865 | 105.578 | 2,332.50 |
+| RL-only | Medium | 210.238 | 12.409 | 105.559 | 2,336.50 |
+| Hybrid SL + RL | Medium | 210.256 | 12.409 | 105.497 | 2,336.00 |
+| Fixed-time | High | 358.545 | 17.470 | 109.872 | 2,718.00 |
+| RL-only | High | 289.540 | 16.077 | 109.632 | 2,721.25 |
+| Hybrid SL + RL | High | 292.513 | 16.190 | 109.790 | 2,719.25 |
+| Fixed-time | Uneven | 606.206 | 30.317 | 163.168 | 1,772.25 |
+| RL-only | Uneven | 213.528 | 11.113 | 108.097 | 1,849.25 |
+| Hybrid SL + RL | Uneven | 400.103 | 19.325 | 136.180 | 1,827.25 |
+| Fixed-time | Changing | 413.647 | 19.049 | 122.472 | 1,961.25 |
+| RL-only | Changing | 343.360 | 17.092 | 121.120 | 1,963.75 |
+| Hybrid SL + RL | Changing | 352.379 | 17.537 | 122.585 | 1,963.00 |
 
-  Hybrid SL +  Low                                               
-  RL                                                             
-
-  Fixed-time   Medium                                            
-
-  RL-only      Medium                                            
-
-  Hybrid SL +  Medium                                            
-  RL                                                             
-
-  ...          ...                                               
-  ---------------------------------------------------------------------------
-
-Populate these tables only with actual results.
+Overall means: fixed 357.919 s / 17.475 / 120.021 s / 1,991.0; RL-only
+226.252 s / 12.317 / 108.634 s / 2,008.7; hybrid 266.144 s / 14.084 /
+114.619 s / 2,003.7. Paired tests and confidence intervals are in
+`results/final/final_paired.csv` and `docs/final_report.md` §10.
 
 ------------------------------------------------------------------------
 
@@ -1573,10 +1551,11 @@ Additional risks introduced by the expanded experiment plan:
 
 ## 17. Expected Final Deliverables
 
-**Status:** deliverables 1--4, 7 and 12 are available
-(M1/M2 network, scripts, raw/processed data or regeneration instructions,
-M3 EDA script, notebook, figures and report, fixed-time controller, README).
-Deliverables 5--6 and 8--11, 13 remain for M3--M6.
+**Status:** all 13 deliverables are available. The final report is
+[`docs/final_report.md`](docs/final_report.md); [`FILES.md`](FILES.md) maps each
+deliverable to its files. Generated datasets, models and results are Gitignored
+but reproducible through [`RUNBOOK.md`](RUNBOOK.md) and
+[`docs/reproduce.md`](docs/reproduce.md).
 
 1.  SUMO four-way intersection network and configuration.
 2.  Reproducible traffic scenario generation and data collection
@@ -1639,14 +1618,14 @@ traceable to the code and saved outputs.
 
 **Submission checklist:**
 
--   [ ] Team has 3--4 members and a unique project title/solution.
--   [ ] Report includes a task-allocation and individual-contribution
-    section. Add this only after the team agrees the final split; do not
-    invent contributions.
+-   [x] Team has 4 members and a unique project title/solution.
+-   [x] Report includes a task-allocation and individual-contribution
+    section (initials YY, TT, BY and Victor; report §1.1).
 -   [ ] Report is written in clear English and compiled as one group
-    submission.
+    submission. *(Reference copy only; Google Docs transfer and final
+    formatting pending.)*
 -   [ ] One copy of the assessment rubric is submitted separately.
--   [ ] The completed system is ready for the presentation/demo and Q&A
+-   [x] The completed system is ready for the presentation/demo and Q&A
     session.
 
 ------------------------------------------------------------------------
@@ -1664,26 +1643,15 @@ traceable to the code and saved outputs.
 
 ------------------------------------------------------------------------
 
-## 19. Immediate Next Task
+## 19. Project Status
 
-> **Superseded:** this section is historical. M1 and M2
-> are complete, and M3 steps 1–4 (dataset, target, chronological splits,
-> EDA) plus the shared SL/RL contract (`docs/contract_v1.md`, tag
-> `contract-v1`) are done. Per the frozen contract, **SL and RL model work
-> now proceeds in parallel** — the old instruction at the end of this
-> section ("Do not start RL or hybrid training until the SL pipeline works
-> end-to-end") no longer applies. See the contract's parallel lanes
-> (A/B = SL, C/D = RL) and RUNBOOK M3/M4 for the live commands.
+The project is complete (M1–M6). Start from:
 
-Historical M3 kickoff note (steps 1–4 done, 5–6 pending):
+- [`README.md`](README.md) — overview and headline results.
+- [`docs/final_report.md`](docs/final_report.md) — full report.
+- [`RUNBOOK.md`](RUNBOOK.md) — commands and expected outputs.
+- [`docs/reproduce.md`](docs/reproduce.md) — one-command reproduction.
 
-1.  Load the 20 observation CSVs from `data/raw/` and validate that every
-    manifest row has `status == "ok"`.
-2.  Build the prediction target as `vehicle_count` 300 s ahead using
-    `groupby(["run_id", "direction"])["vehicle_count"].shift(-60)`.
-3.  Drop the last 60 samples of each run, where the target is undefined.
-4.  Create chronological train/validation/test splits; never shuffle
-    time-ordered observations.
-5.  Run EDA and train baseline models (Linear Regression, Decision Tree,
-    Random Forest), reporting MAE, RMSE and R².
-6.  Tune the best two candidates and freeze the best SL model for M5.
+No implementation work remains in the plan. Actuated control was not part of the
+delivered comparison and is listed as future work; the delivered comparison is
+fixed-time, RL-only and hybrid, as specified in §10.1.

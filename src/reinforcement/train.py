@@ -9,8 +9,8 @@ Usage:
     python -m src.reinforcement.train --agent <registered_agent> --episodes 200 --seed 42
     python -m src.reinforcement.train --agent <registered_agent> --duration 600   # smoke
 
-No agent ships with the project: register your own in
-``src/reinforcement/agents.py`` first (see that module's docstring).
+Registered agents are defined in ``src/reinforcement/agents.py``:
+``q_learning``, ``dqn``, ``double_dqn`` and ``hybrid_dqn``.
 
 Configuration precedence (later wins):
     configs/rl.yaml ``training`` block  ->  configs/rl_agents.yaml

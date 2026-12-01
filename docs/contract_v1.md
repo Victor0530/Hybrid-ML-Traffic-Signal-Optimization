@@ -4,6 +4,11 @@
 > contract-v2 review fixes listed in §9.
 > Git tags: `contract-v1` (original freeze), `contract-v2` (review fixes).
 >
+> **Historical document.** The interface rules below are still the ones the
+> delivered code follows, but the verification counts quoted here (for example
+> "61 passed") record the state at freeze. The completed project collects
+> **192 tests**; see `RUNBOOK.md` and `FILES.md` for the current numbers.
+>
 > **Purpose:** give every supervised-learning (SL) and reinforcement-learning
 > (RL) teammate the same data access, preprocessing, model interface, SUMO
 > environment, action rules and evaluation metrics. Parallel work must build on
