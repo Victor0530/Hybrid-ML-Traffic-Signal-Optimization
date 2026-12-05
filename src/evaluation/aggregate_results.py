@@ -12,7 +12,7 @@ Outputs (under ``--output-dir``):
 * ``final_summary.csv`` -- overall mean/std per controller;
 * ``final_by_scenario.csv`` -- mean/std per controller and scenario;
 * ``final_cells.csv`` -- the cell-level table used for paired tests;
-* ``final_paired.csv`` -- paired bootstrap/Wilcoxon comparisons vs a reference;
+* ``final_paired.csv`` -- paired bootstrap/Wilcoxon comparisons for all controller pairs;
 * ``final_tables.md`` -- the same tables in Markdown;
 * ``final_overall.png``, ``final_by_scenario.png`` -- comparison figures;
 * ``final_learning_curves.png`` when ``--learning-curves`` is supplied.
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from itertools import combinations
 from pathlib import Path
 from typing import Iterable
 
@@ -133,17 +134,33 @@ def scenario_table(cells: pd.DataFrame) -> pd.DataFrame:
     return _mean_std(cells, ["controller", "scenario"])
 
 
-def paired_table(cells: pd.DataFrame, reference: str = "fixed") -> pd.DataFrame:
-    """Paired comparisons of every other controller against ``reference``."""
-    if reference not in set(cells["controller"]):
+def paired_table(
+    cells: pd.DataFrame,
+    reference: str = "fixed",
+    resamples: int = 10_000,
+    all_pairs: bool = True,
+) -> pd.DataFrame:
+    """Paired comparisons for every unordered controller pair (or one reference)."""
+    controllers = sorted(set(cells["controller"]))
+    if reference not in controllers:
         raise ValueError(f"Reference controller {reference!r} is not in the runs")
-    base = cells[cells["controller"] == reference]
+
+    if all_pairs:
+        pairs = []
+        for first, second in combinations(controllers, 2):
+            if first == reference:
+                first, second = second, first
+            pairs.append((first, second))
+    else:
+        pairs = [(label, reference) for label in controllers if label != reference]
+
     rows = []
-    for label in sorted(set(cells["controller"]) - {reference}):
-        other = cells[cells["controller"] == label]
-        table = paired_comparison(other, base)
-        table.insert(0, "controller", label)
-        table.insert(1, "reference", reference)
+    for first, second in pairs:
+        first_cells = cells[cells["controller"] == first]
+        second_cells = cells[cells["controller"] == second]
+        table = paired_comparison(first_cells, second_cells, resamples=resamples)
+        table.insert(0, "controller", first)
+        table.insert(1, "reference", second)
         rows.append(table)
     if not rows:
         return pd.DataFrame()
@@ -374,7 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     cells = load_runs(args.run)
     summary = summary_table(cells)
     scenarios = scenario_table(cells)
-    paired = paired_table(cells, reference=args.reference)
+    paired = paired_table(
+        cells, reference=args.reference, resamples=10_000, all_pairs=True
+    )
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

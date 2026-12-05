@@ -93,13 +93,13 @@ The project set the following criteria before the final held-out run:
 
 | Criterion | Target | Final outcome |
 |---|---|---|
-| Reproducible pipeline | One command runs data preparation, training, final evaluation and aggregation | Met: `python -m experiments.run_all` supports staged execution and the final aggregate is byte-identical on regeneration |
+| Reproducible pipeline | One command runs data preparation, training, final evaluation and aggregation | Met: `python -m experiments.run_all` supports staged execution; aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
 | Supervised accuracy | Test MAE below the persistence baseline and below 5 vehicles | Met: XGBoost/F4 test MAE 4.30 vs persistence 6.19 |
 | Adaptive improvement | Each adaptive controller lowers queue and waiting versus fixed-time with a paired test | Met: all three adaptive controllers significant on queue and waiting |
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
 | Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 204 hermetic tests pass; 9 integration tests are opt-in |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 205 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -457,7 +457,7 @@ The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`,
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 204 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 205 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
@@ -866,18 +866,18 @@ The paired bootstrap and Wilcoxon results versus fixed-time are:
 
 | Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | Cells better |
 |---|---|---:|---|---:|---:|
-| Actuated − fixed | Queue | −6.202 | [−8.807, −3.718] | 2.67e−05 | 17/20 |
-| Actuated − fixed | Waiting | −128.523 | [−182.242, −81.844] | 1.91e−06 | 20/20 |
-| Actuated − fixed | Travel | −13.619 | [−21.870, −5.989] | 0.00121 | 16/20 |
-| Actuated − fixed | Throughput | +20.8 | [7.95, 35.5] | 0.00835 | — |
-| Hybrid − fixed | Queue | −5.937 | [−8.747, −3.359] | 3.81e−06 | 19/20 |
-| Hybrid − fixed | Waiting | −127.388 | [−179.426, −81.508] | 3.81e−06 | 19/20 |
-| Hybrid − fixed | Travel | −12.346 | [−20.989, −4.663] | 0.00271 | 16/20 |
-| Hybrid − fixed | Throughput | +18.8 | [6.05, 33.35] | 0.0221 | — |
-| RL-only − fixed | Queue | −6.853 | [−10.343, −3.777] | 1.91e−06 | 20/20 |
-| RL-only − fixed | Waiting | −141.881 | [−208.338, −85.981] | 1.91e−06 | 20/20 |
-| RL-only − fixed | Travel | −15.673 | [−26.722, −5.982] | 4.77e−05 | 18/20 |
-| RL-only − fixed | Throughput | +20.1 | [6.50, 35.70] | 0.00944 | — |
+| Actuated − fixed | Queue | −6.202 | [−8.822, −3.746] | 2.67e−05 | 17/20 |
+| Actuated − fixed | Waiting | −128.523 | [−180.753, −81.205] | 1.91e−06 | 20/20 |
+| Actuated − fixed | Travel | −13.619 | [−21.757, −6.106] | 0.00121 | 16/20 |
+| Actuated − fixed | Throughput | +20.8 | [7.95, 35.75] | 0.00835 | — |
+| Hybrid − fixed | Queue | −5.937 | [−8.803, −3.383] | 4.0e−06 | 19/20 |
+| Hybrid − fixed | Waiting | −127.388 | [−178.752, −80.596] | 4.0e−06 | 19/20 |
+| Hybrid − fixed | Travel | −12.346 | [−20.795, −4.806] | 0.00271 | 16/20 |
+| Hybrid − fixed | Throughput | +18.8 | [6.4, 33.25] | 0.0221 | — |
+| RL-only − fixed | Queue | −6.853 | [−10.370, −3.797] | 2.0e−06 | 20/20 |
+| RL-only − fixed | Waiting | −141.881 | [−206.278, −84.308] | 2.0e−06 | 20/20 |
+| RL-only − fixed | Travel | −15.673 | [−26.438, −6.038] | 4.77e−05 | 18/20 |
+| RL-only − fixed | Throughput | +20.1 | [6.75, 36.0] | 0.00944 | — |
 
 All three adaptive controllers are significantly better than fixed-time on queue, waiting and travel time. The waiting-time result is the most consistent: actuated and RL-only are better in all 20 cells, and the hybrid is better in 19/20. Queue is also consistent: RL-only is better in all 20 cells, actuated in 17/20, hybrid in 19/20. Travel time is slightly less consistent because it depends on the completed-trip sample and on route timing; still, the confidence intervals exclude zero for all three controllers.
 
@@ -890,20 +890,20 @@ The adaptive-versus-adaptive comparisons are the core of the research question:
 | Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | Cells better |
 |---|---|---:|---|---:|---:|
 | RL-only − actuated | Queue | −0.651 | [−1.922, +0.573] | 0.294 | 9/20 |
-| RL-only − actuated | Waiting | −13.358 | [−37.997, +10.737] | 0.202 | 10/20 |
-| RL-only − actuated | Travel | −2.054 | [−5.416, +1.039] | 0.368 | 9/20 |
+| RL-only − actuated | Waiting | −13.358 | [−37.241, +10.787] | 0.202 | 10/20 |
+| RL-only − actuated | Travel | −2.054 | [−5.291, +1.031] | 0.368 | 9/20 |
 | Hybrid − actuated | Queue | +0.265 | [−0.620, +1.209] | 0.701 | 9/20 |
-| Hybrid − actuated | Waiting | +1.136 | [−19.827, +22.460] | 1.000 | 10/20 |
-| Hybrid − actuated | Travel | +1.274 | [−0.828, +3.560] | 0.388 | 9/20 |
-| Hybrid − RL-only | Queue | +0.916 | [+0.012, +1.865] | 0.085 | 6/20 |
-| Hybrid − RL-only | Waiting | +14.494 | [−6.369, +35.684] | 0.170 | 6/20 |
-| Hybrid − RL-only | Travel | +3.327 | [+0.630, +6.511] | 0.0386 | 5/20 |
+| Hybrid − actuated | Waiting | +1.136 | [−19.615, +22.620] | 1.000 | 10/20 |
+| Hybrid − actuated | Travel | +1.274 | [−0.821, +3.480] | 0.388 | 9/20 |
+| Hybrid − RL-only | Queue | +0.916 | [+0.012, +1.865] | 0.0898 | 6/20 |
+| Hybrid − RL-only | Waiting | +14.494 | [−6.369, +35.412] | 0.1815 | 6/20 |
+| Hybrid − RL-only | Travel | +3.327 | [+0.627, +6.483] | 0.0385 | 5/20 |
 
 A negative difference favours the first controller; a positive difference favours the second. The RL-only controller is numerically better than actuated on queue, waiting and travel time, but none of the differences is statistically significant. The confidence intervals are wide and cross zero, and the cell counts are close to 50/50 (9/20 or 10/20). The honest conclusion is that RL-only and actuated are statistically tied overall, even though RL-only is numerically ahead.
 
 The hybrid is also statistically tied with actuated on every metric. Its queue difference is +0.265 vehicles, its waiting difference is +1.136 s, and its travel difference is +1.274 s; none is significant. The hybrid is therefore not worse than the classical baseline in a statistical sense, but it is not better either.
 
-The hybrid-versus-RL comparison is the most important for the research question. The hybrid's queue is 0.916 vehicles higher than RL-only (p=0.085), waiting is 14.494 s higher (p=0.170), and travel is 3.327 s higher (p=0.0386). The queue and waiting differences are not significant at the 5% level. The travel difference is nominally significant, but it does not survive a Bonferroni correction across the six adaptive comparisons (0.0386 × 6 = 0.232). It should therefore be described as suggestive, not definitive. The direction is consistent: the hybrid is worse than RL-only on all three metrics, and it is better than RL-only in only 5–6 of 20 cells. The forecast did not improve the learned policy.
+The hybrid-versus-RL comparison is the most important for the research question. The hybrid's queue is 0.916 vehicles higher than RL-only (p=0.090), waiting is 14.494 s higher (p=0.181), and travel is 3.327 s higher (p=0.0385). The queue and waiting differences are not significant at the 5% level. The travel difference is nominally significant, but it does not survive a Bonferroni correction across the six adaptive comparisons (0.0385 × 6 = 0.231). It should therefore be described as suggestive, not definitive. The direction is consistent: the hybrid is worse than RL-only on all three metrics, and it is better than RL-only in only 5–6 of 20 cells. The forecast did not improve the learned policy.
 
 ### 7.3.3 What the statistical results do and do not show
 
@@ -947,7 +947,7 @@ The safety test is not a proof of real-world safety. It does not cover pedestria
 
 **Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
 
-The default test suite is hermetic: 204 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+The default test suite is hermetic: 205 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -957,7 +957,7 @@ The default test suite is hermetic: 204 tests pass without SUMO or generated dat
 | O2: Supervised predictor with useful accuracy | XGBoost/F4 test MAE 4.30, RMSE 6.14, R² 0.820; beats persistence (6.19 MAE) | Met |
 | O3: RL-only and hybrid controllers | DQN S0 and S2 trained; validation and held-out results; safety test | Met |
 | O4: Held-out comparison with statistical tests | Seeds 6000–6003; paired bootstrap and Wilcoxon; all adaptive beat fixed | Met |
-| O5: Determine whether SL improves RL | Hybrid vs RL: queue +0.916 (p=0.085), waiting +14.494 (p=0.170), travel +3.327 (p=0.0386, not robust to correction) | Answered: no evidence of improvement |
+| O5: Determine whether SL improves RL | Hybrid vs RL: queue +0.916 (p=0.090), waiting +14.494 (p=0.181), travel +3.327 (p=0.038, not robust to correction) | Answered: no evidence of improvement |
 
 The objectives were met in the sense that the project delivered the environment, models, evaluation and answer. The research question was answered negatively for the supervised component: the forecast did not improve the learned policy. This is a valid outcome, and it is more informative than a vague "hybrid is promising" claim.
 
@@ -1177,9 +1177,9 @@ The main final artifacts are:
 
 ## A.5 Reproducibility checks
 
-- The final aggregate CSV was regenerated from the stored per-cell files and was byte-identical.
-- The default test suite passes without SUMO or generated data: 204 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 204 deselected.
+- The final summary and paired tables were regenerated from the stored per-cell files at 10,000 bootstrap resamples; the final summary values were unchanged. Figure rendering is not claimed byte-identical.
+- The default test suite passes without SUMO or generated data: 205 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 205 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 

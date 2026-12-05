@@ -309,7 +309,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 213 tests (204 hermetic + 9 integration)
+├── tests/                    # 214 tests (205 hermetic + 9 integration)
 └── docs/                     # contract, milestone reports, assignment report, notes
     ├── assignment_report.md  # BMDS2114 template-ready report source
     ├── final_report.md       # technical report / long-form analysis
@@ -428,7 +428,7 @@ The final pipeline enforces the following:
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
 - **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
-- **Reproducible artefacts.** `python -m experiments.run_all --stage aggregate` regenerates the final tables and figures byte-identically.
+- **Reproducible artefacts.** `python -m experiments.run_all --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
 
 ## 14. Useful Resources
 

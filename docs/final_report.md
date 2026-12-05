@@ -376,8 +376,9 @@ They are, however, statistically tied with each other overall. RL-only versus
 actuated: queue −0.65 [−1.95, +0.57], p = 0.294; waiting −13.4 s [−38.3,
 +10.4], p = 0.202. Hybrid versus actuated: queue +0.27 [−0.62, +1.17],
 p = 0.701; waiting +1.1 s [−20.1, +22.2], p = 1.000. Hybrid versus RL-only:
-travel time +3.33 s (p = 0.038, significantly worse), queue +0.92 (p = 0.090)
-and waiting +14.5 s (not significant).
+travel time +3.33 s (p = 0.0385, nominally worse but not robust to
+multiple-comparison correction), queue +0.92 (p = 0.090) and waiting +14.5 s
+(p = 0.181, not significant).
 
 The tie hides a clear scenario split. RL-only beats actuated on `medium`
 (queue −2.55, waiting −58.9 s) and `uneven` (queue −4.86, waiting −73.9 s) in
@@ -397,56 +398,59 @@ outperform a well-tuned conventional actuated controller overall.
 | uneven | 34.477 / 702.428 | 18.531 / 367.452 | 17.941 / 379.613 | **13.674 / 293.563** |
 | changing | 21.123 / 446.123 | **16.276 / 349.168** | 19.045 / 401.988 | 18.358 / 388.773 |
 
-RL-only S0 wins queue and waiting in all five scenarios. The largest gain is
-`uneven`: queue 11.11 vs 19.33 for the hybrid and 30.32 for fixed time, and
-waiting 213.5 s vs 400.1 s and 606.2 s. The hybrid is close to S0 on low,
-medium and high, but its `uneven` failure remains large.
+The scenario split is not uniform. RL-only S0 wins queue and waiting on
+`medium` and `uneven`; actuated wins `low` and `changing`; `high` is essentially
+tied, with the hybrid narrowly best on queue and waiting. On `uneven`, RL-only
+records 13.674 / 293.563, hybrid 17.941 / 379.613 and fixed time 34.477 /
+702.428. The hybrid's uneven result is a consistent disadvantage, not a
+collapse, and the per-scenario tests are descriptive because each has only four
+cells.
 
 ### Paired comparisons
 
 Paired bootstrap over the 20 matched test cells (10,000 resamples), A minus B.
 Negative queue/waiting/travel differences favour A; positive throughput/reward
-differences favour A.
+differences favour A. All six pairs are in `results/final/final_paired.csv`; the
+three tables below cover the main research comparisons.
 
-**RL-only S0 − fixed time:**
-
-| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
-|---|---:|---:|---:|---:|
-| Queue | −5.159 | [−8.588, −2.389] | 20/20 | <0.001 |
-| Waiting | −131.667 | [−194.873, −80.443] | 20/20 | <0.001 |
-| Travel time | −11.387 | [−21.923, −2.868] | 15/20 | 0.021 |
-| Throughput | +17.700 | [+6.050, +32.051] | 17/20 | 0.001 |
-| Reward | +4,398.1 | [+2,509.5, +6,636.5] | 20/20 | <0.001 |
-
-**Hybrid S2 − fixed time:**
+**RL-only S0 ? fixed time:**
 
 | Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
 |---|---:|---:|---:|---:|
-| Queue | −3.391 | [−5.223, −1.887] | 20/20 | <0.001 |
-| Waiting | −91.775 | [−120.284, −68.569] | 20/20 | <0.001 |
-| Travel time | −5.402 | [−10.493, −1.139] | 11/20 | 0.294 |
-| Throughput | +12.650 | [+4.300, +22.900] | 17/20 | <0.001 |
-| Reward | +3,016.5 | [+2,107.6, +4,078.2] | 20/20 | <0.001 |
+| Queue | ?6.853 | [?10.370, ?3.797] | 20/20 | <0.001 |
+| Waiting | ?141.881 | [?206.278, ?84.308] | 20/20 | <0.001 |
+| Travel time | ?15.673 | [?26.438, ?6.038] | 18/20 | <0.001 |
+| Throughput | +20.1 | [+6.75, +36.0] | 17/20 | 0.00944 |
+| Reward | +5,049.8 | [+2,929.9, +7,472.8] | 20/20 | <0.001 |
 
-**Hybrid S2 − RL-only S0:**
+**Hybrid S2 ? fixed time:**
 
-| Metric | Mean difference | 95% CI | Wilcoxon p |
-|---|---:|---:|---:|
-| Queue | +1.767 | [+0.480, +3.337] | 0.020 |
-| Waiting | +39.893 | [+10.675, +75.845] | 0.031 |
-| Travel time | +5.985 | [+1.676, +11.310] | 0.020 |
-| Throughput | −5.050 | [−9.250, −1.400] | 0.038 |
-| Reward | −1,381.570 | [−2,612.171, −396.829] | 0.027 |
+| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
+|---|---:|---:|---:|---:|
+| Queue | ?5.937 | [?8.803, ?3.383] | 19/20 | <0.001 |
+| Waiting | ?127.388 | [?178.752, ?80.596] | 19/20 | <0.001 |
+| Travel time | ?12.346 | [?20.795, ?4.806] | 16/20 | 0.00271 |
+| Throughput | +18.8 | [+6.40, +33.25] | 17/20 | 0.0221 |
+| Reward | +4,482.1 | [+2,750.2, +6,403.4] | 20/20 | <0.001 |
 
-The hybrid is significantly worse than RL-only S0 overall. On `uneven` alone,
-hybrid − S0 is queue **+8.212** [+7.858, +8.681], waiting **+186.575**
-[+169.495, +209.322], travel **+28.083** [+26.918, +29.089] and reward
-**−6,448.8** [−7,125.2, −5,950.4]. Per-scenario tests have only four cells and
+**Hybrid S2 ? RL-only S0:**
+
+| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
+|---|---:|---:|---:|---:|
+| Queue | +0.916 | [+0.012, +1.865] | 6/20 | 0.0898 |
+| Waiting | +14.494 | [?6.369, +35.412] | 6/20 | 0.1815 |
+| Travel time | +3.327 | [+0.627, +6.483] | 5/20 | 0.0385 |
+| Throughput | ?1.300 | [?4.300, +1.300] | 8/20 | 0.5513 |
+| Reward | ?567.7 | [?1,317.9, +124.1] | 6/20 | 0.1187 |
+
+The hybrid is worse than RL-only in direction on queue, waiting and travel, but
+only the travel difference is nominally significant (p=0.0385). It does not
+survive a Bonferroni correction across the six adaptive comparisons
+(0.0385 ? 6 = 0.231), so it should be described as suggestive, not definitive.
+The queue and waiting differences are not significant. The honest conclusion is
+that the forecast did not improve the learned policy, not that the hybrid is
+catastrophically worse. Per-scenario comparisons have only four cells each and
 are descriptive; the 20-cell overall tests are the main uncertainty statement.
-
-The full tables and figures are in `results/final/final_tables.md`,
-`final_paired.csv`, `final_overall.png` and `final_by_scenario.png`.
-
 
 ## 11. Discussion
 

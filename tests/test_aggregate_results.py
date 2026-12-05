@@ -68,11 +68,33 @@ def test_load_runs_averages_duplicate_cells(tmp_path: Path) -> None:
 
 def test_paired_table_uses_reference() -> None:
     cells = pd.concat([_cells("fixed"), _cells("rl_only", offset=-1.0)], ignore_index=True)
-    paired = paired_table(cells, reference="fixed")
+    paired = paired_table(cells, reference="fixed", all_pairs=False)
     assert set(paired["controller"]) == {"rl_only"}
     overall = paired[(paired["scope"] == "all") & (paired["metric"] == "mean_queue_total")]
     assert overall["mean_diff"].iloc[0] == pytest.approx(-1.0)
     assert overall["n_cells"].iloc[0] == 4
+
+
+def test_paired_table_generates_all_controller_pairs() -> None:
+    cells = pd.concat(
+        [
+            _cells("fixed"),
+            _cells("actuated", offset=-1.0),
+            _cells("hybrid", offset=-2.0),
+            _cells("rl_only", offset=-3.0),
+        ],
+        ignore_index=True,
+    )
+    paired = paired_table(cells)
+    pairs = set(zip(paired["controller"], paired["reference"]))
+    assert pairs == {
+        ("actuated", "fixed"),
+        ("actuated", "hybrid"),
+        ("actuated", "rl_only"),
+        ("hybrid", "fixed"),
+        ("rl_only", "fixed"),
+        ("hybrid", "rl_only"),
+    }
 
 
 def test_markdown_tables_include_controller_and_paired_rows() -> None:

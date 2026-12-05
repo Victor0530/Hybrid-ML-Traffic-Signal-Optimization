@@ -275,7 +275,7 @@ def perturbation_sensitivity(agent: Any, trace: pd.DataFrame, repeats: int = 5, 
 # ---------------------------------------------------------------------------
 # Paired statistics
 # ---------------------------------------------------------------------------
-def paired_comparison(a: pd.DataFrame, b: pd.DataFrame, resamples: int = 5000, seed: int = 42) -> pd.DataFrame:
+def paired_comparison(a: pd.DataFrame, b: pd.DataFrame, resamples: int = 10_000, seed: int = 42) -> pd.DataFrame:
     """Paired A-minus-B differences over matched (scenario, seed) cells."""
     keys = ["scenario", "seed"]
     merged = a.merge(b, on=keys, suffixes=("_a", "_b"), validate="one_to_one")
@@ -326,7 +326,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     paired.add_argument("--a", type=Path, required=True, help="evaluation CSV of controller A")
     paired.add_argument("--b", type=Path, required=True, help="evaluation CSV of controller B (reference)")
     paired.add_argument("--label", default="paired")
-    paired.add_argument("--resamples", type=int, default=5000)
+    paired.add_argument("--resamples", type=int, default=10_000)
     for command in (trace, paired):
         command.add_argument("--config", type=Path, default=Path("configs/rl.yaml"))
         command.add_argument("--output-dir", type=Path, default=Path("results/rl/analysis"))
