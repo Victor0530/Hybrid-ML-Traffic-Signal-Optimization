@@ -3,7 +3,8 @@
 A simulation-based machine learning project that investigates whether combining **Supervised Learning (SL)** and **Reinforcement Learning (RL)** can improve traffic signal control at a four-way intersection.
 
 > **Project status:** Complete (M1–M6)
-> **Final report:** [`docs/final_report.md`](docs/final_report.md)
+> **Assignment report:** [`docs/assignment_report.md`](docs/assignment_report.md)
+> **Technical report:** [`docs/final_report.md`](docs/final_report.md)
 > **Primary environment:** Eclipse SUMO  
 > **Main implementation language:** Python
 
@@ -253,7 +254,7 @@ The evaluation also reports recovery time after the demand change, SL performanc
 
 The critical comparison of fixed-time, actuated and RL-based control, and the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is in [`docs/final_report.md`](docs/final_report.md) §3 and `PLAN.md` §4.1.
 
-XGBoost was evaluated as an SL candidate but not selected; Gymnasium and Streamlit were not used. The final stack is the one listed above.
+XGBoost/F4 is the selected SL model. Gymnasium and Streamlit were not used. The final stack is the one listed above.
 
 ## 9. Repository Structure
 
@@ -309,7 +310,11 @@ Adaptive Traffic Signal Optimisation System/
 │   └── final/                # held-out comparison tables, figures, metadata
 │
 ├── tests/                    # 205 tests (196 hermetic + 9 integration)
-└── docs/                     # contract, milestone reports, final report, notes
+└── docs/                     # contract, milestone reports, assignment report, notes
+    ├── assignment_report.md  # BMDS2114 template-ready report source
+    ├── final_report.md       # technical report / long-form analysis
+    ├── figures/              # architecture and workflow diagrams
+    └── ...
 ```
 
 [`FILES.md`](FILES.md) is the authoritative file map; generated folders are not committed.
@@ -321,8 +326,9 @@ Adaptive Traffic Signal Optimisation System/
 >
 > For exact Windows setup, commands, expected outputs and troubleshooting, see
 > [RUNBOOK.md](RUNBOOK.md). For a milestone-ordered map of every file and folder,
-> see [FILES.md](FILES.md). Results and methodology are in
-> [docs/final_report.md](docs/final_report.md),
+> see [FILES.md](FILES.md). The template-ready submission is
+> [docs/assignment_report.md](docs/assignment_report.md); the longer technical
+> reference is [docs/final_report.md](docs/final_report.md). Results and methodology are in
 > [docs/m3_sl_final.md](docs/m3_sl_final.md),
 > [docs/m4_rl_final.md](docs/m4_rl_final.md) and
 > [docs/m5_hybrid_final.md](docs/m5_hybrid_final.md). Dataset construction is in
@@ -389,7 +395,7 @@ The project was delivered by four members working in parallel lanes on a frozen 
 | TT | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
 | Victor | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
 
-Each lane recorded decisions and hand-back notes in `docs/lane_*_notes.md`; the cross-lane review is `docs/issues_found.md`. The final report's §1.1 maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
+Each lane recorded decisions and hand-back notes in `docs/lane_*_notes.md`; the cross-lane review is `docs/issues_found.md`. Section 1.8 of the assignment report maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
 
 ## 12. Development Roadmap
 
@@ -434,25 +440,14 @@ The final pipeline enforces the following:
 
 ## 15. Report Outline and Submission Checklist
 
-The detailed outline is in `PLAN.md` §17.1. The completed report is [`docs/final_report.md`](docs/final_report.md), covering:
-
-1. Title, team roles and overview.
-2. Problem definition and research question.
-3. Critical evaluation of current technologies and related work.
-4. Proposed solution, architecture and how it works.
-5. Simulation, traffic scenarios, data generation and data quality.
-6. SL methodology, results, interpretability and error analysis.
-7. RL methodology, results, training stability and diagnostics.
-8. Hybrid integration, training and results.
-9. Evaluation design, statistical comparisons and final results.
-10. Discussion, limitations, fairness/bias and future work.
-11. References and appendices.
+The submission source is [`docs/assignment_report.md`](docs/assignment_report.md), written to the BMDS2114 template: cover page, project plan and task allocations, abstract, eight numbered sections, references and appendices. The longer technical reference is [`docs/final_report.md`](docs/final_report.md). The development outline remains in `PLAN.md` §17.1.
 
 **Submission checklist:**
 
 - [x] Team has 4 members and a unique title/solution with no duplication.
 - [x] Report includes task allocations and each member's individual contribution.
-- [ ] Report is written in clear English and compiled as one group submission. *(Reference copy only; Google Docs transfer and final formatting pending.)*
+- [x] Markdown report source written in clear English and structured against the template.
+- [ ] Google Docs transfer, Word formatting (Times New Roman 11 pt, single spacing, automatic Table of Contents) and PDF export completed.
 - [ ] One copy of the assessment rubric is submitted separately from the report.
 - [x] The completed project is ready for the presentation/demo and Q&A in the practical class from week 7.
 

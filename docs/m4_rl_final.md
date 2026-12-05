@@ -83,6 +83,11 @@ band) and `results/rl/analysis/m4/convergence.csv`.
 
 ## 3. Greedy validation results
 
+> **Historical note.** The table below is the pre-SIM-1 deterministic-demand
+> validation snapshot retained for the M4 development trail. The current
+> Poisson validation and the final held-out results are in
+> `docs/assignment_report.md` and `results/final/`.
+
 Overall means over the 20 validation cells (mean ± std across cells; the S0/S1
 rows are also averaged over the three training seeds per cell):
 

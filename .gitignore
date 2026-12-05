@@ -19,7 +19,8 @@ sumo/routes/generated/
 !docs/
 !docs/*.md
 
-# Local progress notes (not part of the submission)
+# Local reference material (not part of the submission)
+AssignmentSpec.md
 PROGRESS.md
 # Pre-SIM-1 deterministic-demand artifacts (local archive)
 archive/

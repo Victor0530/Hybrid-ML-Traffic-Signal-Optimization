@@ -98,6 +98,11 @@ Figures: `results/rl/analysis/m5/learning_curves.csv` and
 
 ## 3. Greedy validation results
 
+> **Historical note.** The table below is the pre-SIM-1 deterministic-demand
+> validation snapshot retained for the M5 development trail. The current
+> Poisson validation and the final held-out results are in
+> `docs/assignment_report.md` and `results/final/`.
+
 Overall means over the 20 validation cells (mean ± std across cells; each state
 is averaged over the three training seeds per cell):
 
@@ -233,10 +238,10 @@ behind, the policy holds for 30 s and then switches with probability
 
 ## 6. Selection and limitations
 
-**Selected hybrid controller:** DQN + S2, training seed **42**
-(`models/rl/hybrid/hybrid_dqn/medium_seed42/checkpoint.pt`). It has the best
-three-seed validation queue, travel time and reward; its waiting mean is 0.94 s
-behind seed 1042. The checkpoint and a copy of the predictor are saved together.
+**Selected hybrid controller:** DQN + S2, training seed **1042**
+(`models/rl/hybrid/hybrid_dqn/medium_seed1042/checkpoint.pt`). It was retained
+for the final held-out comparison after the M5 validation review; the checkpoint
+and a copy of the predictor are saved together.
 
 The hybrid is a valid required comparison, but the evidence does **not** show
 that SL predictions improve the RL policy over S1. S2 is statistically

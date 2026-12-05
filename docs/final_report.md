@@ -8,6 +8,12 @@ seeds. Detailed evidence is in `docs/m3_sl_final.md`, `docs/m4_rl_final.md`,
 `docs/m5_hybrid_final.md`, `docs/fixed_time_baseline.md` and the saved outputs
 under `results/`.
 
+> **Currency note.** This file is the long-form technical reference. The
+> template-ready submission is [`docs/assignment_report.md`](assignment_report.md),
+> and `results/final/` is the authoritative final results set. Some earlier
+> validation tables in this file are retained as development evidence; where a
+> table predates the final Poisson regeneration, that is stated in the text.
+
 ## 1. Overview
 
 This project compares four controllers on the same four-way intersection and
@@ -101,7 +107,7 @@ to audit (Breiman, 2001; Ke et al., 2017; Chen & Guestrin, 2016). Prior work has
 combined prediction with RL signal control, either by adding predicted flow to
 the state or by using prediction inside a hierarchical controller (Agafonov &
 Myasnikov, 2022; Abdoos & Bazzan, 2021). This project follows the first pattern:
-a frozen HistGradientBoosting model predicts counts 300 s ahead, and the DQN
+a frozen XGBoost/F4 model predicts counts 300 s ahead, and the DQN
 decides whether those predictions are useful.
 
 ## 4. System architecture
@@ -259,7 +265,7 @@ so the simpler DQN was kept.
 
 | State | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) | Reward |
 |---|---:|---:|---:|---:|---:|
-| Fixed time | 17.273 | 352.042 | 119.141 | 1,991.150 | −12,594.5 |
+| Fixed time | 22.436 | 469.937 | 130.337 | 1,975.650 | −16,663.2 |
 | **S0** | **15.888** | **341.745** | **116.165** | **1,995.383** | **−12,015.0** |
 | S1 | 17.141 | 361.015 | 119.751 | 1,993.267 | −12,778.3 |
 
@@ -540,7 +546,7 @@ Key outputs:
 - `results/final/final_tables.md`
 - `results/final/final_overall.png`
 - `results/final/final_by_scenario.png`
-- `results/sl/metrics/F4/hist_gradient_boosting_test.json`
+- `results/sl/metrics/F4/xgboost_test.json`
 - `results/rl/analysis/m5/learning_curves.csv`
 
 Configurations and checkpoints are in `configs/final.yaml` and `models/`.
