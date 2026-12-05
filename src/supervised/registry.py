@@ -12,6 +12,8 @@ from typing import Any, Callable
 
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.neural_network import MLPRegressor
 from sklearn.tree import DecisionTreeRegressor
 from xgboost import XGBRegressor
 
@@ -120,6 +122,35 @@ _CANDIDATES.update(
             name="xgboost",
             factory=XGBRegressor,
             default_params={"random_state": 42, "n_jobs": -1},
+        ),
+        # Post-freeze comparison candidates (validation only). k-NN is a
+        # non-parametric local model; it has no random_state, so seeded=False.
+        "knn": ModelSpec(
+            name="knn",
+            factory=KNeighborsRegressor,
+            default_params={
+                "n_neighbors": 15,
+                "weights": "distance",
+                "n_jobs": -1,
+            },
+            scale=True,
+            seeded=False,
+        ),
+        # A small neural network gives the SL comparison a non-tree,
+        # non-linear learner. Scaling is required for stable training.
+        "mlp": ModelSpec(
+            name="mlp",
+            factory=MLPRegressor,
+            default_params={
+                "hidden_layer_sizes": (128, 64),
+                "alpha": 1e-4,
+                "learning_rate_init": 1e-3,
+                "batch_size": 256,
+                "max_iter": 200,
+                "early_stopping": False,
+                "random_state": 42,
+            },
+            scale=True,
         ),
     }
 )

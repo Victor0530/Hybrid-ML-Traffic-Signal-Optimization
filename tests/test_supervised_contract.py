@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.neural_network import MLPRegressor
 from sklearn.tree import DecisionTreeRegressor
 from xgboost import XGBRegressor
 
@@ -66,10 +68,12 @@ def test_preprocessor_is_fitted_on_training_rows_only() -> None:
     assert np.isfinite(transformed).all()
 
 
-def test_registry_builds_the_five_candidates() -> None:
+def test_registry_builds_the_seven_candidates() -> None:
     assert set(available_models()) == {
         "decision_tree",
         "hist_gradient_boosting",
+        "knn",
+        "mlp",
         "random_forest",
         "ridge",
         "xgboost",
@@ -81,6 +85,8 @@ def test_registry_builds_the_five_candidates() -> None:
         build_model("hist_gradient_boosting"), HistGradientBoostingRegressor
     )
     assert isinstance(build_model("xgboost"), XGBRegressor)
+    assert isinstance(build_model("knn"), KNeighborsRegressor)
+    assert isinstance(build_model("mlp"), MLPRegressor)
     assert build_model("ridge", {"alpha": 5.0}).alpha == 5.0
     with pytest.raises(KeyError):
         build_model("not_a_model")

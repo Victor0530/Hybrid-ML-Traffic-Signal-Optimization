@@ -138,8 +138,9 @@ def train(
                 episode_started = time.perf_counter()
                 # Training seeds are offset away from the evaluation grid
                 # (42-45) so no training episode is ever an evaluation run.
-                # Demand arrivals are deterministic per scenario; the seed
-                # varies driver behaviour only.
+                # Each episode seed also generates its own Poisson demand
+                # realisation (SIM-1), so training episodes see independent
+                # traffic rather than one fixed schedule.
                 episode_seed = seed + 1000 + episode
                 observation = environment.reset(scenario=scenario, seed=episode_seed)
                 agent.reset()

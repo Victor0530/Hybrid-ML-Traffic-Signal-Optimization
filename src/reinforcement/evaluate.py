@@ -32,6 +32,8 @@ from src.utils import load_yaml, set_global_seed
 
 DEFAULT_RL_CONFIG = Path("configs/rl.yaml")
 DEFAULT_AGENTS_CONFIG = Path("configs/rl_agents.yaml")
+# Hand-written baselines that need no trained weights.
+CHECKPOINT_FREE = {"longest_queue_first", "actuated"}
 
 EVAL_COLUMNS = [
     "agent",
@@ -108,14 +110,17 @@ def evaluate(
 
     agent: Any = None
     if agent_name != "fixed":
-        if checkpoint is None:
-            raise ValueError("--checkpoint is required for learned agents")
         params = _merged_params(rl_config, agents_config or {}, agent_name, state)
-        # Build once to resolve the registered class, then restore weights.
+        # Build once to resolve the registered class.
         agent = make_agent(agent_name, params)
-        agent = type(agent).load(Path(checkpoint))
+        if agent_name not in CHECKPOINT_FREE:
+            if checkpoint is None:
+                raise ValueError("--checkpoint is required for learned agents")
+            # Restore trained weights.
+            agent = type(agent).load(Path(checkpoint))
         # Greedy evaluation: force every exploration switch the agent exposes.
-        agent.explore = False
+        if hasattr(agent, "explore"):
+            agent.explore = False
         if hasattr(agent, "epsilon"):
             agent.epsilon = 0.0
 

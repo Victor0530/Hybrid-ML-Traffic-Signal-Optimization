@@ -28,7 +28,7 @@ def _manifest_row(config: dict, **overrides: object) -> dict:
         "sampling_interval": int(config["simulation"]["sampling_interval"]),
         "simulation_end": int(config["simulation"]["duration"]),
         "config_hash": hash_config(config),
-        "route_hash": sha256_file(ROUTE_DIR / "low.rou.xml"),
+        "route_hash": sha256_file(ROUTE_DIR / "low_seed42.rou.xml"),
         "network_hash": stable_network_hash(NETWORK_PATH),
     }
     row.update(overrides)

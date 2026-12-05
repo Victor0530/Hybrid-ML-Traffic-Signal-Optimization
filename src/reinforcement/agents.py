@@ -61,13 +61,27 @@ def make_agent(name: str, config: Mapping[str, Any] | None = None) -> Any:
 # Lane A: tabular Q-Learning.
 from src.reinforcement.q_learning import QLearningAgent  # noqa: E402
 
+# Post-freeze expansion: on-policy tabular SARSA.
+from src.reinforcement.sarsa import SarsaAgent  # noqa: E402
+
 # Lane D: Deep Q-Network and Double DQN.
 from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent  # noqa: E402
 
 # M5: hybrid SL + RL controller over S2.
 from src.reinforcement.hybrid import HybridDQNAgent  # noqa: E402
 
+# Post-freeze comparison: REINFORCE policy gradient and longest-queue-first.
+from src.reinforcement.reinforce import ReinforceAgent  # noqa: E402
+from src.reinforcement.longest_queue_first import LongestQueueFirstAgent  # noqa: E402
+
+# Classical baseline: actuated gap-out controller.
+from src.reinforcement.actuated import ActuatedAgent  # noqa: E402
+
 register_agent(QLearningAgent.name, QLearningAgent)
+register_agent(SarsaAgent.name, SarsaAgent)
+register_agent(ReinforceAgent.name, ReinforceAgent)
+register_agent(LongestQueueFirstAgent.name, LongestQueueFirstAgent)
+register_agent(ActuatedAgent.name, ActuatedAgent)
 register_agent(DQNAgent.name, DQNAgent)
 register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
 register_agent(HybridDQNAgent.name, HybridDQNAgent)

@@ -92,10 +92,14 @@ def load_observations(
 
     current_config_hash = hash_config(config)
     current_network_hash = stable_network_hash(NETWORK_PATH)
-    current_route_hashes = {
-        scenario: sha256_file(ROUTE_DIR / f"{scenario}.rou.xml")
-        for scenario in config["scenarios"]
-    }
+    # SIM-1 replaced the shared per-scenario route files with per-seed files,
+    # so legacy {scenario}.rou.xml may no longer exist. Keep the fallback for
+    # older manifests, but only for files that are still present.
+    current_route_hashes = {}
+    for scenario in config["scenarios"]:
+        legacy_route = ROUTE_DIR / f"{scenario}.rou.xml"
+        if legacy_route.exists():
+            current_route_hashes[scenario] = sha256_file(legacy_route)
 
     for row in runs.itertuples(index=False):
         if row.config_hash != current_config_hash:
@@ -104,12 +108,21 @@ def load_observations(
                 f"(config hash {row.config_hash!r} != {current_config_hash!r}). "
                 "Rerun the collector with --overwrite."
             )
-        expected_route_hash = current_route_hashes.get(row.scenario)
-        if expected_route_hash is None:
-            raise ValueError(
-                f"Run {row.run_id} uses unknown scenario {row.scenario!r}."
-            )
-        if row.route_hash != expected_route_hash:
+        # Per-run manifests record the exact route file used (SIM-1 writes one
+        # route per scenario/seed). Fall back to the legacy shared file when an
+        # older manifest has no route_file column.
+        route_file = getattr(row, "route_file", None)
+        if isinstance(route_file, str) and route_file.strip():
+            route_path = Path(route_file)
+            if not route_path.is_absolute():
+                route_path = PROJECT_ROOT / route_path
+            expected_route_hash = sha256_file(route_path)
+        else:
+            expected_route_hash = current_route_hashes.get(row.scenario)
+        # If neither a per-run route file nor a legacy shared file is
+        # available, route provenance cannot be checked; the canonical run-set
+        # check below still validates the run identifiers.
+        if expected_route_hash is not None and row.route_hash != expected_route_hash:
             raise ValueError(
                 f"Run {row.run_id} was collected with a different route file "
                 f"for {row.scenario!r} (route hash {row.route_hash!r} != "

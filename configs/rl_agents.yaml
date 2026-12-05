@@ -74,7 +74,7 @@ double_dqn:
 # training; the hybrid policy is trained from scratch with the same DQN recipe.
 hybrid_dqn:
   state: S2
-  predictor_path: models/sl/F4/hist_gradient_boosting/predictor.joblib
+  predictor_path: models/sl/F4/xgboost/predictor.joblib
   hidden_sizes: [128, 128]
   epsilon_start: 1.0
   epsilon_end: 0.05
@@ -116,3 +116,48 @@ q_learning:
   # M4 final recipe: --episodes 200 --duration 3600 on medium, seeds
   # 42 542 1042 (the DQN recipe). Lane A's sweep used --episodes 400
   # --duration 900; short episodes restart from an empty junction more often.
+
+# Post-freeze expansion: on-policy tabular SARSA over the same S1/relative
+# state as Q-Learning. Only the update rule changes, so the comparison
+# isolates on-policy versus off-policy learning.
+sarsa:
+  state: S1
+  allowed_phases: [0, 4]
+  learning_rate: 0.1
+  gamma: 0.95
+  epsilon_start: 1.0
+  epsilon_end: 0.01
+  epsilon_decay: 0.985
+  queue_mode: relative
+  queue_bins: [2, 4, 7, 11, 16, 25, 40, 60]
+  time_bins: [10, 20, 40]
+  min_hold: 30
+  max_red: 120
+
+# Post-freeze expansion: tabular softmax policy gradient (REINFORCE) with a
+# mean-return baseline over the same S1/relative state. No epsilon: actions
+# are sampled from the policy during training and argmax at evaluation.
+reinforce:
+  state: S1
+  allowed_phases: [0, 4]
+  learning_rate: 0.01
+  gamma: 0.95
+  queue_mode: relative
+  queue_bins: [2, 4, 7, 11, 16, 25, 40, 60]
+  time_bins: [10, 20, 40]
+  min_hold: 30
+  max_red: 120
+
+# Post-freeze expansion: greedy longest-queue-first heuristic. No learning
+# and no checkpoint; it plugs into the same action interface and guards.
+longest_queue_first:
+  min_hold: 30
+  max_red: 120
+
+# Classical baseline: actuated gap-out control on the same 15 s decision
+# interval. Holds a green for at least min_green and gaps out to the other
+# through green once the served axis queue empties, up to max_green. No
+# learning and no checkpoint; registered in src/reinforcement/actuated.py.
+actuated:
+  min_green: 10
+  max_green: 45

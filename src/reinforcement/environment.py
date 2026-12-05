@@ -307,7 +307,10 @@ class TrafficEnvironment:
             self.fixed_time = bool(fixed_time)
 
         route_path = write_scenario_routes(
-            self.scenario, self.traffic_config, suffix=self._route_suffix
+            self.scenario,
+            self.traffic_config,
+            suffix=self._route_suffix,
+            seed=self.seed,
         )
         binary = resolve_sumo_binary("sumo-gui" if self.gui else "sumo")
         traci.start(

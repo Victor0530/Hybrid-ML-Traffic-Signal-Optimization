@@ -1,5 +1,9 @@
 # Lane B – Supervised Learning Notes
 
+> **Historical record.** These notes describe validation work on the
+> superseded deterministic-demand dataset. Current SL results are in
+> `docs/m3_sl_final.md`.
+
 ## 1. Overview
 
 Lane B is responsible for developing and evaluating two supervised learning models for traffic vehicle-count prediction:

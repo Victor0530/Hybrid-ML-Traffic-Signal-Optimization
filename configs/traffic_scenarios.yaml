@@ -4,6 +4,11 @@ simulation:
   duration: 3600          # simulated seconds per run
   sampling_interval: 5    # seconds between observation rows
   prediction_horizon: 300 # SL target: vehicle count 5 minutes ahead
+  # Arrival process for generated demand (SIM-1). "poisson" draws independent
+  # exponential inter-arrival times per movement and seed, so each evaluation
+  # seed is a genuine demand realisation. "deterministic" emits vehsPerHour
+  # flows with equal headways (the pre-SIM-1 behaviour).
+  arrival_process: poisson
   turning_split:
     straight: 0.70
     left: 0.15

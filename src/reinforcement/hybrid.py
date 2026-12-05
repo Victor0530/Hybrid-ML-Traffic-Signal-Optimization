@@ -42,7 +42,7 @@ DEFAULT_PREDICTOR = (
     / "models"
     / "sl"
     / "F4"
-    / "hist_gradient_boosting"
+    / "xgboost"
     / "predictor.joblib"
 )
 SAMPLE_SECONDS = 5

@@ -66,3 +66,46 @@ def test_written_route_files_are_byte_identical(config: dict, tmp_path) -> None:
     second = write_scenario_routes("changing", config, tmp_path / "second")
 
     assert first.read_bytes() == second.read_bytes()
+
+
+def test_poisson_route_is_seeded_and_reproducible(config: dict) -> None:
+    first = build_route_xml("medium", config, seed=42)
+    repeat = build_route_xml("medium", config, seed=42)
+    other = build_route_xml("medium", config, seed=43)
+
+    assert first == repeat
+    assert first != other
+    assert "<flow " not in first
+    assert first.count("<vehicle ") > 0
+
+
+def test_poisson_volume_matches_configured_rate(config: dict) -> None:
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(build_route_xml("medium", config, seed=42))
+    departures = [float(vehicle.get("depart")) for vehicle in root.findall("vehicle")]
+
+    # 600 veh/h/approach x 4 approaches x 1 h = 2,400 expected arrivals.
+    assert 2_100 <= len(departures) <= 2_700
+    assert min(departures) >= 0
+    assert max(departures) < config["simulation"]["duration"]
+
+
+def test_poisson_changing_scenario_samples_each_phase(config: dict) -> None:
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(build_route_xml("changing", config, seed=42))
+    departures = [float(vehicle.get("depart")) for vehicle in root.findall("vehicle")]
+
+    # 400 veh/h/approach for 1,800 s + 800 for 900 s + 400 for 900 s = 2,000.
+    assert 1_750 <= len(departures) <= 2_250
+    assert all(0 <= departure < config["simulation"]["duration"] for departure in departures)
+
+
+def test_poisson_route_paths_include_seed(config: dict, tmp_path) -> None:
+    first = write_scenario_routes("medium", config, tmp_path, seed=42)
+    other = write_scenario_routes("medium", config, tmp_path, seed=43)
+
+    assert first.name == "medium_seed42.rou.xml"
+    assert other.name == "medium_seed43.rou.xml"
+    assert first.read_bytes() != other.read_bytes()

@@ -43,7 +43,8 @@ Checks performed:
 - demand time series for a representative run.
 
 No rows were removed, imputed or resampled for this analysis. The dataset
-already has zero missing cells and zero duplicate keys.
+retains 233 missing cells (231 `mean_speed` values on empty approaches plus 2
+`speed_roll_mean_12` values carried from those gaps) and zero duplicate keys.
 
 ---
 
@@ -57,14 +58,14 @@ already has zero missing cells and zero duplicate keys.
 | Seeds | 4 |
 | Directions per timestamp | 4 |
 | Sampling interval | 5 s |
-| Missing cells | 0 |
+| Missing cells | 233 (231 `mean_speed` + 2 `speed_roll_mean_12`) |
 | Duplicate `(run_id, time, direction)` keys | 0 |
-| Zero-vehicle rows | 0 |
+| Zero-vehicle rows | 231 (0.6%) |
 
-The zero-vehicle result is expected: the simulation records every approach on
-every sample, and the configured demand is high enough that an approach is not
-empty for a whole 5 s sample in these runs. It does **not** mean the model will
-never see a low count; the `low` scenario still has a target mean near 5.
+The zero-vehicle rows are genuine empty approaches under Poisson demand. The
+simulation still records every approach on every sample, and vehicle count and
+queue length of zero are kept as valid observations; only the undefined mean
+speed becomes NaN.
 
 ---
 
@@ -74,9 +75,9 @@ never see a low count; the `low` scenario still has a target mean near 5.
 
 | Split | Rows | Mean | Std | Median | Max |
 |---|---:|---:|---:|---:|---:|
-| Train | 24,000 | 10.07 | 7.89 | 8 | 60 |
-| Validation | 9,600 | 14.09 | 13.64 | 11 | 76 |
-| Test | 4,800 | 11.14 | 13.45 | 8 | 76 |
+| Train | 24,000 | 12.23 | 10.85 | 9 | 72 |
+| Validation | 9,600 | 16.60 | 15.61 | 12 | 80 |
+| Test | 4,800 | 13.22 | 14.48 | 9 | 77 |
 
 Validation and test have much heavier right tails than train. This is not a
 data-quality fault: it is caused by the scenario mix at each point in time,
@@ -88,11 +89,11 @@ not representative of every split.
 
 | Scenario | Train mean | Validation mean | Test mean |
 |---|---:|---:|---:|
-| `low` | 4.74 | 4.84 | 4.68 |
-| `medium` | 10.38 | 10.41 | 10.33 |
-| `high` | 12.99 | 13.10 | 12.95 |
-| `uneven` | 13.87 | 20.54 | 21.12 |
-| `changing` | 8.37 | **21.56** | **6.62** |
+| `low` | 5.02 | 5.14 | 5.52 |
+| `medium` | 11.56 | 12.41 | 12.54 |
+| `high` | 21.18 | 20.69 | 20.96 |
+| `uneven` | 14.70 | 19.73 | 20.08 |
+| `changing` | 8.68 | **25.03** | **7.03** |
 
 The first three scenarios are stationary and their split means agree closely.
 `uneven` and `changing` are not stationary in the same way:
@@ -100,14 +101,14 @@ The first three scenarios are stationary and their split means agree closely.
 - `uneven` keeps a fixed asymmetric demand split (north 800, south 250,
   east 250, west 600 vehicles/h), but some approaches are oversaturated. Queues
   and vehicle counts build over the run rather than settling immediately:
-  north's target mean is 37.3 in train but 64.0 in validation and 66.7 in test,
-  and the scenario's mean queue length rises from 5.0 to 9.0–10.6. The later
+  north's target mean is 39.6 in train but 61.7 in validation and 61.7 in test,
+  and the scenario's mean queue length rises from 5.70 to 9.40–9.88. The later
   splits are therefore genuinely harder on north, not merely a different random
   sample of the same stationary process.
 - `changing` steps from 400 to 800 vehicles/h at 1800 s and back to 400 at
   2700 s. The validation block (2105–2700 s) sits entirely in the high-demand
   period, while the test block (3005–3300 s) sits in the low-demand period.
-  This explains the validation mean of 21.56 versus the test mean of 6.62.
+  This explains the validation mean of 25.03 versus the test mean of 7.03.
 
 **Important interpretation.** The chronological split is deliberately testing
 temporal generalisation, not a random sample of the same distribution. The
@@ -120,10 +121,10 @@ and should not be treated as interchangeable estimates of the same quantity.
 
 | Direction | Rows | Mean | Std | Median | Max |
 |---|---:|---:|---:|---:|---:|
-| North | 9,600 | 17.58 | 17.33 | 11 | 76 |
-| West | 9,600 | 9.86 | 5.09 | 9 | 36 |
-| South | 9,600 | 8.86 | 5.73 | 7 | 36 |
-| East | 9,600 | 8.54 | 5.43 | 7 | 35 |
+| North | 9,600 | 19.65 | 17.97 | 13 | 80 |
+| West | 9,600 | 11.52 | 7.31 | 10 | 42 |
+| South | 9,600 | 10.21 | 7.52 | 8 | 45 |
+| East | 9,600 | 12.40 | 13.05 | 8 | 77 |
 
 North is the highest-volume and most variable approach, mainly because of the
 `uneven` scenario's 800 vehicles/h north demand. A single pooled model is still
@@ -139,13 +140,13 @@ Pearson correlation with the 300 s-ahead target, over all modelling rows:
 
 | Feature | Set | Correlation |
 |---|---|---:|
-| `count_lag_12` (60 s ago) | F1 | **0.949** |
-| `count_roll_mean_36` (3 min mean) | F1 | 0.922 |
-| `count_roll_mean_60` (5 min mean) | F1 | 0.913 |
-| `count_roll_mean_12` (1 min mean) | F1 | 0.902 |
-| `vehicle_count` (current) | F0 | 0.863 |
-| `occupancy` | F2 | 0.862 |
-| `count_lag_6` (30 s ago) | F1 | 0.862 |
+| `count_lag_12` (60 s ago) | F1 | **0.872** |
+| `count_roll_mean_36` (3 min mean) | F1 | 0.863 |
+| `count_roll_mean_12` (1 min mean) | F1 | 0.853 |
+| `count_roll_mean_60` (5 min mean) | F1 | 0.852 |
+| `vehicle_count` (current) | F0 | 0.829 |
+| `occupancy` | F2 | 0.828 |
+| `count_lag_6` (30 s ago) | F1 | 0.823 |
 | `count_lag_36` (180 s ago) | F1 | 0.850 |
 | `count_lag_1` (5 s ago) | F1 | 0.850 |
 | `count_lag_3` (15 s ago) | F1 | 0.838 |

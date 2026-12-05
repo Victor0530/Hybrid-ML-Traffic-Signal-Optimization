@@ -18,3 +18,8 @@ sumo/routes/generated/
 !RUNBOOK.md
 !docs/
 !docs/*.md
+
+# Local progress notes (not part of the submission)
+PROGRESS.md
+# Pre-SIM-1 deterministic-demand artifacts (local archive)
+archive/

@@ -176,6 +176,9 @@ def partial_dependence_table(
     grid_resolution: int = 20,
 ) -> pd.DataFrame:
     """Average partial dependence plus ICE quantiles for selected features."""
+    # sklearn's partial_dependence rejects integer columns because they would
+    # be implicitly rounded; the model pipeline consumes floats anyway.
+    X = X.astype(float)
     rows: list[dict[str, Any]] = []
     for feature in features:
         if feature not in X.columns:
@@ -221,6 +224,7 @@ def plot_partial_dependence(
     """Save a partial-dependence + ICE plot for the selected features."""
     if not features:
         return
+    X = X.astype(float)
     feature_indices = [X.columns.get_loc(feature) for feature in features]
     display = PartialDependenceDisplay.from_estimator(
         predictor.pipeline,

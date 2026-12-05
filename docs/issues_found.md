@@ -39,8 +39,9 @@
 > NumPy input in a named DataFrame; **HYB-1** → `src/reinforcement/hybrid.py`
 > builds the S2 state online; **REP-1** → `--seeds` argument (default remains
 > 42–45); **UTIL-1** → documented as a shell-level requirement.
-> **SIM-1 remains open**: demand is still deterministic, and this is disclosed
-> in `docs/final_report.md` §11 as a threat to validity.
+> **SIM-1** ✅ fixed 2026-12-02: arrivals are now independent per-seed Poisson
+> draws, so the four seeds per scenario are genuine demand realisations. All
+> results were regenerated on the new demand process.
 
 ## Summary
 
@@ -51,7 +52,7 @@
 | RL-3 | Medium | RL training | Training seeds overlap the evaluation seeds |
 | RL-4 | Low | RL environment | `action=None` after an interrupted yellow returns to the old green |
 | RL-5 | Low | RL evaluation | Standard deviation uses `ddof=0` with only 4 seeds |
-| SIM-1 | Medium | Simulation | Demand is deterministic; seeds only change driver behaviour |
+| SIM-1 | Medium | Simulation | Demand was deterministic; seeds only changed driver behaviour (fixed 2026-12-02: per-seed Poisson arrivals) |
 | SL-1 | Medium | SL (Lane C) | HGB silently trains on 90% of the training rows |
 | SL-2 | Medium | SL harness | `--seed` does not reach the models |
 | SL-3 | Medium | SL harness | `--tune` CV folds are split by scenario, not by time |
@@ -157,9 +158,18 @@ explicitly as the population value.
 
 ## Simulation issue
 
-### SIM-1 (Medium) — Demand is deterministic
+### SIM-1 (Medium) — Demand is deterministic — FIXED 2026-12-02
 
-**Where:** `src/simulation/scenario_generator.py` line 83; comment in
+**Status:** Fixed. Arrivals are now independent per-seed Poisson draws
+(`arrival_process: poisson` in `configs/traffic_scenarios.yaml`), written as
+explicit time-sorted `<vehicle>` entries by
+`src/simulation/scenario_generator.py` and regenerated per seed by the data
+collector and by every RL episode reset. The full dataset, baseline, SL, RL,
+hybrid and final comparison were regenerated on the new demand process. The
+limitation is no longer a threat to validity; the report keeps a short note
+that the hourly rates themselves are engineering settings.
+
+**Where (original review):** `src/simulation/scenario_generator.py` line 83; comment in
 `src/reinforcement/train.py` line 139.
 
 **What:** Flows use `vehsPerHour`, which SUMO inserts at **equal intervals**.

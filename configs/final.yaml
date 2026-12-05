@@ -4,20 +4,26 @@
 # these results, and do not rerun the supervised test split after inspecting it.
 final:
   scenarios: [low, medium, high, uneven, changing]
-  seeds: [5000, 5001, 5002, 5003]
+  # Seeds 5000-5003 were the pre-SIM-1 reserved set. When Poisson arrivals
+  # replaced deterministic flows, that set was retired unopened under the new
+  # demand process and a fresh matched holdout was reserved.
+  seeds: [6000, 6001, 6002, 6003]
   duration: 3600
   reference: fixed
 
   supervised:
-    model: hist_gradient_boosting
+    model: xgboost
     feature_set: F4
-    predictor: models/sl/F4/hist_gradient_boosting/predictor.joblib
+    predictor: models/sl/F4/xgboost/predictor.joblib
     output_dir: results/sl/metrics
 
   controllers:
     fixed:
       agent: fixed
       output_dir: results/final/fixed
+    actuated:
+      agent: actuated
+      output_dir: results/final/actuated
     rl_only:
       agent: dqn
       checkpoint: models/rl/final_rl_only
@@ -25,7 +31,7 @@ final:
       output_dir: results/final/rl_only
     hybrid:
       agent: hybrid_dqn
-      checkpoint: models/rl/hybrid/hybrid_dqn/medium_seed42
+      checkpoint: models/rl/hybrid/hybrid_dqn/medium_seed1042
       state: S2
       output_dir: results/final/hybrid
 

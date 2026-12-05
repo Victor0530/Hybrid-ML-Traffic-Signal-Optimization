@@ -38,7 +38,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "final.yaml"
-STAGES = ("sl-test", "final-fixed", "final-rl", "final-hybrid", "aggregate", "tests")
+STAGES = ("sl-test", "final-fixed", "final-actuated", "final-rl", "final-hybrid", "aggregate", "tests")
 NETWORK_CONFIG = PROJECT_ROOT / "sumo" / "network" / "intersection.sumocfg"
 NETWORK_FILE = PROJECT_ROOT / "sumo" / "network" / "intersection.net.xml"
 
@@ -133,7 +133,7 @@ def check_environment(config: dict[str, Any]) -> None:
     print(f"[ok] SL predictor {predictor.relative_to(PROJECT_ROOT)}")
 
     for label, controller in config["controllers"].items():
-        if controller["agent"] == "fixed":
+        if "checkpoint" not in controller:
             continue
         checkpoint = project_path(controller["checkpoint"])
         if not checkpoint.exists():
@@ -202,15 +202,14 @@ def run_controller(label: str, config: dict[str, Any], overwrite: bool) -> None:
         "--output-dir",
         str(output_dir),
     ]
-    if controller["agent"] != "fixed":
-        arguments.extend(
-            [
-                "--checkpoint",
-                str(project_path(controller["checkpoint"])),
-                "--state",
-                controller["state"],
-            ]
-        )
+    if "checkpoint" in controller:
+        checkpoint_args = [
+            "--checkpoint",
+            str(project_path(controller["checkpoint"])),
+        ]
+        if "state" in controller:
+            checkpoint_args.extend(["--state", controller["state"]])
+        arguments.extend(checkpoint_args)
     run_module(
         "src.reinforcement.evaluate",
         f"Final {label} evaluation ({len(config['scenarios'])} scenarios x {len(config['seeds'])} seeds)",
@@ -221,8 +220,8 @@ def run_controller(label: str, config: dict[str, Any], overwrite: bool) -> None:
 def run_aggregate(config: dict[str, Any]) -> None:
     aggregate = config["aggregate"]
     arguments = ["--reference", config["reference"]]
-    for label in ("fixed", "rl_only", "hybrid"):
-        directory = project_path(config["controllers"][label]["output_dir"])
+    for label, controller in config["controllers"].items():
+        directory = project_path(controller["output_dir"])
         if not eval_files(directory):
             raise FileNotFoundError(
                 f"No evaluation files for {label} in {directory}; run its final stage first."
@@ -289,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
             run_sl_test(config, args.overwrite)
         elif stage == "final-fixed":
             run_controller("fixed", config, args.overwrite)
+        elif stage == "final-actuated":
+            run_controller("actuated", config, args.overwrite)
         elif stage == "final-rl":
             run_controller("rl_only", config, args.overwrite)
         elif stage == "final-hybrid":

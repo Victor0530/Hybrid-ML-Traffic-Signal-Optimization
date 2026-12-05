@@ -7,10 +7,11 @@ A simulation-based machine learning project that investigates whether combining 
 > **Primary environment:** Eclipse SUMO  
 > **Main implementation language:** Python
 
-**Final result:** the RL-only S0 controller performed best on the held-out
-test, reducing queue by 29.5% and waiting by 36.8% versus fixed time. The
-hybrid S2 controller also beat fixed time (queue −19.4%, waiting −25.6%) but
-did not improve on S0.
+**Final result:** all three adaptive controllers beat fixed time, but they are
+statistically tied overall. The RL-only S0 controller was numerically best
+(queue −29.4%, waiting −29.1%), the actuated controller was close behind
+(−26.6%, −26.4%), and the hybrid S2 controller (−25.4%, −26.1%) did not improve
+on RL-only.
 
 ---
 
@@ -99,21 +100,21 @@ The final feature set (F4, 41 columns) contains:
 - Signal phase (one-hot) and time in phase.
 - Derived directional-imbalance features (`count_total`, `count_range`, `count_share`, `queue_total`, `queue_range`).
 
-The target is the vehicle count 300 s after each observation, built within each run so a target never crosses a run boundary. The dataset has 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test) built from 57,600 raw observations, with chronological splits and a 300 s embargo.
+The target is the vehicle count 300 s after each observation, built within each run so a target never crosses a run boundary. The dataset has 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test) built from 57,600 raw observations generated with independent per-seed Poisson arrivals, with chronological splits and a 300 s embargo. Of the 38,400 rows, 231 (0.6%) are empty-approach samples: their undefined mean speed is flagged `no_vehicles` and median-imputed from the training split only, rather than dropping the row.
 
-Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + Random Forest blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and, as the assignment's "smarter search" experiment, seeded randomised search. Grid search won on both (HGB 2.5798 vs 2.6807 MAE; Random Forest 2.6523 vs 2.6604), and randomised search remains available for larger search spaces.
+Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + XGBoost blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and, as the assignment's "smarter search" experiment, seeded randomised search. Grid search won on both (HGB 4.8877 vs 4.8923 MAE; XGBoost 4.8690 vs 4.9258), and randomised search remains available for larger search spaces.
 
-The selected model is **HistGradientBoosting on F4**:
+The selected model is **XGBoost on F4** (`learning_rate=0.05`, `max_depth=4`, `n_estimators=200`):
 
 | Metric | Validation | Held-out test (one evaluation) |
 |---|---:|---:|
-| MAE | 2.5798 | 1.6917 |
-| RMSE | 5.7665 | 3.4851 |
-| R² | 0.8213 | 0.9328 |
+| MAE | 4.8690 | 4.2972 |
+| RMSE | 6.8956 | 6.1386 |
+| R² | 0.8049 | 0.8203 |
 
-The weighted blend reached a lower validation MAE (2.5512) but the paired difference was not significant (−0.0286, 95% CI [−0.0631, +0.0132]), so the simpler single model was kept.
+The weighted blend reached a slightly lower validation MAE (4.8633) but the paired difference was not significant (−0.0058, 95% CI [−0.0239, +0.0137]), so the simpler single model was kept.
 
-The F0–F4 ablation explains the result: F0 (current counts only) scored 5.2163 MAE — worse than the persistence baseline at 4.9831 — while F1 (lags and rolling means) dropped to 2.6641. Queue/speed (F2, 2.6645) and signal features (F3, 2.6610) added little; directional-imbalance features (F4, 2.5798) gave the final gain. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
+The F0–F4 ablation explains the result: F0 (current counts only) scored 5.9669 MAE — slightly better than the persistence baseline at 6.1915 — while F1 (lags and rolling means) dropped to 5.0830. Queue/speed (F2, 4.9296) and signal features (F3, 4.9084) added a little; F4 scored 4.9328 untuned. F3 was marginally best untuned, but tuned F4 reaches 4.8690, and F4 is retained as the pre-registered feature set that also supports the imbalance analysis. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 
 ### 4.3 Reinforcement Learning (RL)
 
@@ -129,13 +130,13 @@ In this project:
 
 Algorithms compared: tabular Q-Learning and DQN, with Double DQN as a second DQN variant. All were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds.
 
-The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 542** was selected. On the validation grid it reduced queue by 26.6% and waiting by 33.1% versus fixed time. Q-Learning also beat fixed time on queue (−15.0%) but was significantly worse than DQN S0 on every metric, and Double DQN was indistinguishable from DQN S1, so the simpler DQN was kept.
+The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0 on every metric; Double DQN was indistinguishable from DQN S1, so the simpler DQN was kept.
 
 RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 
 ### 4.4 Hybrid Supervised Learning + Reinforcement Learning
 
-After independently developing and optimising the SL and RL components, the selected HGB/F4 predictor was integrated with DQN to form the hybrid controller.
+After independently developing and optimising the SL and RL components, the selected XGBoost/F4 predictor was integrated with DQN to form the hybrid controller.
 
 The hybrid workflow is:
 
@@ -147,7 +148,7 @@ The hybrid workflow is:
 
 **Important:** the hybrid agent was trained from scratch on the expanded S2 state; the RL-only checkpoint was not reused unchanged. The predictor exposes a runtime contract (F4 feature order, 300 s horizon, 5 s sampling) and the hybrid refuses to start if a saved predictor does not match it.
 
-The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −19.4%, waiting −25.6%) but did not improve on RL-only S0. See [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
+The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −25.4%, waiting −26.1%) but did not improve on RL-only S0, and was statistically tied with actuated. See [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
 
 ## 5. Role of SUMO
 
@@ -200,25 +201,27 @@ The system was tested on the five configured traffic conditions:
 
 - Low demand (300 veh/h per approach).
 - Medium demand (600 veh/h per approach).
-- High demand (700 veh/h per approach; reduced from 800 after the baseline showed permanent gridlock).
+- High demand (700 veh/h per approach; 800 gridlocked under the earlier deterministic demand, and 700 now serves 93–98% of demand — an intentional near-capacity stress case).
 - Uneven demand (north 800, south/east 250, west 600 veh/h).
 - Changing demand (400 → 800 at 1,800 s → 400 at 2,700 s).
 
-The final comparison used the same network, demand files, 3,600 s duration and reserved test seeds `5000–5003` for every controller — 20 matched cells per controller:
+The final comparison used the same network, demand files, 3,600 s duration and reserved test seeds `6000–6003` for every controller — 20 matched cells per controller:
 
 | Controller | Purpose |
 |---|---|
 | Fixed-time | Traditional 90 s signal programme. |
+| Actuated | Rule-based adaptive control (10 s min green, 45 s max, queue gap-out). |
 | Optimised RL-only | DQN S0, using current observations only. |
-| Hybrid SL + RL | DQN S2, using observations plus frozen HGB/F4 predictions. |
+| Hybrid SL + RL | DQN S2, using observations plus frozen XGBoost/F4 predictions. |
 
 Held-out results (mean over the 20 matched cells):
 
 | Controller | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
-| Fixed-time | 17.475 | 357.919 | 120.021 | 1,991.0 |
-| Hybrid SL + RL | 14.084 | 266.144 | 114.619 | 2,003.7 |
-| RL-only | 12.317 | 226.252 | 108.634 | 2,008.7 |
+| Fixed-time | 23.325 | 487.512 | 132.892 | 1,975.2 |
+| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
+| Hybrid SL + RL | 17.388 | 360.124 | 120.546 | 1,994.0 |
+| RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
 
 ### Evaluation metrics
 
@@ -230,7 +233,7 @@ Held-out results (mean over the 20 matched cells):
 | Throughput | Higher is better | Vehicles that pass through the intersection per hour. |
 | Cumulative reward | Higher is better | RL feedback accumulated during an episode; compare only under the same reward definition. |
 
-All controllers used identical demand files, durations, network settings and matched seeds. Means, standard deviations and 95% bootstrap confidence intervals are reported, with paired Wilcoxon tests across matched (scenario, seed) cells.
+All controllers used identical demand files, durations, network settings and matched seeds. Means, standard deviations and 95% bootstrap confidence intervals are reported, with paired Wilcoxon tests across matched (scenario, seed) cells. The three adaptive controllers beat fixed time significantly but are statistically tied with each other overall: RL-only is better on `medium` and `uneven`, actuated on `low` and `changing`, and hybrid is level with actuated.
 
 The evaluation also reports recovery time after the demand change, SL performance under demand-distribution shift, and RL diagnostics (switch chatter, wasted green, minor-approach starvation). Final test scenarios and reserved seeds were kept separate from model selection and tuning. Full results are in [`docs/final_report.md`](docs/final_report.md).
 
@@ -290,7 +293,7 @@ Adaptive Traffic Signal Optimisation System/
 │
 ├── experiments/
 │   ├── reproduce.py          # M1–M3: check, routes, 20 runs, dataset, EDA, tests
-│   └── run_all.py            # M4–M6: sl-test, final-fixed/rl/hybrid, aggregate, tests
+│   └── run_all.py            # M4–M6: sl-test, final-fixed/rl/actuated/hybrid, aggregate, tests
 │
 ├── notebooks/
 │   └── 01_eda.ipynb
@@ -305,7 +308,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 192 tests (contract, pipeline, integration)
+├── tests/                    # 204 tests (contract, pipeline, integration)
 └── docs/                     # contract, milestone reports, final report, notes
 ```
 
@@ -394,8 +397,8 @@ The project was developed in the following stages:
 
 1. ✅ **Environment setup (complete):** Python, SUMO and TraCI verified; four-way intersection built.
 2. ✅ **Traffic data generation (complete):** Scenarios configured, observations collected and dataset prepared.
-3. ✅ **SL development (complete):** Candidate models compared; HGB/F4 selected and evaluated once on the test split.
-4. ✅ **RL development (complete):** DQN, Double DQN and tabular Q-Learning trained; S0/S1 ablated; DQN S0 seed 542 selected.
+3. ✅ **SL development (complete):** Candidate models compared; XGBoost/F4 selected and evaluated once on the test split.
+4. ✅ **RL development (complete):** DQN, Double DQN and tabular Q-Learning trained; S0/S1 ablated; DQN S0 seed 1042 selected.
 5. ✅ **Hybrid integration (complete):** Frozen SL predictions added to S2; hybrid trained and evaluated.
 6. ✅ **Final evaluation (complete):** Fixed-time, RL-only and hybrid compared on reserved seeds.
 7. ✅ **Reporting (complete):** Final report, reproduction guide and release tag prepared.
@@ -407,7 +410,7 @@ For the detailed methodology, experiment plan, implementation guidance and miles
 The final pipeline enforces the following:
 
 - **Chronological splits.** SL data are split by simulation time with a 300 s embargo; no future observations leak into training.
-- **Untouched test data.** The SL test split was evaluated once for the selected model; the final controllers used reserved seeds `5000–5003` once after model freeze.
+- **Untouched test data.** The SL test split was evaluated once for the selected model; the final controllers used reserved seeds `6000–6003` once after model freeze.
 - **Target alignment.** `tests/test_preprocessing.py` asserts that a t=300 s row targets t=600 s.
 - **RL-only isolation.** RL-only agents were trained and evaluated without SL predictions.
 - **Hybrid state.** The hybrid agent was trained from scratch with frozen SL predictions in its state; future ground truth is never supplied.
@@ -415,7 +418,7 @@ The final pipeline enforces the following:
 - **Matched comparison.** All controllers used the same network, demand files, duration and seeds.
 - **Recorded runs.** Configurations, seeds, git HEAD and model checkpoints are saved with each run (`results/**/metadata`, `run_all_metadata.json`).
 - **Honest reporting.** All tables and figures come from saved outputs; the hybrid did not outperform RL-only and this is reported.
-- **Missing-data audit.** SUMO output was complete by construction (0 missing cells, 0 duplicate keys); sentinel speeds are flagged, zero-vehicle rows retained, and only warm-up/target-undefined rows dropped (`PLAN.md` §6.5).
+- **Missing-data audit.** Poisson demand produced 465 empty-approach samples (0.81% of raw rows; 231 of 38,400 modelling rows). They are kept, flagged with `no_vehicles`, and median-imputed inside each train-fitted pipeline; duplicate keys and sensor-dropout rows are zero, and only warm-up/target-undefined rows were dropped (`PLAN.md` §6.5).
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
 - **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.

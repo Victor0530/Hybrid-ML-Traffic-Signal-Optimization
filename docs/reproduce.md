@@ -76,7 +76,7 @@ python -m experiments.run_all --stage all
 ```
 
 This runs fixed-time, RL-only S0 and hybrid S2 on the five scenarios with the
-reserved test seeds `5000–5003`, aggregates the tables and figures, and runs the
+reserved test seeds `6000–6003`, aggregates the tables and figures, and runs the
 test suite. The SL test split is guarded and is not rerun once evaluated.
 
 ---

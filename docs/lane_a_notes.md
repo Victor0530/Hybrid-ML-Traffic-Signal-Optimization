@@ -1,5 +1,10 @@
 # Lane A Hand-back Notes: Ridge (SL) and Q-Learning (RL)
 
+> **Historical record.** These notes describe the lane's work before the SIM-1
+> change to per-seed Poisson demand. The numbers below are therefore from the
+> superseded deterministic-demand pipeline; current results are in
+> `docs/m3_sl_final.md`, `docs/m4_rl_final.md` and `docs/final_report.md`.
+
 Status: parallel-phase deliverable for lane A (contract_v1.md §5), plus the
 pre-integration tuning and analysis that contract-v2 allows (parameter changes
 inside lane A's own config blocks, owner-approved 2026-11-17; see DOC-2).

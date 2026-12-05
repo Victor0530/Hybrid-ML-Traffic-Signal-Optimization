@@ -29,6 +29,7 @@ The dataset is built from the canonical M2 simulation runs:
 |---|---:|
 | Scenarios | 5 (`low`, `medium`, `high`, `uneven`, `changing`) |
 | Seeds per scenario | 4 (42, 43, 44, 45) |
+| Demand process | independent per-seed Poisson arrivals (SIM-1) |
 | Runs | 20 |
 | Simulated duration | 3,600 s per run |
 | Sampling interval | 5 s |
@@ -278,9 +279,9 @@ The builder writes `data/processed/data_audit.json`. On the canonical dataset:
 | Runs | 20 |
 | Scenarios | 5 |
 | Duplicate `(run_id, simulation_time, direction)` keys | 0 |
-| Missing values in retained rows | 0 |
+| Missing values in retained rows | 233 cells: 231 `mean_speed` + 2 `speed_roll_mean_12` (0.6% of rows) |
 | Timestamp continuity failures | 0 |
-| Zero-vehicle rows | 0 |
+| Zero-vehicle rows | 231 (0.6% of retained rows) |
 | Runs represented in each split | 20 |
 
 A zero here means the simulation data is clean, not that validation is disabled.
@@ -298,10 +299,19 @@ The builder raises a `ValueError` for:
 
 `mean_speed` is nullable by design: it is blank when an approach has no vehicles
 or the detector is missing. The `no_vehicles` and `sensor_missing` flags preserve
-that reason. This canonical dataset happens to contain no empty approaches, so
-the nullable branch is implemented but not exercised. A controlled sensor-loss
-test belongs with the model evaluation and must alter validation/test features
-only, never fabricate dirty training data.
+that reason. With Poisson demand, 231 retained rows (0.6%) have an empty
+approach (465 samples across the raw 57,600 rows before warm-up, embargo and
+target trimming), so the nullable branch is now exercised: `mean_speed` is NaN
+and `no_vehicles = 1` on exactly those rows. Every model shares the same
+train-fitted pipeline (`src/supervised/pipeline.py`): a median imputer with
+`add_indicator=True`, followed by a scaler only for scale-sensitive models.
+Tree models could consume NaN natively, but the shared imputer runs first so
+that all candidates see identical inputs and the fitted preprocessing can be
+reused unchanged by validation, test and hybrid inference. `sensor_missing`
+remains 0 because no detector failed. A
+controlled sensor-loss stress test was not run: the tutor confirmed that
+complete-by-construction simulation data is acceptable for this project, and
+the pipeline still documents the handling path for real detector loss.
 
 ## 7. Reproduction and determinism
 
@@ -387,9 +397,12 @@ It only demonstrates that the dataset and split are model-ready.
   scenario/seed analysis.
 - **Short runs.** A 3,600 s run makes warm-up and embargo overhead large; 33% of
   raw rows are unused.
-- **Clean simulation data.** Zero missing values is a property of SUMO, not
-  evidence that the pipeline handles real detector loss; the nullable and
-  sensor-missing paths still need an explicit stress test.
+- **Structural, not random, missingness.** 231 retained rows have an
+  empty approach and therefore no meaningful mean speed (465 raw samples before
+  trimming); this is the SUMO `-1` sentinel case, not a detector failure. The
+  dataset therefore does not test robustness to random sensor loss, and the
+  tutor confirmed that complete-by-construction simulation data is acceptable
+  for this project.
 - **Pooled dynamics.** One model assumes the four approaches share dynamics.
   Direction indicators and F4 features mitigate this, but per-direction error
   must still be reported.

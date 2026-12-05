@@ -1,5 +1,9 @@
 # Lane D notes — DQN and Double DQN
 
+> **Historical record.** These notes describe the lane's work before the SIM-1
+> change to per-seed Poisson demand. Current RL results are in
+> `docs/m4_rl_final.md` and the final comparison in `docs/final_report.md`.
+
 Branch `lane-d` (from tag `contract-v2`) · owner lane: RL agents, baselines,
 review and integration. The validation/test split is defined in §4.1.
 

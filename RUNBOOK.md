@@ -579,24 +579,31 @@ Important:
 
 ## Reproducibility rules
 
-### What is deterministic
+### What is reproducible
 
 With the same inputs, the pipeline reproduces the same observation CSVs:
 
 - Same SUMO version (**1.28.0**).
-- Same `configs/traffic_scenarios.yaml`.
+- Same `configs/traffic_scenarios.yaml` (including `simulation.arrival_process`).
 - Same network XML files.
-- Same route files.
+- Same route file for each run seed.
 - Same seeds (`42`, `43`, `44`, `45`).
 - Same sampling interval and duration.
 - Same operating system and Python environment.
 
-Network topology and route generation are deterministic. `netconvert` writes a
-generation timestamp comment into `intersection.net.xml`, so the raw file bytes
-change on every rebuild even when the topology is identical. The collector
-therefore hashes a canonical XML form that excludes comments rather than the raw
-file. The simulation itself is seed-controlled: SUMO's random number generator
-drives departures, lane changes, and other stochastic behaviour.
+Network topology is deterministic. `netconvert` writes a generation timestamp
+comment into `intersection.net.xml`, so the raw file bytes change on every
+rebuild even when the topology is identical. The collector therefore hashes a
+canonical XML form that excludes comments rather than the raw file.
+
+Route generation is **seed-controlled, not identical across seeds**. Under the
+default `arrival_process: poisson` (SIM-1), each run seed draws independent
+exponential headways, so `medium_seed42.rou.xml` and `medium_seed43.rou.xml`
+contain different vehicles; repeating seed 42 reproduces the same file. Setting
+`arrival_process: deterministic` restores the legacy fixed-headway flows and the
+shared `{scenario}.rou.xml` filename. The simulation itself is also
+seed-controlled: SUMO's random number generator drives lane changes and other
+stochastic behaviour.
 
 The manifest records `config_hash`, `route_hash`, and `network_hash` for every run.
 If you edit `configs/traffic_scenarios.yaml`, a generated route file, or the
@@ -651,8 +658,8 @@ and can be recreated. Share the CSVs separately if a teammate cannot run SUMO.
 
 > **Status: complete.** The dataset, feature sets, chronological splits,
 > candidate comparison, tuning, blending experiment, diagnostics and one-shot
-> test evaluation are finished. The selected model is HGB/F4 (validation MAE
-> 2.5798; test MAE 1.6917).
+> test evaluation are finished. The selected model is XGBoost/F4 (validation MAE
+> 4.8690; test MAE 4.2972).
 >
 > Full methodology, row accounting, split rationale and limitations:
 > [`docs/supervised_learning_dataset.md`](docs/supervised_learning_dataset.md).
@@ -805,7 +812,7 @@ results\rl\diagnostics\*.csv           # ✅ behaviour diagnostics
 ## M5 — Hybrid SL + RL controller ✅
 
 > **Status: complete.** `HybridDQNAgent` is registered as `hybrid_dqn`, uses
-> state S2 and the frozen HGB/F4 predictor, and was trained from scratch on
+> state S2 and the frozen XGBoost/F4 predictor, and was trained from scratch on
 > three seeds. Results and limitations are in
 > [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
 
@@ -953,7 +960,7 @@ bootstrap confidence intervals and statistical tests.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated M2 tests pass (192 tests across M1–M6).
+- [x] Automated M2 tests pass (204 tests across M1–M6).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

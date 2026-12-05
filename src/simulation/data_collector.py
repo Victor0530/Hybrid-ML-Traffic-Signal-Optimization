@@ -30,6 +30,7 @@ from src.simulation.scenario_generator import (
     DEFAULT_CONFIG,
     DIRECTIONS,
     load_config,
+    route_path_for,
     write_scenario_routes,
 )
 from src.simulation.sumo_binary import get_sumo_version, resolve_sumo_binary
@@ -270,9 +271,7 @@ def collect_run(
         run_id = f"{run_id}_d{duration}"
 
     output_path = DATA_RAW / f"{run_id}.csv"
-    route_path = (
-        PROJECT_ROOT / "sumo" / "routes" / "generated" / f"{scenario}.rou.xml"
-    )
+    route_path = route_path_for(scenario, config, seed=seed)
     config_hash = hash_config(config)
 
     if output_path.exists() and not overwrite:
@@ -345,7 +344,7 @@ def collect_run(
     print(f"[run]  {run_id}: {duration}s, sampling every {interval}s")
 
     try:
-        route_path = write_scenario_routes(scenario, config)
+        route_path = write_scenario_routes(scenario, config, seed=seed)
         route_hash = sha256_file(route_path)
         network_hash = stable_network_hash(NETWORK_PATH)
         binary = resolve_sumo_binary("sumo-gui" if gui else "sumo")

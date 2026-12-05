@@ -19,7 +19,7 @@ in the delivered repository.
 |---|---|---|
 | **M1** | Environment and SUMO simulation work | ✅ Complete |
 | **M2** | Reproducible traffic dataset and fixed-time baseline | ✅ Complete |
-| **M3** | Supervised-learning pipeline | ✅ Complete - HGB/F4 selected and test-evaluated once |
+| **M3** | Supervised-learning pipeline | ✅ Complete - XGBoost/F4 selected and test-evaluated once |
 | **M4** | RL-only signal controller | ✅ Complete - S0/S1 ablation and S0 seed542 selected |
 | **M5** | Hybrid SL + RL controller | ✅ Complete - S2 trained, validated, traced and reported |
 | **M6** | Final comparison and report | ✅ Complete - one-shot test, aggregation, report and release |
@@ -195,8 +195,8 @@ phases can consume.
 
 | Path | Status | What it is | Output / notes |
 |---|---|---|---|
-| `src/simulation/scenario_generator.py` | ✅ | Converts the YAML scenario definitions into deterministic SUMO route files. Builds 12 routes and one flow per direction/movement/demand phase (3 phases for `changing`). | Writes `sumo/routes/generated/{scenario}.rou.xml`. |
-| `sumo/routes/generated/` | ✅ generated | Five route files: `low`, `medium`, `high`, `uneven`, `changing`. | Gitignored; regenerate with `--all`. |
+| `src/simulation/scenario_generator.py` | ✅ | Converts the YAML scenario definitions into SUMO route files. Builds 12 routes; under `arrival_process: poisson` each run seed draws independent exponential headways (SIM-1), while `deterministic` restores one fixed-headway flow per direction/movement/demand phase (3 phases for `changing`). | Writes `sumo/routes/generated/{scenario}_seed{seed}.rou.xml` (Poisson) or `{scenario}.rou.xml` (deterministic). |
+| `sumo/routes/generated/` | ✅ generated | Per-seed Poisson route files for the five scenarios (one per scenario/seed pair); the legacy shared `{scenario}.rou.xml` files remain only for inspection/tests. | Gitignored; regenerate with `experiments/reproduce.py`. |
 | `src/simulation/data_collector.py` | ✅ | Launches SUMO through TraCI, steps the simulation, samples every 5 s, tracks per-approach departures/arrivals, writes one CSV per run, and updates the manifest atomically. Validates existing CSVs and records config/route/network hashes. Non-default durations get a `_d{duration}` suffix. | Writes `data/raw/{run_id}.csv` and `run_manifest.csv`. |
 | `data/raw/` | ✅ generated | Observation data for **5 scenarios × 4 seeds = 20 runs**, 17 columns per row. | Gitignored; one CSV per run. |
 | `data/raw/run_manifest.csv` | ✅ generated | One row per run: status, timestamps, duration, hashes, SUMO version, loaded/departed/arrived/running totals, teleports, unmapped arrivals, error. | 20 `ok` rows in the current dataset. |
@@ -250,14 +250,16 @@ loaded_total, departed_total, arrived_total, running_total,
 teleports, arrived_unmapped, error
 ```
 
-- Every run currently has `status=ok`, **0 teleports**, and no missing speed values.
-- Data-quality checks: 0 missing values, 0 zero-vehicle rows, 0 duplicate keys,
-  0 unmapped arrivals. `mean_speed` ranges 0.028–16.106 m/s (values above
-  13.89 m/s come from SUMO `speedFactor`), and `occupancy` ranges 0.005–0.403.
-- The empty-approach and sensor-missing branches are implemented but not
-  exercised by the canonical dataset. The tutor confirmed that missing-data
-  imputation is not required for complete SUMO output; the report justifies this
-  policy (§5) and the median imputer is retained but inert.
+- Every run currently has `status=ok` and **0 teleports**.
+- Data-quality checks: 465 empty-approach samples (0.81%) with missing
+  `mean_speed`, 0 sensor-missing rows, 0 duplicate keys and 0 unmapped arrivals.
+  `mean_speed` ranges 0.000–15.625 m/s and `occupancy` ranges 0.000–0.408.
+- The empty-approach branch is exercised by the canonical dataset (465 samples,
+  0.81%): the row is kept with `mean_speed = NaN` and `no_vehicles = 1`. The
+  sensor-missing branch is not exercised. The tutor confirmed that a simulated
+  sensor-loss experiment is not required for complete SUMO output; the report
+  justifies the policy (§5) and every model pipeline carries a train-only
+  median imputer with missingness indicators.
 
 ### M2 baseline summary
 
@@ -265,11 +267,11 @@ Fixed-time results, averaged over four seeds:
 
 | Scenario | Queue mean | Queue last 10 min | Waiting mean (s) | Speed mean (m/s) | Throughput (veh/h/approach) |
 |---|---:|---:|---:|---:|---:|
-| low | 1.35–1.40 | 1.35–1.49 | 25.0–25.8 | 9.65–9.79 | 291.5–293.0 |
-| medium | 3.03–3.22 | 2.98–3.28 | 54.4–58.9 | 8.52–8.76 | 580.5–585.3 |
-| high | 4.10–4.25 | 4.14–4.58 | 75.9–80.0 | 7.99–8.08 | 676.0–683.3 |
-| uneven (north) | 22.71 | 37.70 | 441.6 | 3.06 | 705.0 |
-| changing | 4.21–4.77 | 1.84–2.14 | 87.0–100.8 | 7.78–8.21 | 488.5–492.0 |
+| low | 1.41–1.58 | 1.28–1.68 | 26.4–29.3 | 9.58–9.75 | 284.3–307.5 |
+| medium | 3.63–4.57 | 4.05–6.65 | 68.1–91.2 | 7.70–8.24 | 571.0–597.8 |
+| high | 6.72–12.56 | 6.17–13.38 | 140.4–257.3 | 5.42–6.59 | 652.3–686.5 |
+| uneven (north) | 23.30 | 34.29 | 460.4 | 3.14 | 686.0 |
+| changing | 4.19–5.43 | 1.79–4.30 | 86.0–109.0 | 7.63–8.12 | 483.3–499.3 |
 
 Only uneven-north is flagged as ending saturated. High is stable, and changing
 recovers after the demand drops. Full tables, plots, and the RL design
@@ -284,8 +286,8 @@ observations.
 
 The dataset, features, splits, EDA, candidate comparison, tuning, blend test,
 feature ablation, diagnostics and one-shot test evaluation are complete.
-HistGradientBoosting on F4 was selected: validation MAE 2.5798, test MAE
-1.6917, RMSE 3.4851, R² 0.9328. Full methodology is in
+XGBoost on F4 was selected: validation MAE 4.8690, test MAE
+4.2972, RMSE 6.1386, R² 0.8203. Full methodology is in
 [`docs/supervised_learning_dataset.md`](docs/supervised_learning_dataset.md);
 final results are in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 
@@ -323,7 +325,7 @@ control.
 The environment, safe action rules, observation vectors, fixed-time controller
 and shared metrics are frozen in [`docs/contract_v1.md`](docs/contract_v1.md).
 DQN, Double DQN and tabular Q-Learning were trained for three seeds; the S0/S1
-ablation selected DQN S0 seed 542. Results are in
+ablation selected DQN S0 seed 1042. Results are in
 [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
 
 | Path | Status | Purpose | Output |

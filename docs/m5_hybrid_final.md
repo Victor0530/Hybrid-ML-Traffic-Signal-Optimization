@@ -1,13 +1,25 @@
 # M5 — Hybrid SL + RL controller report
 
-**Status:** Hybrid trained, validated, and evaluated once on the held-out test; final comparison in `docs/final_report.md`.
-**Selected hybrid checkpoint:** `hybrid_dqn`, state **S2**, training seed **42**
-(`models/rl/hybrid/hybrid_dqn/medium_seed42/checkpoint.pt`).
-**Protocol:** train on `medium` only, 200 episodes × 3,600 s, seeds
-42 / 542 / 1042. Validate greedily on the fixed grid
-(5 scenarios × seeds 42–45, 3,600 s per cell). No validation cell is used for
-training. The reserved test seeds `5000–5003` were evaluated once after model
-freeze; see `docs/final_report.md`.
+**Status:** updated for the Poisson-demand pipeline (2026-12-05). The analysis
+sections below retain the original deterministic-demand run as history; current
+numbers are in the snapshot here and in `results/final/`.
+**Selected hybrid checkpoint:** `hybrid_dqn`, state **S2**, training seed
+**1042** (`models/rl/hybrid/hybrid_dqn/medium_seed1042/checkpoint.pt`), Poisson
+validation queue **17.283** and waiting **349.934 s**.
+**Protocol:** train on `medium` only, 200 episodes × 3,600 s, seeds 42 / 542 /
+1042. Validate greedily on the grid (5 scenarios × seeds 42–45). The one-shot
+held-out comparison used reserved seeds **6000–6003**.
+
+**Current results:** S2 validation is statistically indistinguishable from S1
+(queue +0.14, p = 0.258; waiting −11.1 s, p = 0.768). On the held-out test S2
+records queue 17.388, waiting 360.124 s, travel 120.546 s and throughput
+1,994.0 veh/h. It beats fixed time (queue −25.4%, waiting −26.1%) but is a
+statistical dead heat with actuated (queue +0.27, p = 0.70; waiting +1.1 s,
+p = 1.00) and is significantly worse than RL-only on travel time (+3.33 s,
+p = 0.038). Recovery on `changing` is slower than RL-only (mean 510.0 s vs
+412.5 s; all runs recover). Perturbation changes the greedy action for phase
+35.5%, time 31.9%, queues 3.3–4.3% and predictions 3.8%, so the policy still
+relies mainly on signal state.
 
 ## 1. Hybrid design
 
@@ -19,10 +31,9 @@ S2 extends S1 with four SL-predicted future counts:
 | S1 | 21 | S0 + time in phase |
 | S2 | 25 | S1 + four 300 s-ahead SL count predictions |
 
-The supervised component is the selected M3 model: histogram gradient
-boosting, feature set **F4**, trained on the 5 s dataset. Its frozen test
-metrics are MAE **1.6917**, RMSE **3.4851**, R² **0.9328**, MAPE **19.00%**
-(4,800 rows; evaluated once).
+The supervised component is the selected M3 model: XGBoost, feature set
+**F4**, trained on the 5 s dataset. Its frozen test metrics are MAE **4.2972**,
+RMSE **6.1386**, R² **0.8203**, MAPE **68.46%** (4,800 rows; evaluated once).
 
 At runtime the hybrid wrapper:
 

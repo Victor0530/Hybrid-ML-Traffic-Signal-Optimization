@@ -14,7 +14,7 @@
 |---|---|---|
 | M1 --- Environment works | ✅ Complete | Four-way SUMO network, fixed-time 90 s TLS, TraCI smoke test |
 | M2 --- Data collection works | ✅ Complete | 5 scenarios × 4 seeds = 20 runs, 57,600 rows, fixed-time baseline report |
-| M3 --- SL pipeline | ✅ Complete | HGB/F4 selected; validation MAE 2.5798, test MAE 1.6917, R² 0.9328 |
+| M3 --- SL pipeline | ✅ Complete | XGBoost/F4 selected; validation MAE 4.8690, test MAE 4.2972, R² 0.8203 |
 | M4 --- RL-only pipeline | ✅ Complete | DQN S0/S1 ablation, 3 seeds, learning curves, diagnostics; S0 seed542 selected |
 | M5 --- Hybrid SL + RL | ✅ Complete | S2 hybrid trained on 3 seeds, validated, traced and reported |
 | M6 --- Final experiments | ✅ Complete | One-shot held-out test, aggregation pipeline, final report, release tag |
@@ -1126,7 +1126,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/
 │   └── final/
 │
-├── tests/                # 192 tests
+├── tests/                # 204 tests
 └── docs/                 # contract, milestone reports, final report, lane notes
 ```
 
@@ -1142,7 +1142,7 @@ Two entry points cover the pipeline:
   stages: environment check, route generation, 20 data-collection runs,
   fixed-time baseline, dataset build, EDA and tests.
 - `python -m experiments.run_all [--stage STAGE]` runs the model and final
-  evaluation stages: `sl-test`, `final-fixed`, `final-rl`, `final-hybrid`,
+  evaluation stages: `sl-test`, `final-fixed`, `final-actuated`, `final-rl`, `final-hybrid`,
   `aggregate` and `tests`, or `--stage all`. It supports `--config`,
   `--overwrite` (the SL test stage cannot be re-run), `--skip-tests` and
   `--check-only`; it skips completed controller evaluations, records the git
@@ -1230,10 +1230,10 @@ controller and common metrics are frozen in
 that contract.
 
 **Final progress:** The shared harness was used to train, tune and compare
-all candidates. HGB/F4 was selected (validation MAE 2.5798), the blend was
-rejected as not significantly better, and the test split was evaluated once
-(MAE 1.6917, RMSE 3.4851, R² 0.9328). Full details are in
-[`docs/m3_sl_final.md`](docs/m3_sl_final.md).
+all candidates on Poisson-generated demand. XGBoost/F4 was selected
+(validation MAE 4.8690), the blend was rejected as not significantly better,
+and the test split was evaluated once (MAE 4.2972, RMSE 6.1386, R² 0.8203).
+Full details are in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 
 **Acceptance check:** The best model can load and produce predictions
 from a new observation window without data leakage.
@@ -1307,15 +1307,16 @@ on any mismatch instead of predicting. Every predictor saved by
 -   [x] Discuss results, limitations and future work.
 
 **Final progress:** the one-shot held-out comparison ran on the reserved seeds
-`5000–5003` for all five scenarios (20 cells per controller, 3,600 s per cell,
-679.4 s total) and produced `results/final/final_summary.csv`,
-`final_by_scenario.csv`, `final_paired.csv`, `final_tables.md` and the summary
-figures. The report is [`docs/final_report.md`](docs/final_report.md), with task
-allocation, references, statistical comparisons and an explicit limitations
-section (deterministic demand, unretained S1/Q-Learning checkpoints, non-hermetic
-test suite). The pipeline is re-runnable through `experiments/run_all.py`, and
-the SL test split is guarded by an explicit opt-in flag and a one-shot output
-check.
+`6000–6003` for all five scenarios and four controllers — fixed time, actuated,
+RL-only DQN S0 and hybrid S2 (20 cells per controller, 3,600 s per cell) — and
+produced `results/final/final_summary.csv`, `final_by_scenario.csv`,
+`final_paired.csv`, `final_tables.md`, per-controller evaluation files and the
+summary figures. The report is [`docs/final_report.md`](docs/final_report.md),
+with task allocation, references, paired statistical comparisons and a
+limitations section covering demand calibration, actuated-controller scope,
+Q-Learning seed instability and the non-hermetic test suite. The pipeline is
+re-runnable through `experiments/run_all.py`, and the SL test split is guarded
+by an explicit opt-in flag and a one-shot output check.
 
 **Acceptance check:** All headline results can be reproduced from saved
 configurations, checkpoints and scripts. ✅
@@ -1334,20 +1335,23 @@ Validation split, F4 feature set, seed 42 (`results/sl/metrics/F4/*.json`,
 
 | Model | Initial MAE | Initial RMSE | Initial R² | Tuned MAE | Tuned RMSE | Tuned R² | Selected? |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Ridge | 2.7974 | 4.8260 | 0.8749 | N/A | N/A | N/A | No |
-| Decision Tree | 2.7802 | 6.4054 | 0.7795 | N/A | N/A | N/A | No |
-| Random Forest | 2.6536 | 6.2929 | 0.7872 | 2.6523 | 6.2876 | 0.7876 | No |
-| HistGradientBoosting | 2.5798 | 5.7665 | 0.8213 | 2.5798 | 5.7665 | 0.8213 | **Yes** |
-| XGBoost | 2.6699 | 6.0937 | 0.8005 | N/A | N/A | N/A | No |
-| Persistence baseline | 4.9831 | 6.7020 | 0.7587 | N/A | N/A | N/A | No |
-| Blend (weighted HGB + RF) | 2.5512 | 5.9530 | 0.8096 | N/A | N/A | N/A | No |
+| Ridge | 5.0173 | 7.0570 | 0.7957 | N/A | N/A | N/A | No |
+| Decision Tree | 5.5890 | 8.1907 | 0.7248 | N/A | N/A | N/A | No |
+| Random Forest | 5.0453 | 7.3175 | 0.7803 | N/A | N/A | N/A | No |
+| HistGradientBoosting | 4.8876 | 6.9019 | 0.8046 | 4.8877 | 6.8950 | 0.8050 | No |
+| XGBoost | 4.9328 | 6.9777 | 0.8003 | **4.8690** | **6.8956** | **0.8049** | **Yes** |
+| Persistence baseline | 6.1915 | 8.3032 | 0.7172 | N/A | N/A | N/A | No |
+| Blend (equal HGB + XGB) | 4.8644 | 6.8755 | 0.8061 | N/A | N/A | N/A | No |
+| Blend (weighted 0.3/0.7) | 4.8633 | 6.8788 | 0.8059 | N/A | N/A | N/A | No |
 
-The HGB configuration already used the grid-search winner, so tuning reproduced
-the same score. The blend's validation advantage was not significant (paired
-difference −0.0286, 95% CI [−0.0631, +0.0132]). Test split, evaluated once:
-HGB/F4 MAE 1.6917, RMSE 3.4851, R² 0.9328. Randomised search was also run:
-HGB 2.6807 (30 draws), Random Forest 2.6604 (20 draws); both lost to grid
-search on these small spaces (`results/sl/tuning_random/search_comparison.csv`).
+XGBoost was selected on validation MAE; the gap to HGB is not significant
+(paired difference +0.0187, 95% CI [−0.0437, +0.0937]). Neither blend improved
+significantly on XGBoost (equal −0.0046 [−0.0354, +0.0293]; weighted −0.0058
+[−0.0239, +0.0137]), so the single tuned XGBoost model was kept. Test split,
+evaluated once: XGBoost/F4 MAE 4.2972, RMSE 6.1386, R² 0.8203, MAPE 68.46%.
+Randomised search was also run and lost to grid search on these small spaces:
+HGB 4.8923 (30 draws) versus 4.8877 grid; XGBoost 4.9258 (30 draws) versus
+4.8690 grid (`results/sl/tuning_random/search_comparison.csv`).
 
 ### RL results
 
@@ -1356,11 +1360,16 @@ Validation grid, 5 scenarios × seeds 42–45, greedy evaluation
 
 | Algorithm / state | Mean waiting (s) | Mean queue | Throughput (veh/h) | Seeds | Selected? |
 |---|---:|---:|---:|---:|---|
-| Fixed-time reference | 352.04 | 17.273 | 1,991 | 20 cells | Baseline |
-| Q-Learning (S1, relative) | 310.98 | 14.669 | 2,003 | 3 | No |
-| DQN (S0) | **235.49** | **12.673** | **2,007** | 3 | **Yes** |
-| DQN (S1) | 267.63 | 14.428 | 2,002 | 3 | No |
-| Double DQN (S1) | 270.12 | 14.549 | 2,001 | 3 | No |
+| Fixed-time reference | 469.937 | 22.436 | 1,975.65 | 20 cells | Baseline |
+| Q-Learning (S0) | 425.337 | 20.995 | 1,978.45 | 3 | No |
+| Q-Learning (S1, relative) | 521.095 | 20.639 | 1,985.78 | 3 | No |
+| **DQN (S0)** | **341.745** | **15.888** | **1,995.38** | 3 | **Yes** |
+| DQN (S1) | 361.015 | 17.141 | 1,993.27 | 3 | No |
+| Double DQN (S0) | 338.782 | 15.637 | 1,995.68 | 3 | No (tie with DQN S0) |
+| Double DQN (S1) | 354.655 | 17.323 | 1,992.75 | 3 | No |
+| Longest-queue-first | 394.652 | 19.776 | 1,987.40 | 20 cells | No |
+| SARSA (S1) | 452.947 | 19.453 | 1,988.93 | 3 | No |
+| REINFORCE (S1) | 409.572 | 19.094 | 1,989.90 | 3 | No |
 
 Each seed trained 200 episodes × 3,600 s on `medium`. Detailed learning curves,
 convergence, diagnostics and paired tests are in `docs/m4_rl_final.md`; the
@@ -1368,31 +1377,37 @@ Q-Learning comparison is in its §7.
 
 ### Final system comparison
 
-Held-out comparison, reserved seeds 5000–5003, 20 matched cells per controller
+Held-out comparison, reserved seeds 6000–6003, 20 matched cells per controller
 (`results/final/final_by_scenario.csv`).
 
 | Controller | Scenario | Mean waiting (s) | Mean queue | Mean travel (s) | Throughput (veh/h) |
 |---|---|---:|---:|---:|---:|
-| Fixed-time | Low | 133.533 | 6.677 | 99.015 | 1,171.00 |
-| RL-only | Low | 74.593 | 4.894 | 98.764 | 1,172.75 |
-| Hybrid SL + RL | Low | 75.470 | 4.960 | 99.045 | 1,172.75 |
-| Fixed-time | Medium | 277.663 | 13.865 | 105.578 | 2,332.50 |
-| RL-only | Medium | 210.238 | 12.409 | 105.559 | 2,336.50 |
-| Hybrid SL + RL | Medium | 210.256 | 12.409 | 105.497 | 2,336.00 |
-| Fixed-time | High | 358.545 | 17.470 | 109.872 | 2,718.00 |
-| RL-only | High | 289.540 | 16.077 | 109.632 | 2,721.25 |
-| Hybrid SL + RL | High | 292.513 | 16.190 | 109.790 | 2,719.25 |
-| Fixed-time | Uneven | 606.206 | 30.317 | 163.168 | 1,772.25 |
-| RL-only | Uneven | 213.528 | 11.113 | 108.097 | 1,849.25 |
-| Hybrid SL + RL | Uneven | 400.103 | 19.325 | 136.180 | 1,827.25 |
-| Fixed-time | Changing | 413.647 | 19.049 | 122.472 | 1,961.25 |
-| RL-only | Changing | 343.360 | 17.092 | 121.120 | 1,963.75 |
-| Hybrid SL + RL | Changing | 352.379 | 17.537 | 122.585 | 1,963.00 |
+| Fixed-time | Low | 128.865 | 6.565 | 100.138 | 1,156.75 |
+| Actuated | Low | 43.826 | 3.791 | 96.897 | 1,157.50 |
+| Hybrid SL + RL | Low | 82.970 | 5.056 | 99.909 | 1,155.00 |
+| RL-only | Low | 83.640 | 5.094 | 99.989 | 1,156.00 |
+| Fixed-time | Medium | 369.860 | 17.764 | 112.959 | 2,330.00 |
+| Actuated | Medium | 346.802 | 17.835 | 116.334 | 2,326.75 |
+| Hybrid SL + RL | Medium | 294.376 | 15.728 | 111.928 | 2,333.50 |
+| RL-only | Medium | 287.899 | 15.286 | 111.037 | 2,332.25 |
+| Fixed-time | High | 790.283 | 36.695 | 144.415 | 2,673.00 |
+| Actuated | High | 687.695 | 29.180 | 132.144 | 2,701.25 |
+| Hybrid SL + RL | High | 641.675 | 29.170 | 132.689 | 2,692.50 |
+| RL-only | High | 674.278 | 29.947 | 133.587 | 2,690.50 |
+| Fixed-time | Uneven | 702.428 | 34.477 | 175.736 | 1,761.25 |
+| Actuated | Uneven | 367.452 | 18.531 | 129.139 | 1,836.75 |
+| Hybrid SL + RL | Uneven | 379.613 | 17.941 | 129.729 | 1,833.00 |
+| RL-only | Uneven | 293.563 | 13.674 | 114.812 | 1,842.75 |
+| Fixed-time | Changing | 446.123 | 21.123 | 131.212 | 1,955.00 |
+| Actuated | Changing | 349.168 | 16.276 | 121.849 | 1,957.75 |
+| Hybrid SL + RL | Changing | 401.988 | 19.045 | 128.477 | 1,956.00 |
+| RL-only | Changing | 388.773 | 18.358 | 126.670 | 1,955.00 |
 
-Overall means: fixed 357.919 s / 17.475 / 120.021 s / 1,991.0; RL-only
-226.252 s / 12.317 / 108.634 s / 2,008.7; hybrid 266.144 s / 14.084 /
-114.619 s / 2,003.7. Paired tests and confidence intervals are in
-`results/final/final_paired.csv` and `docs/final_report.md` §10.
+Overall means: fixed 487.512 s / 23.325 / 132.892 s / 1,975.2; actuated
+358.989 s / 17.123 / 119.273 s / 1,996.0; hybrid 360.124 s / 17.388 /
+120.546 s / 1,994.0; RL-only 345.630 s / 16.472 / 117.219 s / 1,995.3.
+Paired tests and confidence intervals are in `results/final/final_paired.csv`
+and `docs/final_report.md` §10.
 
 ------------------------------------------------------------------------
 

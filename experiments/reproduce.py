@@ -192,8 +192,9 @@ def main() -> int:
 
         print("\n=== Generate route files ===")
         for scenario in scenarios:
-            path = write_scenario_routes(scenario, config)
-            print(f"[ok] {path.relative_to(PROJECT_ROOT)}")
+            for seed in args.seeds:
+                path = write_scenario_routes(scenario, config, seed=seed)
+                print(f"[ok] {path.relative_to(PROJECT_ROOT)}")
 
     if not args.skip_collection:
         from src.simulation.data_collector import collect_run

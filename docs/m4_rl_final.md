@@ -1,13 +1,26 @@
 # M4 — RL-only controller validation report
 
-**Status:** RL-only validation and one-shot held-out test complete; final comparison in `docs/final_report.md`.
-**Selected RL-only checkpoint:** DQN, state **S0**, training seed **542**
-(`models/rl/ablation_s0/dqn/medium_seed542/checkpoint.pt`).
+**Status:** updated for the Poisson-demand pipeline (2026-12-05). The analysis
+sections below retain the original deterministic-demand run as history; the
+current numbers are in the snapshot here and in
+`results/rl/analysis/m4_m5_poisson/final_summary.csv`.
+**Selected RL-only checkpoint:** DQN, state **S0**, training seed **1042**
+(`models/rl/final_rl_only/checkpoint.pt`), Poisson validation queue **15.888**
+and waiting **341.745 s**.
 **Protocol:** train on `medium` only, 200 episodes × 3,600 s, training seeds
-42 / 542 / 1042. Evaluate greedily on the fixed validation grid
-(5 scenarios × seeds 42–45, 3,600 s per cell). No validation cell was used for
-training or tuning. The held-out test scenarios and reserved seeds
-`5000–5003` were evaluated once after model freeze; see `docs/final_report.md`.
+42 / 542 / 1042. Evaluate greedily on the validation grid (5 scenarios × seeds
+42–45, 3,600 s per cell). The one-shot held-out comparison used reserved seeds
+**6000–6003**; see `docs/final_report.md`.
+
+**Current validation snapshot (Poisson demand):** fixed time 22.436 / 469.937 s;
+DQN S0 **15.888 / 341.745 s**; DQN S1 17.141 / 361.015 s; Double DQN S1
+17.323 / 354.655 s; Double DQN S0 15.637 / 338.782 s (not significantly better);
+Q-Learning S1 20.639 / 521.095 s (per-seed waiting 473.9 / 472.0 / 617.4);
+Q-Learning S0 20.995 / 425.337 s; SARSA S1 19.453 / 452.947 s; REINFORCE S1
+19.094 / 409.572 s; longest-queue-first 19.776 / 394.652 s. DQN S0 remains the
+selected RL-only controller; the 3-algorithm × 2-state factorial shows the state
+effect (S0 > S1) is larger than the algorithm effect (DQN ≈ Double DQN ≫
+Q-Learning).
 
 ## 1. Scope and state definitions
 
@@ -394,7 +407,7 @@ fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
 
 ### 7.7 Selection and limitations
 
-- **The selected RL-only controller remains DQN S0 seed 542.** Q-Learning is a
+- **The selected RL-only controller remains DQN S0 seed 1042.** Q-Learning is a
   legitimate second family: it beats fixed time on queue (-15.0%) and
   throughput (+0.7%) and learns stably, but it does not beat DQN S0 on any
   metric and regresses at low demand.

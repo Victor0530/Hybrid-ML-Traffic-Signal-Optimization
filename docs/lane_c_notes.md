@@ -1,5 +1,9 @@
 # Lane C notes — HistGradientBoosting & XGBoost
 
+> **Historical record.** These notes describe validation work on the
+> superseded deterministic-demand dataset. Current SL results are in
+> `docs/m3_sl_final.md`.
+
 Branch `lane-c` (from `contract-v2`) · stage 2 (validation) · F4 feature set ·
 test split **not** used in this lane; the project-wide final test was later run
 once after model freeze (see `docs/final_report.md`).
