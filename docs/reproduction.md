@@ -5,7 +5,7 @@ held-out comparison from a clean checkout. Commands are shown for Windows
 PowerShell from the repository root; the Python entry points are
 platform-independent.
 
-The project has three reproducible stages:
+The project has three underlying stages:
 
 1. **Data preparation** — route generation, the 20 SUMO runs, the fixed-time
    baseline, the supervised-learning dataset and the EDA.
@@ -15,9 +15,9 @@ The project has three reproducible stages:
    controllers on the reserved held-out seeds, followed by aggregation, figures
    and tests.
 
-The stages are separate entry points on purpose. `prepare_data` and
-`run_final_evaluation` do not hide training inside the evaluation pipeline, and
-the final seeds are never used for model selection.
+`experiments.full_pipeline` runs those stages in order and adds a final
+verification step. The individual entry points remain available when only one
+part needs to be rerun. The final seeds are never used for model selection.
 
 ---
 
@@ -55,6 +55,60 @@ echo $env:SUMO_HOME
 If `sumo` is not found, install SUMO 1.28.0, add `%SUMO_HOME%\bin` to `PATH`,
 and open a new terminal so the environment change is visible.
 
+### Run the entire project
+
+After setup, the complete pipeline is one command:
+
+```powershell
+# Show every stage and command without executing or writing anything
+python -m experiments.full_pipeline --dry-run
+
+# Run the full pipeline
+python -m experiments.full_pipeline
+```
+
+The stages are:
+
+| Stage | What it does |
+|---|---|
+| `check` | Checks Python, packages, SUMO, the network, the final config and the model artifacts |
+| `data` | Runs `prepare_data` with `--skip-tests` |
+| `train-sl` | Trains XGBoost/F4 and saves the selected predictor |
+| `train-rl` | Trains DQN S0 seed 1042, or installs an existing checkpoint, at `models/rl/final_rl_only` |
+| `train-hybrid` | Trains hybrid S2 seed 1042 using the selected predictor |
+| `final` | Runs the final held-out evaluation and aggregation with `--skip-tests` |
+| `verify` | Runs the hermetic and integration test suites and checks the final outputs |
+
+Existing valid raw runs, model artifacts and final results are reused by
+default, so the wrapper is safe to rerun; the data stage still refreshes the
+fixed-time baseline, dataset and EDA from those runs. Useful variants:
+
+```powershell
+# Use already-trained artifacts and run data prep, final evaluation and tests
+python -m experiments.full_pipeline --skip-training
+
+# Rerun a contiguous range
+python -m experiments.full_pipeline --from-stage data --to-stage train-rl
+
+# Run only the final checks (requires the final outputs to exist)
+python -m experiments.full_pipeline --stage verify
+
+# Run only the default test suite in the verification stage
+python -m experiments.full_pipeline --stage verify --skip-integration
+```
+
+`--overwrite` rebuilds data, retrains the selected artifacts and reruns the
+controller evaluations. It cannot be combined with `--skip-training`. The
+supervised test split is still protected: if it has already been evaluated,
+`run_final_evaluation` refuses to rerun it. Start from a clean `results/`
+directory when deliberately repeating the entire final evaluation.
+
+Each pipeline run writes a log and a machine-readable manifest under
+`results/pipeline/<UTC timestamp>/`. The full run takes several hours on the
+development workstation: the two selected models alone take roughly 2 hours 40
+minutes, and data preparation plus the final evaluation add further SUMO time.
+`--dry-run`, `--stage check` and `--skip-training` are cheap.
+
 ---
 
 ## 2. Prepare the data
@@ -75,7 +129,7 @@ python -m experiments.prepare_data
 The script performs these steps in order and stops on the first real failure:
 
 1. checks Python, packages, SUMO and the SUMO network;
-2. generates one route file per configured scenario;
+2. generates one route file per scenario–seed pair;
 3. collects 20 SUMO runs (5 scenarios × seeds 42–45), skipping valid existing
    CSVs;
 4. runs the fixed-time baseline analysis;
@@ -89,7 +143,7 @@ A clean run should report:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-224 passed, 9 deselected
+240 passed, 9 deselected
 ```
 
 The 20 simulations are the slow part. Later runs skip valid existing CSVs and
@@ -215,10 +269,12 @@ Approximate wall-clock times on the development workstation:
 | Both selected models | about 2 hours 37 minutes |
 | Full three-seed DQN and hybrid families | over 6 hours |
 
-Training is resumable only at the command level: re-running a command starts a
-new run and writes a new timestamped log. Checkpoints are saved at the end of
-training by default. Keep the selected checkpoint directories; do not commit
-them.
+Individual training commands restart from scratch when re-run. The
+`experiments.full_pipeline` wrapper is resumable at the artifact level: it skips
+existing data, checkpoints and results unless `--overwrite` is passed, and each
+run records its actions in `results/pipeline/<UTC timestamp>/`. Checkpoints are
+saved at the end of training by default. Keep the selected checkpoint
+directories; do not commit them.
 
 ### Optional validation-only models
 
@@ -246,7 +302,7 @@ Check the configuration and the three required model artifacts first:
 python -m experiments.run_final_evaluation --check-only
 ```
 
-Then run the complete final pipeline:
+Then run the complete final evaluation:
 
 ```powershell
 python -m experiments.run_final_evaluation --stage all
@@ -312,7 +368,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-224 passed, 9 deselected
+240 passed, 9 deselected
 ```
 
 The default suite does not need SUMO, generated routes or trained models. The
@@ -325,7 +381,7 @@ python -m pytest -q -m integration
 Expected result when the canonical seed-42 routes and data exist:
 
 ```text
-9 passed, 224 deselected
+9 passed, 240 deselected
 ```
 
 The integration tests skip cleanly when their generated prerequisites are
@@ -351,8 +407,10 @@ normal run.
 | Code, configs and reports | `src/`, `configs/`, `docs/` | Yes |
 
 Each `TrafficEnvironment` owns the route file it generates and removes it in
-`close()`, including after a failed SUMO start. Generated routes therefore do
-not accumulate across runs.
+`close()`, including after a failed SUMO start. Those evaluation-time routes
+therefore do not accumulate across runs. Routes produced by `prepare_data` are
+the canonical generated inputs for the 20 data runs and remain under
+`sumo/routes/generated/`; they are ignored by Git.
 
 Do not commit raw data, generated routes, model checkpoints or results. They are
 reproducible with the commands above and are excluded by `.gitignore`.

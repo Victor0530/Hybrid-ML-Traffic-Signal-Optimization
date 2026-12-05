@@ -85,7 +85,7 @@ The objectives are:
 
 **Out of scope.** Multi-intersection coordination, pedestrian and cyclist agents, public-transport priority, emergency-vehicle pre-emption, detailed emissions modelling, real-world detector calibration, online learning on a live network, and hardware deployment. These are important but would require a different simulator, data set and safety case.
 
-**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; reproducible data, training and evaluation entry points; a test suite that separates hermetic unit tests from integration tests; and this report, including a negative result about the hybrid design.
+**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; reproducible data, training and evaluation entry points; a resumable full-project pipeline; a test suite that separates hermetic unit tests from integration tests; and this report, including a negative result about the hybrid design.
 
 ## 1.6 Measurable success criteria
 
@@ -93,13 +93,13 @@ The project set the following criteria before the final held-out run:
 
 | Criterion | Target | Final outcome |
 |---|---|---|
-| Reproducible pipeline | Data preparation, training, final evaluation and aggregation are documented and runnable | Met: `experiments/prepare_data.py` rebuilds the data, the selected training commands are in `docs/reproduction.md`, and `python -m experiments.run_final_evaluation` runs the final evaluation; aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
+| Reproducible pipeline | Data preparation, training, final evaluation and aggregation are documented and runnable | Met: `python -m experiments.full_pipeline` orchestrates data preparation, selected model training, the final evaluation and the test suites; existing artifacts are reused unless `--overwrite` is passed, and `--skip-training` runs from saved models. The selected training commands are also documented individually in `docs/reproduction.md`. Aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
 | Supervised accuracy | Test MAE below the persistence baseline and below 5 vehicles | Met: XGBoost/F4 test MAE 4.30 vs persistence 6.19 |
 | Adaptive improvement | Each adaptive controller lowers queue and waiting versus fixed-time with a paired test | Met: all three adaptive controllers significant on queue and waiting |
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
 | Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 224 hermetic tests pass; 9 integration tests are opt-in |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 240 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -375,7 +375,7 @@ The architecture deliberately separates the **predictor** from the **controller*
 
 ## 4.2 End-to-end workflow
 
-The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_final_evaluation.py` exposes the final-evaluation steps as stages, and `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
+The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_final_evaluation.py` exposes the final-evaluation steps as stages, and `experiments/full_pipeline.py` chains data preparation, selected training, that evaluation and the test suites into one resumable command. `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
 
 ![Experimental workflow. Raw SUMO runs feed the supervised dataset and the RL environment; validation selects the models; the reserved seeds produce the final comparison.](figures/experimental_workflow.png)
 
@@ -459,7 +459,7 @@ The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`,
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 224 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 240 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
@@ -786,7 +786,7 @@ The recovery analysis tests how quickly a controller returns to its pre-step que
 
 ### 6.3.3 Efficiency and scalability
 
-The supervised model is cheap at inference time: a single XGBoost prediction over 41 features is negligible compared with a SUMO step. The DQN forward pass is also cheap. The dominant cost is simulation: training 200 episodes of 3,600 s and evaluating 20 cells per controller requires many SUMO steps. The final aggregate stage is fast (about 10 s on the development machine), and the hermetic test suite runs in about 19 s. The integration suite, which launches SUMO, is slower and is therefore opt-in.
+The supervised model is cheap at inference time: a single XGBoost prediction over 41 features is negligible compared with a SUMO step. The DQN forward pass is also cheap. The dominant cost is simulation: training 200 episodes of 3,600 s and evaluating 20 cells per controller requires many SUMO steps. The final aggregate stage is fast (about 10 s on the development machine), and the hermetic test suite runs in under 30 s. The integration suite, which launches SUMO, is slower and is therefore opt-in.
 
 The pipeline is scalable in the sense that scenarios, seeds and controllers are configuration-driven. Adding a controller requires a registry entry and a config block; adding a scenario requires a demand definition. The single-intersection design does not scale directly to a network, because it has no coordination, no spillback between junctions and no shared reward. A multi-intersection extension would need a different state representation, a communication or coordination mechanism, and a more careful safety case.
 
@@ -949,7 +949,7 @@ The safety test is not a proof of real-world safety. It does not cover pedestria
 
 **Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
 
-The default test suite is hermetic: 224 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+The default test suite is hermetic: 240 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -1131,10 +1131,19 @@ The project's central finding is deliberately modest: adaptive control helps, RL
 From the repository root:
 
 ```bash
+# Show the full-project plan without executing or writing anything
+python -m experiments.full_pipeline --dry-run
+
+# Run data preparation, selected training, final evaluation and tests
+python -m experiments.full_pipeline
+
+# Reuse the selected models and run the remaining stages
+python -m experiments.full_pipeline --skip-training
+
 # Verify the config, SUMO binary, network, predictor and checkpoints
 python -m experiments.run_final_evaluation --check-only
 
-# Run the final evaluation (requires the predictor and checkpoints;
+# Run only the final evaluation (requires the predictor and checkpoints;
 # see docs/reproduction.md for data preparation and training)
 python -m experiments.run_final_evaluation
 
@@ -1181,8 +1190,8 @@ The main final artifacts are:
 ## A.5 Reproducibility checks
 
 - The final summary and paired tables were regenerated from the stored per-cell files at 10,000 bootstrap resamples; the final summary values were unchanged. Figure rendering is not claimed byte-identical.
-- The default test suite passes without SUMO or generated data: 224 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 224 deselected.
+- The default test suite passes without SUMO or generated data: 240 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 240 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 
@@ -1236,10 +1245,12 @@ This disclosure is provided so that the marker can assess the work transparently
 
 # Appendix E — Data and code availability
 
-The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. Trained checkpoints and generated results are local Gitignored artefacts under `models/` and `results/`; they are not part of the submitted repository and can be regenerated with the pipeline (`python -m experiments.run_final_evaluation`). The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
+The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. Trained checkpoints and generated results are local Gitignored artefacts under `models/` and `results/`; they are not part of the submitted repository and can be regenerated with `python -m experiments.full_pipeline`. The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
 
 The main entry points are:
 
+- `experiments/full_pipeline.py` — resumable full-project wrapper across data, training, evaluation and tests;
+- `experiments/prepare_data.py` — route generation, SUMO collection, baseline, dataset and EDA;
 - `experiments/run_final_evaluation.py` — final evaluation and reporting pipeline;
 - `src/simulation/` — SUMO collection and scenario generation;
 - `src/preprocessing/` — dataset construction and features;

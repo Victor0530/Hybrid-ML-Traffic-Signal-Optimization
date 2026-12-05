@@ -293,7 +293,8 @@ Adaptive Traffic Signal Optimisation System/
 │
 ├── experiments/
 │   ├── prepare_data.py       # routes, SUMO runs, dataset, EDA, baseline, tests
-│   └── run_final_evaluation.py  # held-out comparison, aggregate, metadata, tests
+│   ├── run_final_evaluation.py  # held-out comparison, aggregate, metadata, tests
+│   └── full_pipeline.py      # resumable wrapper for data, training, final run and tests
 │
 ├── notebooks/
 │   └── 01_eda.ipynb
@@ -308,7 +309,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 233 tests (224 hermetic + 9 integration)
+├── tests/                    # 249 tests (240 hermetic + 9 integration)
 └── docs/
     ├── assignment_report.md  # BMDS2114 template-ready report source
     ├── final_report.md       # technical report / long-form analysis
@@ -372,6 +373,24 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
+After setup, the wrapper runs the entire project in order:
+
+```powershell
+# Show every stage and command without executing or writing anything
+python -m experiments.full_pipeline --dry-run
+
+# Run data preparation, selected training, final evaluation and tests
+python -m experiments.full_pipeline
+```
+
+Existing valid raw runs, model checkpoints and final results are reused unless
+`--overwrite` is passed; the data stage still refreshes the baseline, dataset
+and EDA from those runs. Use
+`python -m experiments.full_pipeline --skip-training` when the selected models
+already exist. The individual entry points remain available, and
+[`docs/reproduction.md`](docs/reproduction.md) documents every stage and its
+cost.
+
 SUMO is a separate application; installing the Python packages does not install SUMO itself. Follow the official SUMO installation instructions and the project's setup notes.
 
 ## 11. Team Collaboration
@@ -408,7 +427,7 @@ The final evaluation pipeline enforces the following:
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
 - **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
-- **Reproducible artefacts.** `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
+- **Reproducible artefacts.** `python -m experiments.full_pipeline` runs data preparation, selected model training, the final evaluation and the test suites in a resumable order; `--dry-run` prints the plan and `--skip-training` reuses existing models. `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
 
 ## 14. Useful Resources
 

@@ -523,8 +523,8 @@ or a SUMO installation.
 The project delivered an end-to-end pipeline: simulation and scenario
 generation, a 57,600-row observation dataset, a tuned XGBoost/F4 predictor,
 DQN and tabular RL controllers, feature and state ablations, a hybrid S2
-controller, behaviour diagnostics, recovery analysis and a reproducible final
-evaluation entry point.
+controller, behaviour diagnostics, recovery analysis, a reproducible final
+evaluation and a resumable wrapper that runs the whole sequence.
 
 The main conclusion is that **all three adaptive controllers beat fixed time,
 but they are statistically tied with each other overall.** RL-only S0 is
@@ -544,15 +544,31 @@ nominally worse travel time, p≈0.038, not robust to Bonferroni correction
 ## 13. Reproducibility
 
 ```powershell
-# Full test suite
+# Show the full-project plan without executing or writing anything
+.venv\Scripts\python.exe -m experiments.full_pipeline --dry-run
+
+# Data preparation, selected training, final evaluation and tests
+.venv\Scripts\python.exe -m experiments.full_pipeline
+
+# Reuse the selected models and run the remaining stages
+.venv\Scripts\python.exe -m experiments.full_pipeline --skip-training
+
+# Default hermetic suite
 .venv\Scripts\python.exe -m pytest -q
 
-# Final one-shot comparison (skips existing outputs; test split is guarded)
+# Opt-in integration suite (SUMO and generated data required)
+.venv\Scripts\python.exe -m pytest -q -m integration
+
+# Final one-shot comparison only (skips existing outputs; test split is guarded)
 .venv\Scripts\python.exe -m experiments.run_final_evaluation --stage all
 
 # Aggregate saved outputs only
 .venv\Scripts\python.exe -m experiments.run_final_evaluation --stage aggregate
 ```
+
+The wrapper calls the existing entry points rather than duplicating them. It
+skips existing data, checkpoints and results unless `--overwrite` is passed, and
+it never uses the reserved final seeds for model selection.
 
 Key outputs:
 
