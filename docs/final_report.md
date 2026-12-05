@@ -34,7 +34,8 @@ held-out test the RL-only S0 controller is numerically best (−29.4% queue and
 over actuated is not significant overall; it is concentrated on `medium` and
 `uneven`, while actuated is better on `low` and `changing`. The four 300 s-ahead
 predictions recover most of the S1 deficit but do not beat S0: hybrid is
-significantly worse than RL-only on travel time. Fixed time remains the
+nominally worse than RL-only on travel time (p≈0.038), not robust to
+Bonferroni correction (0.038×6≈0.231). Fixed time remains the
 weakest controller but is the best reference for low demand.
 
 ### 1.1 Team roles, task allocation and project plan
@@ -222,8 +223,8 @@ Lags and rolling counts again provide the large gain; queue/speed and signal
 state add little. F3 was marginally better than F4 before tuning, so F4 was
 retained because it was pre-registered, because tuned F4 (4.8690) was the best
 result overall, and because the imbalance features aid interpretation. This is
-a weak ablation justification, stated as such. Persistence (MAE 6.1915) beats
-the current-counts-only F0 model (5.9669), confirming that lagged history, not
+a weak ablation justification, stated as such. The current-counts-only F0 model
+(MAE 5.9669) beats persistence (6.1915), confirming that lagged history, not
 the instantaneous count, carries the predictive information. The 12-step (60 s)
 lag dominates permutation importance.
 
@@ -239,14 +240,16 @@ for completeness rather than as a headline metric. The model is weakest on
 `changing` (validation MAE about 9.45 and R² close to zero), which is reported
 honestly rather than tuned away.
 
-A cross-distribution check retrained XGBoost on scenario subsets under the same
-chronological protocol. Training on all scenarios gave per-scenario validation
-MAE low 2.114, medium 3.405, high 6.169, uneven 3.579 and changing 9.397.
+A cross-distribution check retrained **untuned** XGBoost (not the tuned selected
+model) on scenario subsets under the same chronological protocol. Training on
+all scenarios gave per-scenario validation MAE low 2.114, medium 3.405, high
+6.169, uneven 3.579 and changing 9.397.
 Training only on low+medium degraded sharply out of distribution: high 10.851
 (+75.9%), uneven 16.582 (+363%) and changing 14.511 (+54%), while
 in-distribution low/medium stayed at 2.028/3.541. Leaving `changing` out of
 training barely changed its error (9.408), and leaving `uneven` out raised
-uneven MAE from 3.579 to 5.780 (+61.5%). The model therefore generalises within
+uneven MAE from 3.579 to 5.780 (+61.5%) for the untuned model. The tuned
+selected model is the one reported above. The model therefore generalises within
 the demand levels it has seen but not to a busier or structurally different
 regime, the expected limitation of a purely supervised predictor.
 
@@ -258,8 +261,8 @@ rate 0.001 and epsilon decay 0.98 from 1.0 to 0.05. Training is 200 episodes of
 3,600 s on `medium`, repeated for seeds 42, 542 and 1042. Evaluation is greedy on
 the fixed validation grid (5 scenarios × seeds 42–45). Double DQN (van Hasselt
 et al., 2016) was also trained for three seeds on S1; it was statistically
-indistinguishable from DQN S1 (queue 14.55 vs 14.43, waiting 270.1 s vs 267.6 s),
-so the simpler DQN was kept.
+indistinguishable from DQN S1 (queue 17.323 vs 17.141, waiting 354.655 s vs
+361.015 s), so the simpler DQN was kept.
 
 ### State ablation
 
@@ -271,9 +274,10 @@ so the simpler DQN was kept.
 
 S0 beats fixed time on queue and waiting in all 20 validation cells. S1 is
 slightly better on low/high/changing and essentially tied on medium, but it
-collapses on `uneven`: queue 21.32 vs 11.90 and waiting 412.5 s vs 232.3 s.
-The paired S1 − S0 difference is queue +1.755 [+0.275, +3.646] and waiting
-+32.146 [+2.991, +68.121]. The entire S0 advantage is the uneven scenario.
+degrades on `uneven`: queue 16.84 vs 13.41 and waiting 351.3 s vs 293.1 s — a
+degradation, not a collapse. The paired S1 − S0 difference is queue +1.755
+[+0.275, +3.646] and waiting +32.146 [+2.991, +68.121]. The entire S0 advantage
+is the uneven scenario.
 
 Learning curves converge around episode 60 for queue and episode 100–117 for
 waiting/reward. S0 has a slightly better final training level and tighter
@@ -300,8 +304,9 @@ the agent visits only a small fraction per seed, illustrating the
 sample-efficiency limit that motivated the neural network.
 
 The selected RL-only checkpoint is **S0, seed 1042**
-(`models/rl/final_rl_only/checkpoint.pt`), with Poisson validation queue 15.448
-and waiting 319.874 s.
+(`models/rl/final_rl_only/checkpoint.pt`). Its own 20-cell Poisson validation
+run records queue 15.448 and waiting 319.874 s; the S0 family mean across the
+three training seeds is 15.888 / 341.745 s.
 
 ## 8. Hybrid integration
 
@@ -413,40 +418,40 @@ Negative queue/waiting/travel differences favour A; positive throughput/reward
 differences favour A. All six pairs are in `results/final/final_paired.csv`; the
 three tables below cover the main research comparisons.
 
-**RL-only S0 ? fixed time:**
+**RL-only S0 − fixed time:**
 
 | Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
 |---|---:|---:|---:|---:|
-| Queue | ?6.853 | [?10.370, ?3.797] | 20/20 | <0.001 |
-| Waiting | ?141.881 | [?206.278, ?84.308] | 20/20 | <0.001 |
-| Travel time | ?15.673 | [?26.438, ?6.038] | 18/20 | <0.001 |
+| Queue | −6.853 | [−10.370, −3.797] | 20/20 | <0.001 |
+| Waiting | −141.881 | [−206.278, −84.308] | 20/20 | <0.001 |
+| Travel time | −15.673 | [−26.438, −6.038] | 18/20 | <0.001 |
 | Throughput | +20.1 | [+6.75, +36.0] | 17/20 | 0.00944 |
 | Reward | +5,049.8 | [+2,929.9, +7,472.8] | 20/20 | <0.001 |
 
-**Hybrid S2 ? fixed time:**
+**Hybrid S2 − fixed time:**
 
 | Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
 |---|---:|---:|---:|---:|
-| Queue | ?5.937 | [?8.803, ?3.383] | 19/20 | <0.001 |
-| Waiting | ?127.388 | [?178.752, ?80.596] | 19/20 | <0.001 |
-| Travel time | ?12.346 | [?20.795, ?4.806] | 16/20 | 0.00271 |
+| Queue | −5.937 | [−8.803, −3.383] | 19/20 | <0.001 |
+| Waiting | −127.388 | [−178.752, −80.596] | 19/20 | <0.001 |
+| Travel time | −12.346 | [−20.795, −4.806] | 16/20 | 0.00271 |
 | Throughput | +18.8 | [+6.40, +33.25] | 17/20 | 0.0221 |
 | Reward | +4,482.1 | [+2,750.2, +6,403.4] | 20/20 | <0.001 |
 
-**Hybrid S2 ? RL-only S0:**
+**Hybrid S2 − RL-only S0:**
 
 | Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
 |---|---:|---:|---:|---:|
 | Queue | +0.916 | [+0.012, +1.865] | 6/20 | 0.0898 |
-| Waiting | +14.494 | [?6.369, +35.412] | 6/20 | 0.1815 |
+| Waiting | +14.494 | [−6.369, +35.412] | 6/20 | 0.1815 |
 | Travel time | +3.327 | [+0.627, +6.483] | 5/20 | 0.0385 |
-| Throughput | ?1.300 | [?4.300, +1.300] | 8/20 | 0.5513 |
-| Reward | ?567.7 | [?1,317.9, +124.1] | 6/20 | 0.1187 |
+| Throughput | −1.300 | [−4.300, +1.300] | 8/20 | 0.5513 |
+| Reward | −567.7 | [−1,317.9, +124.1] | 6/20 | 0.1187 |
 
 The hybrid is worse than RL-only in direction on queue, waiting and travel, but
 only the travel difference is nominally significant (p=0.0385). It does not
 survive a Bonferroni correction across the six adaptive comparisons
-(0.0385 ? 6 = 0.231), so it should be described as suggestive, not definitive.
+(0.0385 × 6 = 0.231), so it should be described as suggestive, not definitive.
 The queue and waiting differences are not significant. The honest conclusion is
 that the forecast did not improve the learned policy, not that the hybrid is
 catastrophically worse. Per-scenario comparisons have only four cells each and
@@ -456,12 +461,13 @@ are descriptive; the 20-cell overall tests are the main uncertainty statement.
 
 The validation evidence supports a clear answer to the research question. RL
 can substantially improve on fixed-time control, but the benefit is not
-uniform: S0 wins on queue and waiting overall and in every validation cell,
-while S1 and S2 fail on asymmetric demand. The failure is not caused by the
-supervised model. It is a state/feature limitation: time-in-phase and four
-future count predictions do not give the agent a usable representation of
-which approach is starving, and the scalar reward can trade a long north queue
-against several short queues elsewhere.
+uniform: S0 wins on queue and waiting overall, S1 wins some low/high/changing
+cells, and S2 is worse on `uneven` but does not collapse. The hybrid's
+residual disadvantage is not caused by the supervised model. It is a
+state/feature limitation: time-in-phase and four future count predictions do not
+give the agent a usable representation of which approach is starving, and the
+scalar reward can trade a long north queue against several short queues
+elsewhere.
 
 The hybrid is therefore a negative result for the chosen S2 design, not a
 failed implementation. The predictor is accurate on the held-out test
@@ -519,7 +525,8 @@ The main conclusion is that **all three adaptive controllers beat fixed time,
 but they are statistically tied with each other overall.** RL-only S0 is
 numerically best (queue −29.4%, waiting −29.1%), actuated is close behind
 (−26.6%/−26.4%), and the S2 hybrid does not improve on RL-only (−25.4%/−26.1%;
-significantly worse travel time). Future work should:
+nominally worse travel time, p≈0.038, not robust to Bonferroni correction
+(0.038×6≈0.231)). Future work should:
 
 - add a fairness or max-queue term to the reward;
 - give the hybrid explicit queue/waiting forecasts and uncertainty;

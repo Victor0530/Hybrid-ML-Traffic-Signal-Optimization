@@ -248,6 +248,7 @@ The evaluation also reports recovery time after the demand change, SL performanc
 | Pandas | Dataset handling and preprocessing. |
 | NumPy | Numerical operations. |
 | Scikit-learn | SL models and evaluation. |
+| XGBoost | Selected supervised model (XGBoost/F4) for 300 s-ahead demand prediction. |
 | PyTorch | DQN and Double DQN implementations. |
 | Matplotlib | Charts and result visualisation. |
 | Git and GitHub | Version control and team collaboration. |

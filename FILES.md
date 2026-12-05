@@ -20,7 +20,7 @@ in the delivered repository.
 | **M1** | Environment and SUMO simulation work | ✅ Complete |
 | **M2** | Reproducible traffic dataset and fixed-time baseline | ✅ Complete |
 | **M3** | Supervised-learning pipeline | ✅ Complete - XGBoost/F4 selected and test-evaluated once |
-| **M4** | RL-only signal controller | ✅ Complete - S0/S1 ablation and S0 seed542 selected |
+| **M4** | RL-only signal controller | ✅ Complete - S0/S1 ablation and S0 seed 1042 selected |
 | **M5** | Hybrid SL + RL controller | ✅ Complete - S2 trained, validated, traced and reported |
 | **M6** | Final comparison and report | ✅ Complete - one-shot test, aggregation, report and release |
 

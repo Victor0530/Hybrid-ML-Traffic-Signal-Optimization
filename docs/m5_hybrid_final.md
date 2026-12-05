@@ -15,11 +15,14 @@ held-out comparison used reserved seeds **6000–6003**.
 records queue 17.388, waiting 360.124 s, travel 120.546 s and throughput
 1,994.0 veh/h. It beats fixed time (queue −25.4%, waiting −26.1%) but is a
 statistical dead heat with actuated (queue +0.27, p = 0.70; waiting +1.1 s,
-p = 1.00) and is significantly worse than RL-only on travel time (+3.33 s,
-p = 0.038). Recovery on `changing` is slower than RL-only (mean 510.0 s vs
-412.5 s; all runs recover). Perturbation changes the greedy action for phase
-35.5%, time 31.9%, queues 3.3–4.3% and predictions 3.8%, so the policy still
-relies mainly on signal state.
+p = 1.00). Against RL-only S0, the 10,000-resample paired differences are
+queue +0.916 [+0.012, +1.865] (p = 0.090), waiting +14.494 [−6.369, +35.412]
+(p = 0.181) and travel +3.327 [+0.627, +6.483] (p = 0.0385); the travel
+difference is nominally significant but not robust to Bonferroni correction
+(0.0385 × 6 ≈ 0.231). Recovery on `changing` is slower than RL-only (mean
+510.0 s vs 412.5 s; all runs recover). Perturbation changes the greedy action
+for phase 35.5%, time 31.9%, queues 3.3–4.3% and predictions 3.8%, so the policy
+still relies mainly on signal state.
 
 ## 1. Hybrid design
 
@@ -98,10 +101,11 @@ Figures: `results/rl/analysis/m5/learning_curves.csv` and
 
 ## 3. Greedy validation results
 
-> **Historical note.** The table below is the pre-SIM-1 deterministic-demand
-> validation snapshot retained for the M5 development trail. The current
-> Poisson validation and the final held-out results are in
-> `docs/assignment_report.md` and `results/final/`.
+> **Historical note.** The tables, per-scenario prose and paired comparisons in
+> this section are the pre-SIM-1 deterministic-demand validation snapshot
+> retained for the M5 development trail. The current Poisson validation and the
+> final held-out results are in `docs/assignment_report.md` and
+> `results/final/`.
 
 Overall means over the 20 validation cells (mean ± std across cells; each state
 is averaged over the three training seeds per cell):
@@ -196,21 +200,22 @@ starved approach.
 
 ## 5. Recovery and interpretability
 
-**Recovery after the demand drop.** The `changing` scenario rises from 400 to
-800 veh/h at 1,800 s and drops back to 400 veh/h at 2,700 s. Recovery time is
-the time after 2,700 s until the 60 s rolling queue first returns to within
-10% (+1 vehicle) of the controller's own 1,200–1,800 s baseline.
+**Recovery after the demand drop (held-out final test).** The `changing`
+scenario rises from 400 to 800 veh/h at 1,800 s and drops back to 400 veh/h at
+2,700 s. Recovery time is the time after 2,700 s until the 60 s rolling queue
+first returns to within 10% (+1 vehicle) of the controller's own 1,200–1,800 s
+baseline.
 
 | Controller | Mean recovery (s) | Recovered runs | Censored runs |
 |---|---:|---:|---:|
-| Fixed time | **318.75** | 4/4 | 0 |
-| RL-only S0 | 341.25 | 4/4 | 0 |
-| RL-only S1 | 341.25 | 4/4 | 0 |
-| Hybrid S2 | 326.25 | 4/4 | 0 |
+| **RL-only S0** | **412.5** | 4/4 | 0 |
+| Hybrid S2 | 510.0 | 4/4 | 0 |
 
-The hybrid recovers about 15 s faster than S0/S1 but remains 7.5 s slower than
-fixed time. All runs recover, so no observations are censored. Per-seed hybrid
-recovery is 330 / 330 / 330 / 315 s.
+The hybrid recovers about 97.5 s more slowly than RL-only S0. All runs recover,
+so no observations are censored. Per-seed hybrid recovery is
+465 / 705 / 675 / 195 s; RL-only S0 is 405 / 480 / 540 / 225 s. The earlier
+deterministic validation recovery (fixed time 318.75 s, RL-only S0/S1 341.25 s,
+hybrid 326.25 s) is historical and superseded by the held-out result.
 
 **Greedy decision structure.** The perturbation test replaces one state input
 at a time with a donor value from another decision. A high action-change rate
@@ -262,11 +267,10 @@ Limitations:
   predictor failure.
 - Per-scenario tests have only four cells and are descriptive; the 20-cell
   paired bootstrap is the main uncertainty statement.
-- The three S1 training checkpoints were not retained (`models/rl/ablation_s1/`
-  is absent); the S1 validation table is supported by the saved evaluation CSVs
-  in `results/rl/ablation_s1/`, but S1 cannot be re-evaluated without
-  retraining.
-- An actuated baseline remains an optional extra comparison, not part of the
-  required three-way comparison.
-- The held-out test scenarios and reserved seeds `5000–5003` were evaluated once
+- The three S1 training checkpoints are retained under `models/rl/ablation_s1/`
+  for seeds 42, 542 and 1042, so the S1 validation table can be re-evaluated
+  without retraining.
+- Actuated control is included in the final four-controller comparison; within
+  M5 it remains an optional extra.
+- The held-out test scenarios and reserved seeds `6000–6003` were evaluated once
   after model freeze; final results are in `docs/final_report.md`.

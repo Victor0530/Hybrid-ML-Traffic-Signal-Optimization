@@ -628,10 +628,10 @@ A model that only works on the demand level it was trained on is not useful for 
 | Low + medium | High | MAE increases by about 75.9% |
 | Low + medium | Uneven | MAE increases by about 363% |
 | Low + medium | Changing | MAE increases by about 54% |
-| All except uneven | Uneven | MAE rises from 3.579 to 5.780 |
+| All except uneven | Uneven | MAE rises from 3.579 to 5.780 (untuned XGBoost) |
 | All except changing | Changing | MAE stays around 9.4 |
 
-The uneven scenario is the most sensitive to being left out. When the model is trained without uneven demand, its MAE on uneven rises from 3.579 to 5.780, a 61.5% increase. This is expected: the uneven scenario has a dominant north approach that is not represented in the balanced training scenarios. The changing scenario is different: even when it is included in training, its MAE stays around 9.4, because the step change is not predictable from history alone. This is a structural limitation, not a data-splitting problem.
+The uneven scenario is the most sensitive to being left out. When **untuned** XGBoost is trained without uneven demand, its MAE on uneven rises from 3.579 to 5.780, a 61.5% increase. This is the cross-distribution/feature-set check, not the tuned selected model. This is expected: the uneven scenario has a dominant north approach that is not represented in the balanced training scenarios. The changing scenario is different: even when it is included in training, its MAE stays around 9.4, because the step change is not predictable from history alone. This is a structural limitation, not a data-splitting problem.
 
 The cross-distribution result has a direct implication for the hybrid controller. The predictor was trained on all five scenarios, so it has seen uneven and changing demand during supervised training. But the controller is evaluated on new seeds, and the predictor's errors on the changing scenario are large. If the controller relies on the forecast in the changing scenario, it may be misled. Section 6 examines whether this happened.
 
@@ -757,7 +757,7 @@ SARSA and REINFORCE are weaker than DQN but not disastrous. SARSA S1 reaches 19.
 
 ### 6.2.4 Why the hybrid was retained as a negative result
 
-The hybrid was not discarded when it failed to beat S0 on validation. It was retained for the final held-out comparison because the research question requires an honest test, and because a validation difference of 1.4 queue vehicles could plausibly reverse on new seeds. The final result confirms the validation signal: the hybrid is statistically tied with actuated and significantly worse than RL-only on travel time. This is a negative result for the S2 design, but it is a positive result for the experimental method: the project did not stop at a convenient validation table.
+The hybrid was not discarded when it failed to beat S0 on validation. It was retained for the final held-out comparison because the research question requires an honest test, and because a validation difference of 1.4 queue vehicles could plausibly reverse on new seeds. The final result confirms the validation signal: the hybrid is statistically tied with actuated and nominally worse than RL-only on travel time (p≈0.038), a difference that is not robust to multiple-comparison correction. This is a negative result for the S2 design, but it is a positive result for the experimental method: the project did not stop at a convenient validation table.
 
 ## 6.3 Robustness, efficiency and scalability
 
@@ -780,7 +780,7 @@ The perturbation analysis is the main robustness test for the RL controllers. It
 
 The DQN is sensitive to phase and time, which is expected because those features determine the legal action. The queue perturbations have a smaller marginal effect, which suggests that the network has already encoded queue information in its hidden layers. The Q-Learning agent's zero sensitivity to queue perturbation is a weakness: its discretisation may map different queue states to the same bin, so perturbing the queue does not change the action. The hybrid's prediction perturbations change the action only 1.0% on validation and 3.8% on held-out, which is consistent with the forecast being a weak marginal signal.
 
-The recovery analysis tests how quickly a controller returns to its pre-step queue level after the changing scenario's step change. On validation, the fixed-time controller recovers in 318.75 s, DQN S0 in 341.25 s, DQN S1 in 341.25 s, and the hybrid in 326.25 s. These numbers are close; the adaptive controllers do not recover dramatically faster than fixed-time on this metric. The changing scenario is difficult for all controllers because the step change is abrupt and the controller has no explicit change-point detector. The hybrid's slightly faster recovery may be due to its forecast features, but the difference is small and should not be over-interpreted.
+The recovery analysis tests how quickly a controller returns to its pre-step queue level after the changing scenario's step change. On validation, the fixed-time controller recovers in 318.75 s, DQN S0 in 341.25 s, DQN S1 in 341.25 s, and the hybrid in 326.25 s; these differences are small. On the held-out final seeds, RL-only S0 recovered in 412.5 s and the hybrid in 510.0 s. All runs recovered, and the hybrid was about 97.5 s slower. The changing scenario is difficult for all controllers, so recovery time should be read as a secondary diagnostic rather than a decisive ranking criterion. The changing scenario is difficult for all controllers because the step change is abrupt and the controller has no explicit change-point detector. The hybrid's slightly faster recovery may be due to its forecast features, but the difference is small and should not be over-interpreted.
 
 ### 6.3.3 Efficiency and scalability
 
@@ -1233,7 +1233,7 @@ This disclosure is provided so that the marker can assess the work transparently
 
 # Appendix E — Data and code availability
 
-The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. The trained checkpoints and generated results are stored in the repository's `models/` and `results/` directories. The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
+The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. Trained checkpoints and generated results are local Gitignored artefacts under `models/` and `results/`; they are not part of the submitted repository and can be regenerated with the pipeline (`python -m experiments.run_all`). The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
 
 The main entry points are:
 

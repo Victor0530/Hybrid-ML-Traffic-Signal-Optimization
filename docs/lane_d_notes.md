@@ -3,6 +3,12 @@
 > **Historical record.** These notes describe the lane's work before the SIM-1
 > change to per-seed Poisson demand. Current RL results are in
 > `docs/m4_rl_final.md` and the final comparison in `docs/final_report.md`.
+>
+> **Final selections (current).** The final RL-only checkpoint is
+> `models/rl/final_rl_only` (DQN S0, training seed 1042); the final hybrid
+> checkpoint is `models/rl/hybrid/hybrid_dqn/medium_seed1042` (S2). The reserved
+> final test seeds are **6000–6003**. The numbers below are historical working
+> notes, not the final reported values.
 
 Branch `lane-d` (from tag `contract-v2`) · owner lane: RL agents, baselines,
 review and integration. The validation/test split is defined in §4.1.

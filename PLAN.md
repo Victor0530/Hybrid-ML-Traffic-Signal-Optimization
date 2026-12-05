@@ -15,7 +15,7 @@
 | M1 --- Environment works | ✅ Complete | Four-way SUMO network, fixed-time 90 s TLS, TraCI smoke test |
 | M2 --- Data collection works | ✅ Complete | 5 scenarios × 4 seeds = 20 runs, 57,600 rows, fixed-time baseline report |
 | M3 --- SL pipeline | ✅ Complete | XGBoost/F4 selected; validation MAE 4.8690, test MAE 4.2972, R² 0.8203 |
-| M4 --- RL-only pipeline | ✅ Complete | DQN S0/S1 ablation, 3 seeds, learning curves, diagnostics; S0 seed542 selected |
+| M4 --- RL-only pipeline | ✅ Complete | DQN S0/S1 ablation, 3 seeds, learning curves, diagnostics; S0 seed 1042 selected |
 | M5 --- Hybrid SL + RL | ✅ Complete | S2 hybrid trained on 3 seeds, validated, traced and reported |
 | M6 --- Final experiments | ✅ Complete | One-shot held-out test, aggregation pipeline, final report, release tag |
 
@@ -1262,7 +1262,7 @@ native fixed-time programme. Observation states S0/S1/S2 and the shared traffic
 metrics are frozen in [`docs/contract_v1.md`](docs/contract_v1.md).
 
 **Final progress:** DQN and Double DQN were implemented and trained for three
-seeds. The S0/S1 ablation showed S0 is the better RL-only state; S0 seed542 was
+seeds. The S0/S1 ablation showed S0 is the better RL-only state; S0 seed 1042 was
 selected. Tabular Q-Learning was re-run under the same harness (3 seeds ×
 200 episodes × 3,600 s) as the second RL family: it beat fixed time on queue
 (−15.0%) and throughput (+0.7%) but was dominated by DQN S0 on every metric,

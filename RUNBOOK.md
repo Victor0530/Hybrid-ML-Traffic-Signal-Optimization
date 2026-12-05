@@ -765,7 +765,7 @@ This runbook only lists commands and outputs.
 ## M4 — RL-only controller ✅
 
 > **Status: complete.** DQN and Double DQN are implemented, the S0/S1 state
-> ablation ran on three training seeds, and the S0 seed-542 checkpoint was
+> ablation ran on three training seeds, and the S0 seed-1042 checkpoint was
 > selected (`models/rl/final_rl_only`). Tabular Q-Learning was re-run under the
 > same harness as a second RL family; it is reported on the validation grid
 > only because the reserved test seeds were already consumed by the DQN
@@ -893,7 +893,9 @@ results\final\final_overall.png
 results\final\final_by_scenario.png
 results\final\final_learning_curves.png
 results\final\final_metadata.csv
-results\final\analysis\final_hybrid_vs_rl\*.csv
+results\final\analysis\hybrid_vs_rl_only\hybrid_vs_rl_only\*.csv
+results\final\analysis\rl_only_vs_actuated\rl_only_vs_actuated\*.csv
+results\final\analysis\hybrid_vs_actuated\hybrid_vs_actuated\*.csv
 results\final\run_all_metadata.json
 ```
 

@@ -83,10 +83,11 @@ band) and `results/rl/analysis/m4/convergence.csv`.
 
 ## 3. Greedy validation results
 
-> **Historical note.** The table below is the pre-SIM-1 deterministic-demand
-> validation snapshot retained for the M4 development trail. The current
-> Poisson validation and the final held-out results are in
-> `docs/assignment_report.md` and `results/final/`.
+> **Historical note.** The validation table, per-scenario table, prose and
+> paired comparisons in this section are the pre-SIM-1 deterministic-demand
+> snapshot retained for the M4 development trail. The current Poisson validation
+> and the final held-out results are in `docs/assignment_report.md` and
+> `results/final/`.
 
 Overall means over the 20 validation cells (mean ± std across cells; the S0/S1
 rows are also averaged over the three training seeds per cell):
@@ -232,10 +233,10 @@ feature produces a similar but slightly more dispersed pattern.
 
 ## 6. Selection and limitations
 
-**Selected RL-only controller:** DQN with **S0**, training seed **542**
-(`models/rl/ablation_s0/dqn/medium_seed542/checkpoint.pt`). It has the best
-three-seed validation queue/waiting means (12.507 / 231.377), avoids the S1
-uneven failure, and is the simplest state. The checkpoint is copied to
+**Selected RL-only controller:** DQN with **S0**, training seed **1042**
+(`models/rl/final_rl_only/checkpoint.pt`). It has the best three-seed Poisson
+validation queue/waiting means (15.888 / 341.745 s), avoids the S1 uneven
+degradation, and is the simplest state. The checkpoint is stored at
 `models/rl/final_rl_only/` for the final comparison.
 
 Limitations:
@@ -249,10 +250,10 @@ Limitations:
   20-cell overall paired bootstrap is the main uncertainty statement.
 - Diagnostics sample the agent's 15 s decision points, so shorter clearance
   phases are not resolved.
-- Fixed-time results are the native 90 s SUMO programme; an actuated baseline
-  remains an optional extra comparison, not part of the required three-way
-  comparison.
-- The held-out test scenarios and reserved seeds `5000–5003` were evaluated once after model freeze; final results are in `docs/final_report.md`.
+- Fixed-time results are the native 90 s SUMO programme; actuated control is
+  included in the final four-controller comparison, and remains only an optional
+  extra within M4.
+- The held-out test scenarios and reserved seeds `6000–6003` were evaluated once after model freeze; final results are in `docs/final_report.md`.
 
 ## 7. Tabular Q-Learning: a second RL family
 
@@ -274,7 +275,7 @@ two variants of one network.
 | Actions | hold / switch, mapped to the through greens `{0, 4}` |
 | Minimum hold / maximum red | 30 s / 120 s (agent-side guard) |
 | Learning rate / discount | 0.1 / 0.95 |
-| Exploration | epsilon 1.0 ? 0.01, decay 0.985 per episode |
+| Exploration | epsilon 1.0 → 0.01, decay 0.985 per episode |
 | Training | 200 episodes × 3,600 s on `medium`, seeds 42 / 542 / 1042 |
 
 TD(0) updates happen online inside `act()`, because the shared training loop
@@ -298,6 +299,12 @@ across seeds: queue **12.67 ± 0.04**, waiting **221.9 ± 1.3 s**, reward
 **-8,366.7 ± 40.9**. Training is as reproducible as the DQN runs.
 
 ### 7.3 Greedy validation results
+
+> **Historical note.** The results and comparisons in §7.3–§7.6 are the pre-SIM-1
+> deterministic-demand run retained for the development trail. On the current
+> Poisson grid, Q-Learning S1 records queue **20.639** and waiting **521.095 s**,
+> while DQN S0 records **15.888 / 341.745 s**, so the DQN advantage remains. The
+> old deltas below are not recomputed for Poisson demand.
 
 Five scenarios × seeds 42–45, greedy policy, no learning.
 
@@ -406,7 +413,7 @@ the switch table P(switch) is 0.00 below 30 s, 0.69–0.97 at 30–45 s and
 negative imbalance, where the waiting axis is much busier (P(switch) = 0.97).
 This explains both the good `uneven` result and the poor low-demand fairness.
 
-Recovery after the 400 ? 800 ? 400 veh/h change in `changing`: 420 / 315 /
+Recovery after the 400 → 800 → 400 veh/h change in `changing`: 420 / 315 /
 240 / 300 s, **mean 318.75 s**, all runs recovered. That is the same mean as
 fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
 
@@ -416,7 +423,7 @@ fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
   legitimate second family: it beats fixed time on queue (-15.0%) and
   throughput (+0.7%) and learns stably, but it does not beat DQN S0 on any
   metric and regresses at low demand.
-- The reserved held-out test seeds `5000–5003` were consumed by the
+- The reserved held-out test seeds `6000–6003` were consumed by the
   pre-registered DQN selection. Q-Learning is therefore reported on the
   validation grid only; it cannot replace the final RL-only controller after
   the test set has been seen.
