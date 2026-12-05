@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 from dataclasses import dataclass
@@ -33,6 +34,8 @@ from typing import Any, Mapping, Protocol
 import numpy as np
 import traci
 import yaml
+
+LOGGER = logging.getLogger(__name__)
 
 from src.evaluation.metrics import aggregate_traffic_metrics
 from src.simulation.scenario_generator import (
@@ -417,7 +420,7 @@ class TrafficEnvironment:
             try:
                 traci.close()
             except Exception:  # noqa: BLE001 - closing must not mask results
-                pass
+                LOGGER.debug("TraCI close failed", exc_info=True)
             self._started = False
 
     def run_episode(
