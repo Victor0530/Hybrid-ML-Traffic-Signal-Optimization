@@ -99,7 +99,7 @@ The project set the following criteria before the final held-out run:
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
 | Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 196 hermetic tests pass; 9 integration tests are opt-in |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 204 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -457,7 +457,7 @@ The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`,
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 196 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 204 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
@@ -945,7 +945,9 @@ The safety episode is a separate integration test. It runs a 900 s low-demand ep
 
 The safety test is not a proof of real-world safety. It does not cover pedestrians, cyclists, emergency vehicles, detector failure or communication loss. It does cover the specific failure modes that the action abstraction and clearance logic could introduce: invalid phases, missed clearance, minimum-green violations and runaway green durations. The zero-teleport result is also a useful check that the controller does not create blockages that force SUMO to remove vehicles.
 
-The default test suite is hermetic: 196 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+**Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
+
+The default test suite is hermetic: 204 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -1176,8 +1178,8 @@ The main final artifacts are:
 ## A.5 Reproducibility checks
 
 - The final aggregate CSV was regenerated from the stored per-cell files and was byte-identical.
-- The default test suite passes without SUMO or generated data: 196 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 196 deselected.
+- The default test suite passes without SUMO or generated data: 204 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 204 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 

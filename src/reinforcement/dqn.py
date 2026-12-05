@@ -147,6 +147,18 @@ class DQNAgent:
         self.max_red = float(params["max_red"])
         self.seed = int(params["seed"])
 
+        # Reward weights and the environment's green-duration cap default to
+        # the frozen contract, so the agent optimises the reward the
+        # environment reports and knows when a requested hold is overridden.
+        contract = load_rl_config()
+        reward = contract.get("reward") or {}
+        environment = contract.get("environment") or {}
+        self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
+        self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
+        self.max_green = float(
+            params.get("max_green", environment.get("max_green", 60.0))
+        )
+
         if not 0.0 <= self.gamma <= 1.0:
             raise ValueError("gamma must be in [0, 1]")
         if not 0.0 < self.learning_rate:
@@ -169,6 +181,8 @@ class DQNAgent:
             raise ValueError("min_hold must be non-negative")
         if self.max_red < 0:
             raise ValueError("max_red must be non-negative")
+        if self.max_green <= 0:
+            raise ValueError("max_green must be positive")
 
         self.allowed_phases = tuple(int(phase) for phase in params["allowed_phases"])
         if not self.allowed_phases or len(set(self.allowed_phases)) != len(self.allowed_phases):
@@ -176,14 +190,6 @@ class DQNAgent:
         if any(phase not in GREEN_PHASES for phase in self.allowed_phases):
             raise ValueError(f"allowed_phases must be drawn from {GREEN_PHASES}")
         self.n_actions = len(self.allowed_phases)
-
-        # Reward weights default to the frozen contract so the agent optimises
-        # exactly the reward the environment reports for the step ending at
-        # the observation. Per-agent overrides stay possible for experiments.
-        contract = load_rl_config()
-        reward = contract.get("reward") or {}
-        self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
-        self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
 
         self.input_dim = observation_size(self.state)
         torch.manual_seed(self.seed)
@@ -245,7 +251,10 @@ class DQNAgent:
             action = forced
         else:
             action = self._select_action(state)
-        self._previous = (state, self._executed_action(observation, action))
+        executed = self._executed_action(observation, action)
+        # An unrepresentable forced phase has no honest action label; drop the
+        # transition instead of storing the requested hold as if it ran.
+        self._previous = None if executed is None else (state, executed)
         return self.allowed_phases[action]
 
     def save(self, path: str | Path) -> Path:
@@ -308,6 +317,7 @@ class DQNAgent:
             "min_green": self.min_green,
             "min_hold": self.min_hold,
             "max_red": self.max_red,
+            "max_green": self.max_green,
             "reward_alpha": self.reward_alpha,
             "reward_beta": self.reward_beta,
             "seed": self.seed,
@@ -449,13 +459,31 @@ class DQNAgent:
             return self.allowed_phases.index(phase)
         return None
 
-    def _executed_action(self, observation: Observation, action: int) -> int:
-        """Index of the action the environment will actually execute."""
+    def _executed_action(self, observation: Observation, action: int) -> int | None:
+        """Index of the action the environment will actually execute.
+
+        The environment caps every green at ``max_green``: once the current
+        green has run that long it ignores the request and advances to the
+        next green in programme order. That forced phase is often not in
+        ``allowed_phases`` (with the through-green policy, 0 -> 2 and
+        4 -> 6). There is then no truthful action label: calling it a hold
+        would pair the next state with an action the environment did not
+        execute, so ``None`` asks the caller to drop the transition.
+        Below ``max_green`` the earlier ``min_green`` rule still credits an
+        ignored early switch to the green that was kept.
+        """
         current = int(observation.phase)
+        elapsed = float(observation.time_in_phase)
+        if current in GREEN_PHASES and elapsed >= self.max_green:
+            index = GREEN_PHASES.index(current)
+            forced = GREEN_PHASES[(index + 1) % len(GREEN_PHASES)]
+            if forced not in self.allowed_phases:
+                return None
+            return self.allowed_phases.index(forced)
         if (
             current in self.allowed_phases
             and self.allowed_phases[action] != current
-            and float(observation.time_in_phase) < self.min_green
+            and elapsed < self.min_green
         ):
             return self.allowed_phases.index(current)
         return action

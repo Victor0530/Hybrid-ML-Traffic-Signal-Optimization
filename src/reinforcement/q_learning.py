@@ -146,12 +146,17 @@ class QLearningAgent:
         self.reward_alpha = float(params.get("reward_alpha", reward.get("alpha", 1.0)))
         self.reward_beta = float(params.get("reward_beta", reward.get("beta", 0.1)))
         self.min_green = float(params.get("min_green", environment.get("min_green", 5)))
+        self.max_green = float(
+            params.get("max_green", environment.get("max_green", 60.0))
+        )
         self.min_hold = float(params["min_hold"])
         if self.min_hold < 0:
             raise ValueError("min_hold must be non-negative")
         self.max_red = float(params["max_red"])
         if self.max_red < 0:
             raise ValueError("max_red must be non-negative")
+        if self.max_green <= 0:
+            raise ValueError("max_green must be positive")
 
         self.n_actions = len(self.allowed_phases)
         self.q_table: dict[tuple[int, ...], np.ndarray] = {}
@@ -190,7 +195,10 @@ class QLearningAgent:
             action = forced
         else:
             action = self._select_action(state)
-        self._previous = (state, self._executed_action(observation, action))
+        executed = self._executed_action(observation, action)
+        # An unrepresentable forced phase has no honest action label; drop the
+        # transition instead of storing the requested hold as if it ran.
+        self._previous = None if executed is None else (state, executed)
         return self.phase_for(action, observation)
 
     def phase_for(self, action: int, observation: Observation) -> int:
@@ -269,6 +277,7 @@ class QLearningAgent:
             "min_green": self.min_green,
             "min_hold": self.min_hold,
             "max_red": self.max_red,
+            "max_green": self.max_green,
             "reward_alpha": self.reward_alpha,
             "reward_beta": self.reward_beta,
             "seed": self.seed,
@@ -332,19 +341,29 @@ class QLearningAgent:
         values[action] += self.learning_rate * (target - values[action])
         self.updates += 1
 
-    def _executed_action(self, observation: Observation, action: int) -> int:
+    def _executed_action(self, observation: Observation, action: int) -> int | None:
         """Index of the action the environment will actually execute.
 
         The environment ignores a switch requested before ``min_green`` has
-        elapsed and keeps the current green. Crediting the TD update to the
-        ignored request would teach the agent about an action that never
-        happened, so the kept phase is recorded instead.
+        elapsed and keeps the current green, so the kept phase is credited
+        instead of the ignored request. At ``max_green`` it instead forces the
+        next green in programme order; when that phase is outside
+        ``allowed_phases`` (the usual through-green case: 0 -> 2 and
+        4 -> 6) no action index describes what ran. ``None`` then asks the
+        caller to drop the transition rather than mislabel it as a hold.
         """
         current = int(observation.phase)
+        elapsed = float(observation.time_in_phase)
+        if current in GREEN_PHASES and elapsed >= self.max_green:
+            index = GREEN_PHASES.index(current)
+            forced = GREEN_PHASES[(index + 1) % len(GREEN_PHASES)]
+            if forced not in self.allowed_phases:
+                return None
+            return self.action_for(forced, observation)
         if (
             current in self.allowed_phases
             and self.phase_for(action, observation) != current
-            and float(observation.time_in_phase) < self.min_green
+            and elapsed < self.min_green
         ):
             return self.action_for(current, observation)
         return action

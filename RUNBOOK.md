@@ -502,7 +502,7 @@ python -m pytest -q
 Expected (measured on this checkout):
 
 ```text
-196 passed, 9 deselected
+204 passed, 9 deselected
 ```
 
 Run the integration tests explicitly when `data/processed/sl_dataset.csv`, the
@@ -515,7 +515,7 @@ python -m pytest -q -m integration
 Expected:
 
 ```text
-9 passed, 196 deselected
+9 passed, 204 deselected
 ```
 
 The M2 subset covers byte-identical route generation, calibrated scenario values,
@@ -946,8 +946,8 @@ bootstrap confidence intervals and statistical tests.
 | M2 | `python -m src.simulation.data_collector --seed 42 --seed 43 --seed 44 --seed 45` | 20 CSVs + manifest |
 | M2 | Add `--overwrite` | Regenerate existing runs |
 | M2 | `python -m src.analysis.characterise_baseline` | Baseline CSVs + plots + report |
-| M2 | `python -m pytest -q` | 196 passed, 9 deselected |
-| M2 | `python -m pytest -q -m integration` | 9 passed, 196 deselected |
+| M2 | `python -m pytest -q` | 204 passed, 9 deselected |
+| M2 | `python -m pytest -q -m integration` | 9 passed, 204 deselected |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
 | M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
@@ -979,7 +979,7 @@ bootstrap confidence intervals and statistical tests.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated tests pass (205 tests across M1–M6: 196 hermetic + 9 integration).
+- [x] Automated tests pass (213 tests across M1–M6: 204 hermetic + 9 integration).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

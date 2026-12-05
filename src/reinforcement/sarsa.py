@@ -39,6 +39,13 @@ class SarsaAgent(QLearningAgent):
         action = forced if forced is not None else self._select_action(state)
         executed = self._executed_action(observation, action)
 
+        if executed is None:
+            # The max-green rule forced a phase outside the action set, so
+            # there is no next action to bootstrap from: drop the pending pair
+            # and the new transition instead of inventing an action label.
+            self._previous = None
+            return self.phase_for(action, observation)
+
         if self.explore and self._previous is not None:
             self._update(
                 self._previous,
