@@ -502,7 +502,7 @@ python -m pytest -q
 Expected (measured on this checkout):
 
 ```text
-223 passed, 9 deselected
+224 passed, 9 deselected
 ```
 
 Run the integration tests explicitly when `data/processed/sl_dataset.csv`, the
@@ -515,7 +515,7 @@ python -m pytest -q -m integration
 Expected:
 
 ```text
-9 passed, 223 deselected
+9 passed, 224 deselected
 ```
 
 The M2 subset covers byte-identical route generation, calibrated scenario values,
@@ -813,9 +813,9 @@ results\rl\<agent>\train_*.csv         # ✅ per-episode training log
 results\rl\<agent>\train_*.json        # ✅ training summary
 results\rl\<agent>\eval_*.csv          # ✅ per-episode evaluation rows
 results\rl\<agent>\eval_*.json         # ✅ mean/std metrics + per-scenario breakdown
-results\rl\analysis\m4\*.csv           # ✅ learning curves, convergence and ablation
-results\rl\analysis\m4_q_learning\*    # ✅ Q-Learning curves, tables, trace, recovery
-results\rl\diagnostics\*.csv           # ✅ behaviour diagnostics
+results\rl\analysis\m4_m5_poisson\*    # ✅ current RL/hybrid aggregate tables
+results\rl\analysis\<label>\*          # trace, recovery, switch and perturbation CSVs created by the trace command above
+results\rl\diagnostics\<agent>\*       # behaviour diagnostics created by the diagnostics command above
 ```
 
 ### What is compared
@@ -956,8 +956,8 @@ below about 87 s, so the guard never fires.
 | M2 | `python -m src.simulation.data_collector --seed 42 --seed 43 --seed 44 --seed 45` | 20 CSVs + manifest |
 | M2 | Add `--overwrite` | Regenerate existing runs |
 | M2 | `python -m src.analysis.characterise_baseline` | Baseline CSVs + plots + report |
-| M2 | `python -m pytest -q` | 223 passed, 9 deselected |
-| M2 | `python -m pytest -q -m integration` | 9 passed, 223 deselected |
+| M2 | `python -m pytest -q` | 224 passed, 9 deselected |
+| M2 | `python -m pytest -q -m integration` | 9 passed, 224 deselected |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
 | M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
@@ -989,7 +989,7 @@ below about 87 s, so the guard never fires.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated tests pass (232 tests across M1–M6: 223 hermetic + 9 integration).
+- [x] Automated tests pass (233 tests across M1–M6: 224 hermetic + 9 integration).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

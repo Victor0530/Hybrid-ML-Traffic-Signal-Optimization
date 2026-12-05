@@ -99,7 +99,7 @@ The project set the following criteria before the final held-out run:
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
 | Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 223 hermetic tests pass; 9 integration tests are opt-in |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 224 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -375,7 +375,7 @@ The architecture deliberately separates the **predictor** from the **controller*
 
 ## 4.2 End-to-end workflow
 
-The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_all.py` exposes these steps as stages, and `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results produced a byte-identical CSV.
+The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_all.py` exposes these steps as stages, and `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
 
 ![Experimental workflow. Raw SUMO runs feed the supervised dataset and the RL environment; validation selects the models; the reserved seeds produce the final comparison.](figures/experimental_workflow.png)
 
@@ -459,7 +459,7 @@ The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`,
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 223 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 224 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
@@ -474,7 +474,7 @@ python -m pytest -q
 python -m pytest -q -m integration
 ```
 
-The repository uses Git. The code, configuration and measured results correspond to commit `c231b33` on `main`, which includes the Poisson regeneration, the four-controller pipeline, the documentation refresh and the hermetic test split. The working tree was clean at the time of writing, apart from the report source, the report template and the new report figures. The aggregate CSV was regenerated from the stored per-cell results and was byte-identical, which confirms that the reported table is produced by the committed pipeline rather than by a manual spreadsheet.
+The repository uses Git. The measured results were produced by commit `c231b33` on `main`, which includes the Poisson regeneration, the four-controller pipeline, the documentation refresh and the hermetic test split. Later audit commits changed tests, analysis and reporting without retraining or changing the final metrics. The final summary and paired tables are rebuilt from the stored per-cell results at 10,000 bootstrap resamples; figure byte-identity is not claimed. This confirms that the reported table is produced by the committed pipeline rather than by a manual spreadsheet.
 
 # 5. Part A — Identifying and Selecting Promising Models
 
@@ -829,7 +829,7 @@ The final held-out result is analysed in Section 7. The key point for Part B is 
 
 The final comparison uses seeds 6000, 6001, 6002 and 6003 across the five scenarios, giving 20 cells per controller and 80 cells in total. The seeds were reserved before the final run and were not used for training, hyper-parameter tuning, checkpoint selection or feature selection. The selected supervised model is XGBoost/F4 (`models/sl/F4/xgboost/predictor.joblib`). The selected RL-only checkpoint is DQN S0 seed 1042 (`models/rl/final_rl_only`). The selected hybrid checkpoint is S2 seed 1042 (`models/rl/hybrid/hybrid_dqn/medium_seed1042`). Fixed-time and actuated control have no checkpoints.
 
-Every controller is evaluated on the same 20 scenario–seed cells. The simulation duration, network, vehicle parameters, demand process and metrics are identical. The final table is therefore a paired comparison, not a comparison of independent samples. The aggregate stage reads the per-cell files, computes the overall and per-scenario means, and writes the paired bootstrap and Wilcoxon results. The final summary CSV was regenerated from the stored per-cell data and was byte-identical, which confirms that the table is produced by the committed pipeline.
+Every controller is evaluated on the same 20 scenario–seed cells. The simulation duration, network, vehicle parameters, demand process and metrics are identical. The final table is therefore a paired comparison, not a comparison of independent samples. The aggregate stage reads the per-cell files, computes the overall and per-scenario means, and writes the paired bootstrap and Wilcoxon results. The final summary and paired tables are rebuilt from the stored per-cell data at 10,000 bootstrap resamples; figure byte-identity is not claimed. This confirms that the table is produced by the committed pipeline.
 
 No model was changed after the held-out results were inspected. The hybrid was already shortlisted on validation, and its negative result is reported as found. The report does not claim that the final seeds were used for model selection; they were not.
 
@@ -949,7 +949,7 @@ The safety test is not a proof of real-world safety. It does not cover pedestria
 
 **Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
 
-The default test suite is hermetic: 223 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+The default test suite is hermetic: 224 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -1052,7 +1052,7 @@ The best classical controller is **actuated**, with a held-out queue of **17.122
 
 The project met its first four objectives: it built the environment, trained the predictor, developed the RL and hybrid controllers, and ran a statistically grounded held-out evaluation. The fifth objective was answered negatively: the supervised component did not improve the RL policy. This is a valid and useful answer. It means that the project's contribution is not "a hybrid that beats everything" but "a controlled test that shows when a hybrid does not help, and why".
 
-The success criteria were met except for the hybrid-value criterion. The supervised accuracy criterion was met (4.30 < 5 and < persistence). The adaptive-improvement criterion was met for all three adaptive controllers. The safety criterion was met. The reproducibility criterion was met: the final seeds were used once, the aggregate is byte-identical on regeneration, and the default test suite is hermetic.
+The success criteria were met except for the hybrid-value criterion. The supervised accuracy criterion was met (4.30 < 5 and < persistence). The adaptive-improvement criterion was met for all three adaptive controllers. The safety criterion was met. The reproducibility criterion was met: the final seeds were used once, the aggregate summary and paired tables regenerate from the stored per-cell data at 10,000 bootstrap resamples, and the default test suite is hermetic.
 
 ## 8.4 Limitations
 
@@ -1180,8 +1180,8 @@ The main final artifacts are:
 ## A.5 Reproducibility checks
 
 - The final summary and paired tables were regenerated from the stored per-cell files at 10,000 bootstrap resamples; the final summary values were unchanged. Figure rendering is not claimed byte-identical.
-- The default test suite passes without SUMO or generated data: 223 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 223 deselected.
+- The default test suite passes without SUMO or generated data: 224 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 224 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 

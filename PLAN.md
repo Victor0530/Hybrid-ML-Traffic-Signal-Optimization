@@ -1126,7 +1126,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/
 │   └── final/
 │
-├── tests/                # 232 tests (223 hermetic + 9 integration)
+├── tests/                # 233 tests (224 hermetic + 9 integration)
 └── docs/                 # contract, milestone reports, final report, lane notes
 ```
 
@@ -1151,8 +1151,9 @@ Two entry points cover the pipeline:
 
 `python -m src.evaluation.aggregate_results` rebuilds the overall, per-scenario
 and paired tables plus the figures from saved evaluation CSVs. Re-running
-`python -m experiments.run_all --stage aggregate` reproduced the final tables and
-figures byte-identically.
+`python -m experiments.run_all --stage aggregate` regenerated the final summary
+and paired tables from the saved per-cell results at 10,000 bootstrap resamples;
+figures are redrawn, but byte-identical figure output is not claimed.
 
 ------------------------------------------------------------------------
 
@@ -1264,9 +1265,10 @@ metrics are frozen in [`docs/contract_v1.md`](docs/contract_v1.md).
 **Final progress:** DQN and Double DQN were implemented and trained for three
 seeds. The S0/S1 ablation showed S0 is the better RL-only state; S0 seed 1042 was
 selected. Tabular Q-Learning was re-run under the same harness (3 seeds ×
-200 episodes × 3,600 s) as the second RL family: it beat fixed time on queue
-(−15.0%) and throughput (+0.7%) but was dominated by DQN S0 on every metric,
-so the selection stands; it is validation-only because the reserved test seeds
+200 episodes × 3,600 s) as the second RL family. On the Poisson validation grid
+it improves queue by 8.0% and throughput by 0.5% versus fixed time, but worsens
+waiting by 10.9%, and it is dominated by DQN S0 on every metric, so the
+selection stands; it is validation-only because the reserved test seeds
 were already consumed by the DQN selection. Multi-seed curves, convergence,
 behaviour diagnostics, recovery and perturbation analyses are reported in
 [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
@@ -1357,7 +1359,8 @@ HGB 4.8923 (30 draws) versus 4.8877 grid; XGBoost 4.9258 (30 draws) versus
 ### RL results
 
 Validation grid, 5 scenarios × seeds 42–45, greedy evaluation
-(`results/rl/analysis/m4_q_learning/final_summary.csv`, `results/rl/analysis/m5/state_ablation_summary.csv`, `results/rl/double_dqn/*`).
+(`results/rl/analysis/m4_m5_poisson/final_summary.csv` and
+`final_paired.csv`; see `docs/m4_rl_final.md`).
 
 | Algorithm / state | Mean waiting (s) | Mean queue | Throughput (veh/h) | Seeds | Selected? |
 |---|---:|---:|---:|---:|---|

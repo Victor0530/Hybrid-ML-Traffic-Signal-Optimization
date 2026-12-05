@@ -74,8 +74,11 @@ def test_full_episode_signal_safety(monkeypatch, sumo_available) -> None:
     observations = []
     rewards = []
     final = None
+    route_path = None
     try:
         observation = environment.reset()
+        route_path = environment._route_path
+        assert route_path is not None and route_path.exists()
         policy.reset()
         observations.append(observation)
         while True:
@@ -98,6 +101,8 @@ def test_full_episode_signal_safety(monkeypatch, sumo_available) -> None:
     assert final.truncated is False
     assert final.info["simulation_time"] == pytest.approx(float(DURATION))
     assert environment._started is False
+    assert route_path is not None
+    assert not route_path.exists()
     assert len(commands) > 0
 
     # Every phase observed by the agent and every phase commanded internally

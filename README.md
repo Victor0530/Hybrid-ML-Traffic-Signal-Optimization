@@ -310,7 +310,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 232 tests (223 hermetic + 9 integration)
+├── tests/                    # 233 tests (224 hermetic + 9 integration)
 └── docs/                     # contract, milestone reports, assignment report, notes
     ├── assignment_report.md  # BMDS2114 template-ready report source
     ├── final_report.md       # technical report / long-form analysis

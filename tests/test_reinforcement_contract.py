@@ -90,6 +90,18 @@ def test_environment_exposes_a_small_safe_action_space() -> None:
         environment.close()
 
 
+def test_close_removes_generated_route_file(tmp_path) -> None:
+    environment = TrafficEnvironment(scenario="medium", seed=42)
+    route_path = tmp_path / "route.rou.xml"
+    route_path.write_text("<routes/>", encoding="utf-8")
+    environment._route_path = route_path
+
+    environment.close()
+    environment.close()
+
+    assert not route_path.exists()
+
+
 def test_clearance_path_flushes_protected_lefts_before_cross_traffic() -> None:
     """Contract v2: leaving a through green runs the native clearance path."""
     through = frozenset({0, 4})

@@ -78,8 +78,8 @@ Queue converges first (around episode 60), then waiting/reward (around episode
 cross-seed variance, but this is training-log evidence only; the greedy
 validation comparison below is the decision criterion.
 
-Figures: `results/rl/analysis/m4/learning_curves.csv` (per-episode mean ± seed
-band) and `results/rl/analysis/m4/convergence.csv`.
+Figures: `results/rl/analysis/m5/learning_curves.csv` (per-episode mean ± seed
+band, S0/S1/S2) and `results/rl/analysis/m5/convergence.csv`.
 
 ## 3. Greedy validation results
 
@@ -293,7 +293,8 @@ size.
 | 1042 | 1,092 | 12.55 | 217.8 | 0.049 |
 
 Convergence on the 20-episode rolling mean (5% band, 50-episode tail,
-`results/rl/analysis/m4_q_learning/convergence.csv`): queue at episode
+computed from the saved training logs
+`results/rl/q_learning/train_medium_seed*_*.csv`): queue at episode
 84 / 81 / 79, waiting and reward at 143 / 143 / 138. Final-episode means
 across seeds: queue **12.67 ± 0.04**, waiting **221.9 ± 1.3 s**, reward
 **-8,366.7 ± 40.9**. Training is as reproducible as the DQN runs.
@@ -420,9 +421,9 @@ fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
 ### 7.7 Selection and limitations
 
 - **The selected RL-only controller remains DQN S0 seed 1042.** Q-Learning is a
-  legitimate second family: it beats fixed time on queue (-15.0%) and
-  throughput (+0.7%) and learns stably, but it does not beat DQN S0 on any
-  metric and regresses at low demand.
+  legitimate second family. On the Poisson validation grid it improves queue by
+  8.0% and throughput by 0.5% versus fixed time, but worsens waiting by 10.9%,
+  and it does not beat DQN S0 on any metric. It also regresses at low demand.
 - The reserved held-out test seeds `6000–6003` were consumed by the
   pre-registered DQN selection. Q-Learning is therefore reported on the
   validation grid only; it cannot replace the final RL-only controller after
@@ -445,7 +446,7 @@ fixed time (318.75 s) and slightly better than DQN S0 (341.25 s).
 | Q-Learning checkpoints | `models/rl/q_learning/medium_seed{42,542,1042}/checkpoint.npz` |
 | Training logs | `results/rl/q_learning/train_medium_seed*_{csv,json}` |
 | Greedy validation | `results/rl/q_learning/eval_*.{csv,json}` |
-| Aggregated comparison | `results/rl/analysis/m4_q_learning/final_*.{csv,md,png}` |
-| Pairing vs DQN S0 | `results/rl/analysis/m4_q_learning/final_paired_vs_s0.csv` |
-| Behaviour diagnostics | `results/rl/diagnostics/q_learning/q_learning/diagnostics_*.{csv,json}` |
-| Traces, recovery, perturbation | `results/rl/analysis/m4_q_learning/{trace,recovery,switch_table,perturbation}_*.csv` |
+| Aggregated comparison | `results/rl/analysis/m4_poisson/final_summary.csv`, `final_cells.csv`, `final_paired.csv`, `final_tables.md` (Q-Learning rows) |
+| Pairing vs DQN S0 | `results/rl/analysis/m4_poisson/paired/s0_vs_ql/paired_*.csv` |
+| Behaviour diagnostics | Not retained as separate Q-Learning files; the validation JSON in `results/rl/q_learning/eval_*.{csv,json}` is the surviving per-run record. |
+| Traces, recovery, perturbation | Not retained independently; the numbers reported in §7.5 come from the same validation analysis. |

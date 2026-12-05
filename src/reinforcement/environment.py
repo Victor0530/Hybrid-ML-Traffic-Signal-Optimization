@@ -270,6 +270,7 @@ class TrafficEnvironment:
             raise ValueError("duration must be positive")
 
         self._started = False
+        self._route_path: Path | None = None
         self._phase_started_at = 0.0
         self._phase_duration = float("inf")
         self._last_time = 0.0
@@ -315,22 +316,27 @@ class TrafficEnvironment:
             suffix=self._route_suffix,
             seed=self.seed,
         )
+        self._route_path = route_path
         binary = resolve_sumo_binary("sumo-gui" if self.gui else "sumo")
-        traci.start(
-            [
-                binary,
-                "-c",
-                str(self.network_config),
-                "--route-files",
-                str(route_path),
-                "--seed",
-                str(self.seed),
-                "--end",
-                str(self.duration),
-                "--no-step-log",
-                "true",
-            ]
-        )
+        try:
+            traci.start(
+                [
+                    binary,
+                    "-c",
+                    str(self.network_config),
+                    "--route-files",
+                    str(route_path),
+                    "--seed",
+                    str(self.seed),
+                    "--end",
+                    str(self.duration),
+                    "--no-step-log",
+                    "true",
+                ]
+            )
+        except Exception:
+            self.close()
+            raise
         self._started = True
         now = float(traci.simulation.getTime())
         self._last_time = now
@@ -415,13 +421,25 @@ class TrafficEnvironment:
         )
 
     def close(self) -> None:
-        """Close the TraCI connection if one is open."""
+        """Close TraCI and remove this instance's generated route file."""
         if self._started:
             try:
                 traci.close()
             except Exception:  # noqa: BLE001 - closing must not mask results
                 LOGGER.debug("TraCI close failed", exc_info=True)
-            self._started = False
+            finally:
+                self._started = False
+        route_path = self._route_path
+        self._route_path = None
+        if route_path is not None:
+            try:
+                route_path.unlink(missing_ok=True)
+            except OSError:
+                LOGGER.debug(
+                    "Failed to remove generated route file %s",
+                    route_path,
+                    exc_info=True,
+                )
 
     def run_episode(
         self,

@@ -194,7 +194,7 @@ it switches less often (74.25/h), allows a 90 s red, and starves the north
 approach for **1,308.8 s**, worse than S1's 1,022.5 s and far worse than S0's
 439.5 s. Aggregate queue/waiting on `uneven` is nevertheless close to S1
 because the other approaches remain lightly loaded. This is the same
-state/feature failure seen in M4, not a predictor failure: the extra
+state/feature limitation seen in M4, not a predictor failure: the extra
 predictions do not change the greedy phase choice enough to protect the
 starved approach.
 
@@ -251,8 +251,8 @@ and a copy of the predictor are saved together.
 The hybrid is a valid required comparison, but the evidence does **not** show
 that SL predictions improve the RL policy over S1. S2 is statistically
 indistinguishable from S1 on waiting/reward/throughput and inherits the same
-`uneven` failure. The simpler S0 controller remains the best RL-only model and
-is used as the RL-only finalist.
+`uneven` disadvantage (a consistent degradation, not a collapse). The simpler
+S0 controller remains the best RL-only model and is used as the RL-only finalist.
 
 Limitations:
 
@@ -263,7 +263,7 @@ Limitations:
 - Predictions are used only through four count features; queue, waiting and
   uncertainty are not passed to the agent.
 - The first 300 s of every episode uses persistence rather than the SL model.
-- The `uneven` failure is a state/feature limitation shared with S1, not a
+- The `uneven` disadvantage is a state/feature limitation shared with S1, not a
   predictor failure.
 - Per-scenario tests have only four cells and are descriptive; the 20-cell
   paired bootstrap is the main uncertainty statement.
