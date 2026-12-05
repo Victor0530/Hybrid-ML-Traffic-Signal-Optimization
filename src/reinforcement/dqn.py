@@ -76,6 +76,7 @@ from src.reinforcement.environment import (
     load_rl_config,
     observation_size,
 )
+from src.utils.reproducibility import capture_rng_state, restore_rng_state
 
 CHECKPOINT_NAME = "checkpoint.pt"
 SUPPORTED_STATES = ("S0", "S1", "S2")
@@ -258,7 +259,7 @@ class DQNAgent:
         return self.allowed_phases[action]
 
     def save(self, path: str | Path) -> Path:
-        """Write network weights, optimiser state and config to ``checkpoint.pt``."""
+        """Write weights, optimiser, config and RNG state to ``checkpoint.pt``."""
         directory = Path(path)
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / CHECKPOINT_NAME
@@ -274,6 +275,11 @@ class DQNAgent:
                 "episodes_seen": self.episodes_seen,
                 "updates": self.updates,
                 "transitions": self.transitions,
+                # Global Python/NumPy/torch RNGs plus the agent's local
+                # Generator. Optional on load for checkpoints written before
+                # this field existed.
+                "rng_state": capture_rng_state(),
+                "numpy_generator_state": self._rng.bit_generator.state,
             },
             target,
         )
@@ -296,7 +302,17 @@ class DQNAgent:
         agent.episodes_seen = int(payload["episodes_seen"])
         agent.updates = int(payload["updates"])
         agent.transitions = int(payload.get("transitions", 0))
+        agent._restore_checkpoint_rng(payload)
         return agent
+
+    def _restore_checkpoint_rng(self, payload: Mapping[str, Any]) -> None:
+        """Restore optional RNG fields; old checkpoints keep seeded defaults."""
+        restore_rng_state(payload.get("rng_state"))
+        local_state = payload.get("numpy_generator_state")
+        if local_state is not None:
+            if isinstance(local_state, str):
+                local_state = json.loads(local_state)
+            self._rng.bit_generator.state = local_state
 
     # ------------------------------------------------------------------
     # DQN internals

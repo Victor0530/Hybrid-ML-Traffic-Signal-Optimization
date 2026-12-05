@@ -68,6 +68,12 @@ from typing import Any, Mapping
 import numpy as np
 
 from src.reinforcement.environment import GREEN_PHASES, Observation, load_rl_config
+from src.utils.reproducibility import (
+    capture_rng_state,
+    decode_rng_state,
+    encode_rng_state,
+    restore_rng_state,
+)
 
 CHECKPOINT_NAME = "checkpoint.npz"
 SUPPORTED_STATES = ("S0", "S1")
@@ -78,6 +84,26 @@ THROUGH_GREEN = {"NS": 0, "EW": 4}
 
 def axis_of_phase(phase: int) -> str:
     return "NS" if int(phase) < 4 else "EW"
+
+
+def _validated_bins(name: str, values: Any) -> list[float]:
+    """Validate discretisation edges before they reach ``np.digitize``.
+
+    NaNs silently make ``np.digitize`` return an out-of-range level, and
+    duplicate or descending edges collapse states or produce a non-monotone
+    mapping. Rejecting them at construction keeps a malformed config from
+    training a subtly wrong table.
+    """
+    edges = [float(value) for value in values]
+    array = np.asarray(edges, dtype=float)
+    if not np.all(np.isfinite(array)):
+        raise ValueError(f"{name} must contain only finite values")
+    if np.any(array < 0):
+        raise ValueError(f"{name} must contain only non-negative values")
+    if np.any(np.diff(array) <= 0):
+        raise ValueError(f"{name} must be strictly increasing")
+    return edges
+
 
 DEFAULTS: dict[str, Any] = {
     "state": "S0",
@@ -119,15 +145,13 @@ class QLearningAgent:
         self.queue_mode = str(params["queue_mode"]).lower()
         if self.queue_mode not in QUEUE_MODES:
             raise ValueError(f"queue_mode must be one of {QUEUE_MODES}")
-        self.queue_bins = [float(edge) for edge in params["queue_bins"]]
-        self.time_bins = [float(edge) for edge in params["time_bins"]]
+        self.queue_bins = _validated_bins("queue_bins", params["queue_bins"])
+        self.time_bins = _validated_bins("time_bins", params["time_bins"])
         self.seed = int(params["seed"])
         if not 0.0 < self.learning_rate <= 1.0:
             raise ValueError("learning_rate must be in (0, 1]")
         if not 0.0 <= self.gamma <= 1.0:
             raise ValueError("gamma must be in [0, 1]")
-        if self.queue_bins != sorted(self.queue_bins) or self.time_bins != sorted(self.time_bins):
-            raise ValueError("queue_bins and time_bins must be ascending")
 
         self.allowed_phases = tuple(int(phase) for phase in params["allowed_phases"])
         if not self.allowed_phases or len(set(self.allowed_phases)) != len(self.allowed_phases):
@@ -221,7 +245,7 @@ class QLearningAgent:
         return 0 if int(phase) == self.phase_for(0, observation) else 1
 
     def save(self, path: str | Path) -> Path:
-        """Write the Q-table and configuration to ``<path>/checkpoint.npz``."""
+        """Write the Q-table, configuration and RNG state to ``checkpoint.npz``."""
         directory = Path(path)
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / CHECKPOINT_NAME
@@ -237,6 +261,13 @@ class QLearningAgent:
             epsilon=np.asarray(self.epsilon),
             episodes_seen=np.asarray(self.episodes_seen),
             updates=np.asarray(self.updates),
+            # RNG state lets a resumed run reproduce the exploration and
+            # tie-breaking sequence. The extra fields are optional on load so
+            # checkpoints written before they were added still work.
+            rng_state=np.asarray(encode_rng_state(capture_rng_state()) or ""),
+            numpy_generator_state=np.asarray(
+                json.dumps(self._rng.bit_generator.state, sort_keys=True)
+            ),
         )
         return target
 
@@ -257,6 +288,14 @@ class QLearningAgent:
             agent.epsilon = float(data["epsilon"])
             agent.episodes_seen = int(data["episodes_seen"])
             agent.updates = int(data["updates"])
+            # Old checkpoints have no RNG fields: leave the seed-initialised
+            # RNG untouched so their behaviour is unchanged.
+            if "rng_state" in data:
+                restore_rng_state(decode_rng_state(data["rng_state"]))
+            if "numpy_generator_state" in data:
+                agent._rng.bit_generator.state = json.loads(
+                    str(data["numpy_generator_state"])
+                )
         return agent
 
     # ------------------------------------------------------------------

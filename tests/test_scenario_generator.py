@@ -1,6 +1,8 @@
-"""Tests for deterministic scenario route generation."""
+"""Tests for scenario route generation (deterministic and Poisson)."""
 
 from __future__ import annotations
+
+import copy
 
 import pytest
 
@@ -10,6 +12,7 @@ from src.simulation.scenario_generator import (
     build_route_xml,
     get_demand_phases,
     load_config,
+    route_path_for,
     write_scenario_routes,
 )
 
@@ -17,6 +20,14 @@ from src.simulation.scenario_generator import (
 @pytest.fixture(scope="module")
 def config() -> dict:
     return load_config()
+
+
+@pytest.fixture(scope="module")
+def deterministic_config(config: dict) -> dict:
+    """The shipped config with the arrival process selected explicitly."""
+    data = copy.deepcopy(config)
+    data["simulation"]["arrival_process"] = "deterministic"
+    return data
 
 
 def test_all_scenarios_have_demand(config: dict) -> None:
@@ -31,8 +42,8 @@ def test_all_scenarios_have_demand(config: dict) -> None:
         assert "demand" in scenario or "phases" in scenario, name
 
 
-def test_medium_has_twelve_routes_and_flows(config: dict) -> None:
-    xml = build_route_xml("medium", config)
+def test_medium_has_twelve_routes_and_flows(deterministic_config: dict) -> None:
+    xml = build_route_xml("medium", deterministic_config)
 
     assert xml.count('<route id="route_') == len(DIRECTIONS) * len(MOVEMENTS)
     assert xml.count("<flow ") == len(DIRECTIONS) * len(MOVEMENTS)
@@ -41,9 +52,10 @@ def test_medium_has_twelve_routes_and_flows(config: dict) -> None:
     assert 'vehsPerHour="90.0"' in xml
 
 
-def test_changing_scenario_has_three_demand_phases(config: dict) -> None:
+def test_changing_scenario_has_three_demand_phases(deterministic_config: dict) -> None:
     phases = get_demand_phases(
-        config["scenarios"]["changing"], config["simulation"]["duration"]
+        deterministic_config["scenarios"]["changing"],
+        deterministic_config["simulation"]["duration"],
     )
 
     assert len(phases) == 3
@@ -52,7 +64,7 @@ def test_changing_scenario_has_three_demand_phases(config: dict) -> None:
         (1800, 2700),
         (2700, 3600),
     ]
-    xml = build_route_xml("changing", config)
+    xml = build_route_xml("changing", deterministic_config)
     assert xml.count("<flow ") == 3 * len(DIRECTIONS) * len(MOVEMENTS)
 
 
@@ -61,11 +73,26 @@ def test_high_scenario_is_calibrated_at_700(config: dict) -> None:
     assert all(rate == 700 for rate in demand.values())
 
 
-def test_written_route_files_are_byte_identical(config: dict, tmp_path) -> None:
-    first = write_scenario_routes("changing", config, tmp_path / "first")
-    second = write_scenario_routes("changing", config, tmp_path / "second")
+def test_written_route_files_are_byte_identical(
+    deterministic_config: dict, tmp_path
+) -> None:
+    first = write_scenario_routes(
+        "changing", deterministic_config, tmp_path / "first"
+    )
+    second = write_scenario_routes(
+        "changing", deterministic_config, tmp_path / "second"
+    )
 
     assert first.read_bytes() == second.read_bytes()
+
+
+def test_poisson_without_seed_raises(config: dict, tmp_path) -> None:
+    with pytest.raises(ValueError, match="requires a seed"):
+        build_route_xml("medium", config)
+    with pytest.raises(ValueError, match="requires a seed"):
+        route_path_for("medium", config)
+    with pytest.raises(ValueError, match="requires a seed"):
+        write_scenario_routes("medium", config, tmp_path)
 
 
 def test_poisson_route_is_seeded_and_reproducible(config: dict) -> None:

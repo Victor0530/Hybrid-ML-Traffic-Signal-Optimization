@@ -99,7 +99,7 @@ The project set the following criteria before the final held-out run:
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
 | Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 205 hermetic tests pass; 9 integration tests are opt-in |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 223 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -148,6 +148,8 @@ The classical traffic-engineering literature treats the problem as an optimisati
 Fixed-time control repeats a pre-computed cycle. It is easy to certify and has no online failure mode, but its performance depends on the accuracy of the demand forecast used to design the plan. Actuated control uses detectors to extend a green while vehicles are present and to gap out when the approach empties. It is more responsive than fixed-time control and is widely deployed, but it is still local and myopic: it does not anticipate a burst that has not yet reached the detector, and its min-green, max-green and gap thresholds must be tuned.
 
 In this project, the fixed-time baseline uses the network's native 90 s programme: 33 s north–south through, 3 s yellow, 6 s north–south protected left, 3 s left yellow, 33 s east–west through, 3 s yellow, 6 s east–west protected left, and 3 s left yellow. The actuated baseline uses the same 15 s decision interface as the RL controllers, with a 10 s minimum green and a 45 s maximum green, and gaps out when the served axis queue empties. This makes the comparison fairer than comparing an RL controller with a hand-tuned fixed plan on a different decision cadence.
+
+The actuated `min_green: 10` and `max_green: 45` are nominal bounds on that 15 s grid. The controller checks them only at decision points, so an observed green can reach roughly 18 s or 48 s before clearance is inserted. This is a quantisation effect of the shared decision interval, not a different controller; the bounds and logic are unchanged.
 
 ## 2.3 Reinforcement learning for signal control
 
@@ -432,7 +434,7 @@ The RL environment is a custom gym-style wrapper around SUMO/TraCI. The agent ob
 
 **Policy gradient and heuristic.** REINFORCE uses a softmax policy over the same relative state with a mean-return baseline and learning rate 0.01. The longest-queue-first heuristic chooses the approach with the longest queue and uses the same 30 s/120 s guards. Neither is expected to beat DQN; they are included to show that the final result is not an artefact of comparing against a weak baseline.
 
-**Actuated baseline.** The actuated controller uses the same 15 s decision interval, a 10 s minimum green, a 45 s maximum green, and gaps out when the served axis queue empties. It has no learning and no checkpoint. It is a strong classical baseline because it responds to actual demand rather than a fixed schedule.
+**Actuated baseline.** The actuated controller uses the same 15 s decision interval, a 10 s minimum green, a 45 s maximum green, and gaps out when the served axis queue empties. It has no learning and no checkpoint. It is a strong classical baseline because it responds to actual demand rather than a fixed schedule. The 10 s and 45 s values are nominal: because the bounds are checked only every 15 s, observed greens can be about 18 s or 48 s before clearance.
 
 ## 4.7 Hybrid SL+RL design
 
@@ -457,7 +459,7 @@ The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`,
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 205 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 223 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
@@ -947,7 +949,7 @@ The safety test is not a proof of real-world safety. It does not cover pedestria
 
 **Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
 
-The default test suite is hermetic: 205 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+The default test suite is hermetic: 223 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -1178,8 +1180,8 @@ The main final artifacts are:
 ## A.5 Reproducibility checks
 
 - The final summary and paired tables were regenerated from the stored per-cell files at 10,000 bootstrap resamples; the final summary values were unchanged. Figure rendering is not claimed byte-identical.
-- The default test suite passes without SUMO or generated data: 205 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 205 deselected.
+- The default test suite passes without SUMO or generated data: 223 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 223 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 

@@ -3,13 +3,15 @@
 Demand is defined per approach in vehicles per hour and split into straight,
 left and right movements. Two arrival processes are supported:
 
-* ``deterministic`` (default for ad-hoc inspection): one ``<flow>`` per
-  movement with ``vehsPerHour``. SUMO inserts vehicles at equal headways, so
-  every run of a scenario sees the same arrival times.
+* ``deterministic``: one ``<flow>`` per movement with ``vehsPerHour``. SUMO
+  inserts vehicles at equal headways, so every run of a scenario sees the same
+  arrival times. Select it explicitly when inspection flows are wanted.
 * ``poisson``: one ``<vehicle>`` per sampled arrival, with exponential
-  inter-arrival times drawn from the scenario seed. A separate route file is
-  written per ``(scenario, seed)``, so the four evaluation seeds are
-  independent demand realisations (SIM-1).
+  inter-arrival times drawn from the scenario seed. A seed is mandatory: a
+  missing seed raises ``ValueError`` rather than quietly generating
+  deterministic flows. A separate route file is written per
+  ``(scenario, seed)``, so the four evaluation seeds are independent demand
+  realisations (SIM-1).
 
 The process is selected by ``simulation.arrival_process`` in
 ``configs/traffic_scenarios.yaml``. Poisson sampling is reproducible: the
@@ -144,16 +146,21 @@ def build_route_xml(
 ) -> str:
     """Return the route XML for one scenario.
 
-    ``seed`` selects Poisson sampling; omit it to inspect the deterministic
-    ``vehsPerHour`` flows. Poisson mode requires a seed so the realisation is
-    reproducible.
+    ``seed`` selects Poisson sampling. Under ``arrival_process: poisson`` a
+    seed is required so the realisation is reproducible; omitting it is an
+    error, not a fallback. Set ``arrival_process: deterministic`` explicitly
+    to inspect the equal-headway ``vehsPerHour`` flows.
     """
     if scenario_name not in config["scenarios"]:
         raise KeyError(f"Unknown scenario: {scenario_name}")
     process = arrival_process(config)
     if process == "poisson" and seed is None:
-        # Deterministic view is allowed for inspection and legacy tests.
-        process = "deterministic"
+        raise ValueError(
+            "Poisson demand requires a seed: pass an integer seed so each "
+            "demand realisation is reproducible. To generate equal-headway "
+            "flows without a seed, set simulation.arrival_process to "
+            "'deterministic' explicitly."
+        )
 
     scenario = config["scenarios"][scenario_name]
     simulation = config["simulation"]
@@ -210,8 +217,17 @@ def route_path_for(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     suffix: str = "",
 ) -> Path:
-    """Return the route-file path for one scenario (and seed in Poisson mode)."""
-    if arrival_process(config) == "poisson" and seed is not None:
+    """Return the route-file path for one scenario (and seed in Poisson mode).
+
+    Poisson mode requires a seed for the same reason
+    :func:`build_route_xml` does; there is no deterministic path fallback.
+    """
+    if arrival_process(config) == "poisson":
+        if seed is None:
+            raise ValueError(
+                "Poisson demand requires a seed: pass an integer seed or set "
+                "simulation.arrival_process to 'deterministic' explicitly."
+            )
         name = f"{scenario_name}_seed{int(seed)}{suffix}.rou.xml"
     else:
         name = f"{scenario_name}{suffix}.rou.xml"

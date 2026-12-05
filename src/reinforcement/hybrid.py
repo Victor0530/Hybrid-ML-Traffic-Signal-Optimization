@@ -221,6 +221,7 @@ class HybridDQNAgent(DQNAgent):
         agent.episodes_seen = int(payload["episodes_seen"])
         agent.updates = int(payload["updates"])
         agent.transitions = int(payload.get("transitions", 0))
+        agent._restore_checkpoint_rng(payload)
         return agent
 
     def config(self) -> dict[str, Any]:

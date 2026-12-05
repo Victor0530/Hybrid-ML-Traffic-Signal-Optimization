@@ -502,7 +502,7 @@ python -m pytest -q
 Expected (measured on this checkout):
 
 ```text
-205 passed, 9 deselected
+223 passed, 9 deselected
 ```
 
 Run the integration tests explicitly when `data/processed/sl_dataset.csv`, the
@@ -515,7 +515,7 @@ python -m pytest -q -m integration
 Expected:
 
 ```text
-9 passed, 205 deselected
+9 passed, 223 deselected
 ```
 
 The M2 subset covers byte-identical route generation, calibrated scenario values,
@@ -617,9 +617,10 @@ canonical XML form that excludes comments rather than the raw file.
 Route generation is **seed-controlled, not identical across seeds**. Under the
 default `arrival_process: poisson` (SIM-1), each run seed draws independent
 exponential headways, so `medium_seed42.rou.xml` and `medium_seed43.rou.xml`
-contain different vehicles; repeating seed 42 reproduces the same file. Setting
-`arrival_process: deterministic` restores the legacy fixed-headway flows and the
-shared `{scenario}.rou.xml` filename. The simulation itself is also
+contain different vehicles; repeating seed 42 reproduces the same file. Poisson
+generation requires that seed and raises `ValueError` when one is omitted; set
+`arrival_process: deterministic` explicitly to restore the legacy fixed-headway
+flows and the shared `{scenario}.rou.xml` filename. The simulation itself is also
 seed-controlled: SUMO's random number generator drives lane changes and other
 stochastic behaviour.
 
@@ -911,6 +912,13 @@ Matched seeds and durations are used across all systems. The report includes
 waiting time, queue length, travel time, throughput and reward, with paired
 bootstrap confidence intervals and statistical tests.
 
+Two timing notes apply to the delivered configuration. The actuated
+`min_green: 10` and `max_green: 45` are nominal on the 15 s decision grid, so
+observed bounds are about 18 s and 48 s after clearance quantisation. The
+`max_red: 120` agent guard is a non-binding fallback: `max_green: 60` plus one
+15 s decision step and at most 12 s of clearance keeps the waiting-axis red
+below about 87 s, so the guard never fires.
+
 ---
 
 ## Troubleshooting
@@ -948,8 +956,8 @@ bootstrap confidence intervals and statistical tests.
 | M2 | `python -m src.simulation.data_collector --seed 42 --seed 43 --seed 44 --seed 45` | 20 CSVs + manifest |
 | M2 | Add `--overwrite` | Regenerate existing runs |
 | M2 | `python -m src.analysis.characterise_baseline` | Baseline CSVs + plots + report |
-| M2 | `python -m pytest -q` | 205 passed, 9 deselected |
-| M2 | `python -m pytest -q -m integration` | 9 passed, 205 deselected |
+| M2 | `python -m pytest -q` | 223 passed, 9 deselected |
+| M2 | `python -m pytest -q -m integration` | 9 passed, 223 deselected |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
 | M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
@@ -981,7 +989,7 @@ bootstrap confidence intervals and statistical tests.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated tests pass (214 tests across M1–M6: 205 hermetic + 9 integration).
+- [x] Automated tests pass (232 tests across M1–M6: 223 hermetic + 9 integration).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

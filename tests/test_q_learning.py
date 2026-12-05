@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+
 import numpy as np
 import pytest
 
@@ -10,6 +12,7 @@ pytest.importorskip("traci")
 from src.reinforcement.agents import available_agents, make_agent
 from src.reinforcement.environment import GREEN_PHASES, Observation
 from src.reinforcement.q_learning import QLearningAgent
+from src.reinforcement.sarsa import SarsaAgent
 
 
 def observation(queues=(0, 2, 5, 25), phase=0, time_in_phase=12.0, waiting=(0.0, 10.0, 20.0, 30.0)):
@@ -59,6 +62,29 @@ def test_discretise_sums_queues_per_axis() -> None:
 def test_unknown_queue_mode_is_rejected() -> None:
     with pytest.raises(ValueError):
         QLearningAgent({"queue_mode": "lane"})
+
+
+@pytest.mark.parametrize("name", ["queue_bins", "time_bins"])
+@pytest.mark.parametrize(
+    ("values", "match"),
+    [
+        ([-1, 2, 4], "non-negative"),
+        ([0, float("nan"), 4], "finite"),
+        ([0, float("inf"), 4], "finite"),
+        ([0, 2, 2], "strictly increasing"),
+        ([0, 4, 2], "strictly increasing"),
+    ],
+)
+def test_bin_edges_must_be_finite_non_negative_and_strictly_increasing(
+    name: str, values: list[float], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        QLearningAgent({name: values})
+
+
+def test_sarsa_inherits_bin_validation() -> None:
+    with pytest.raises(ValueError, match="non-negative"):
+        SarsaAgent({"queue_bins": [-1, 2, 4]})
 
 
 def test_s1_adds_time_in_phase_bin() -> None:
@@ -171,6 +197,49 @@ def test_save_and_load_round_trip(tmp_path) -> None:
     assert set(restored.q_table) == set(agent.q_table)
     for key, values in agent.q_table.items():
         np.testing.assert_allclose(restored.q_table[key], values)
+
+
+def test_save_and_load_restores_rng_state(tmp_path) -> None:
+    agent = QLearningAgent(
+        {"seed": 11, "epsilon_start": 0.6, "epsilon_end": 0.1, "epsilon_decay": 0.9}
+    )
+    agent.reset()
+    for queues in [(0, 0, 0, 0), (3, 1, 0, 2), (12, 4, 1, 0)]:
+        agent.act(observation(queues=queues))
+
+    agent.save(tmp_path)
+    saved_state = agent._rng.bit_generator.state
+    expected = agent._rng.random(5)
+    expected_python = random.random()
+    expected_numpy = np.random.random()
+    restored = QLearningAgent.load(tmp_path)
+
+    assert restored._rng.bit_generator.state == saved_state
+    np.testing.assert_array_equal(restored._rng.random(5), expected)
+    assert random.random() == expected_python
+    assert np.random.random() == expected_numpy
+
+
+def test_legacy_checkpoint_without_rng_state_still_loads(tmp_path) -> None:
+    agent = QLearningAgent({"seed": 13})
+    agent.reset()
+    agent.act(observation())
+    checkpoint = agent.save(tmp_path)
+
+    with np.load(checkpoint, allow_pickle=False) as data:
+        payload = {
+            key: data[key]
+            for key in data.files
+            if key not in {"rng_state", "numpy_generator_state"}
+        }
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    np.savez(legacy / "checkpoint.npz", **payload)
+
+    restored = QLearningAgent.load(legacy)
+    expected = np.random.default_rng(agent.seed)
+    assert restored._rng.bit_generator.state == expected.bit_generator.state
+    assert restored.updates == agent.updates
 
 
 def test_empty_agent_saves_and_loads(tmp_path) -> None:

@@ -14,6 +14,12 @@
 # top-level block named after your registered agent (see
 # src/reinforcement/agents.py) and put its hyper-parameters there; the harness
 # merges this file over configs/rl.yaml.
+#
+# max_red: 120 is a non-binding fallback under the delivered settings. The
+# environment caps each green at max_green: 60, checks the cap on the 15 s
+# decision grid, and inserts at most 12 s of through-to-through clearance, so
+# the waiting axis is red for at most ~87 s. The guard therefore never fires
+# in the final runs; it is kept for safety if the green caps are changed.
 
 training:
   # Optional shared overrides for every agent (empty by default).
@@ -159,5 +165,7 @@ longest_queue_first:
 # through green once the served axis queue empties, up to max_green. No
 # learning and no checkpoint; registered in src/reinforcement/actuated.py.
 actuated:
+  # Nominal bounds on the 15 s decision grid: observed greens can reach about
+  # 18 s and 48 s before clearance is inserted.
   min_green: 10
   max_green: 45

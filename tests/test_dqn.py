@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 
 import numpy as np
@@ -276,6 +277,46 @@ def test_double_dqn_save_and_load_round_trip(tmp_path) -> None:
     restored = DoubleDQNAgent.load(tmp_path)
     assert isinstance(restored, DoubleDQNAgent)
     assert restored.config() == agent.config()
+
+
+def test_save_and_load_restores_rng_state(tmp_path) -> None:
+    agent = small_agent(seed=11)
+    agent.reset()
+    for queues in [(0, 0, 0, 0), (3, 1, 0, 2), (12, 4, 1, 0)]:
+        agent.act(observation(queues=queues))
+
+    agent.save(tmp_path)
+    saved_state = agent._rng.bit_generator.state
+    expected_local = agent._rng.random(5)
+    expected_python = random.random()
+    expected_numpy = np.random.random()
+    expected_torch = torch.rand(4)
+    restored = DQNAgent.load(tmp_path)
+
+    assert restored._rng.bit_generator.state == saved_state
+    np.testing.assert_array_equal(restored._rng.random(5), expected_local)
+    assert random.random() == expected_python
+    assert np.random.random() == expected_numpy
+    assert torch.equal(torch.rand(4), expected_torch)
+
+
+def test_legacy_checkpoint_without_rng_state_still_loads(tmp_path) -> None:
+    agent = small_agent(seed=13)
+    agent.reset()
+    agent.act(observation())
+    checkpoint = agent.save(tmp_path)
+
+    payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    payload.pop("rng_state", None)
+    payload.pop("numpy_generator_state", None)
+    legacy = tmp_path / "legacy.pt"
+    torch.save(payload, legacy)
+
+    restored = DQNAgent.load(legacy)
+    expected = np.random.default_rng(agent.seed)
+    assert restored._rng.bit_generator.state == expected.bit_generator.state
+    assert restored.updates == agent.updates
+    assert restored.transitions == agent.transitions
 
 
 def test_empty_agent_saves_and_loads(tmp_path) -> None:

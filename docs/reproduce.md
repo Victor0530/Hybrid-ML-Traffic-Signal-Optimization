@@ -61,7 +61,7 @@ A clean run finishes with something close to:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-205 passed, 9 deselected
+223 passed, 9 deselected
 Done in ...
 ```
 

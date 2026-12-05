@@ -350,6 +350,13 @@ frozen predictor. The controllers are:
 - RL-only DQN, S0, `models/rl/final_rl_only`;
 - hybrid DQN, S2, `models/rl/hybrid/hybrid_dqn/medium_seed1042`.
 
+The actuated 10 s minimum and 45 s maximum green are nominal bounds on the
+15 s decision grid: an observed green can reach roughly 18 s or 48 s before
+clearance is inserted. The agent-side `max_red: 120` guard is also a
+non-binding fallback in this configuration. With `max_green: 60`, a 15 s
+decision grid and at most 12 s of through-to-through clearance, the waiting
+axis is red for at most about 87 s, so the guard never fires.
+
 Metrics are mean queue, mean waiting, mean travel time, throughput and total
 reward. Uncertainty is reported with a paired bootstrap over matched
 (scenario, seed) cells; per-scenario tests are descriptive because there are

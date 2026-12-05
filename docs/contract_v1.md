@@ -7,7 +7,7 @@
 > **Historical document.** The interface rules below are still the ones the
 > delivered code follows, but the verification counts quoted here (for example
 > "61 passed") record the state at freeze. The completed project collects
-> **214 tests (205 hermetic + 9 integration)**; see `RUNBOOK.md` and `FILES.md`
+> **232 tests (223 hermetic + 9 integration)**; see `RUNBOOK.md` and `FILES.md`
 > for the current commands and counts.
 >
 > **Purpose:** give every supervised-learning (SL) and reinforcement-learning

@@ -1126,7 +1126,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/
 │   └── final/
 │
-├── tests/                # 214 tests (205 hermetic + 9 integration)
+├── tests/                # 232 tests (223 hermetic + 9 integration)
 └── docs/                 # contract, milestone reports, final report, lane notes
 ```
 
