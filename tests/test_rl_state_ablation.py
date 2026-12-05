@@ -1,4 +1,4 @@
-"""Tests for the M4 S0/S1 state-ablation aggregation."""
+"""Tests for the S0/S1 state-ablation aggregation."""
 
 from __future__ import annotations
 

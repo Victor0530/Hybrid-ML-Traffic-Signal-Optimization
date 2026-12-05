@@ -2,9 +2,9 @@
 
 A simulation-based machine learning project that investigates whether combining **Supervised Learning (SL)** and **Reinforcement Learning (RL)** can improve traffic signal control at a four-way intersection.
 
-> **Project status:** Complete (M1–M6)
 > **Assignment report:** [`docs/assignment_report.md`](docs/assignment_report.md)
 > **Technical report:** [`docs/final_report.md`](docs/final_report.md)
+> **Reproduction guide:** [`docs/reproduction.md`](docs/reproduction.md)
 > **Primary environment:** Eclipse SUMO  
 > **Main implementation language:** Python
 
@@ -115,7 +115,7 @@ The selected model is **XGBoost on F4** (`learning_rate=0.05`, `max_depth=4`, `n
 
 The weighted blend reached a slightly lower validation MAE (4.8633) but the paired difference was not significant (−0.0058, 95% CI [−0.0239, +0.0137]), so the simpler single model was kept.
 
-The F0–F4 ablation explains the result: F0 (current counts only) scored 5.9669 MAE — slightly better than the persistence baseline at 6.1915 — while F1 (lags and rolling means) dropped to 5.0830. Queue/speed (F2, 4.9296) and signal features (F3, 4.9084) added a little; F4 scored 4.9328 untuned. F3 was marginally best untuned, but tuned F4 reaches 4.8690, and F4 is retained as the pre-registered feature set that also supports the imbalance analysis. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
+The F0–F4 ablation explains the result: F0 (current counts only) scored 5.9669 MAE — slightly better than the persistence baseline at 6.1915 — while F1 (lags and rolling means) dropped to 5.0830. Queue/speed (F2, 4.9296) and signal features (F3, 4.9084) added a little; F4 scored 4.9328 untuned. F3 was marginally best untuned, but tuned F4 reaches 4.8690, and F4 is retained as the pre-registered feature set that also supports the imbalance analysis. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in the supervised-learning sections of [`docs/final_report.md`](docs/final_report.md).
 
 ### 4.3 Reinforcement Learning (RL)
 
@@ -133,7 +133,7 @@ Algorithms compared: tabular Q-Learning and DQN, with Double DQN as a second DQN
 
 The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0 on every metric; Double DQN was indistinguishable from DQN S1, so the simpler DQN was kept.
 
-RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See [`docs/m4_rl_final.md`](docs/m4_rl_final.md).
+RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See the RL sections of [`docs/final_report.md`](docs/final_report.md).
 
 ### 4.4 Hybrid Supervised Learning + Reinforcement Learning
 
@@ -149,7 +149,7 @@ The hybrid workflow is:
 
 **Important:** the hybrid agent was trained from scratch on the expanded S2 state; the RL-only checkpoint was not reused unchanged. The predictor exposes a runtime contract (F4 feature order, 300 s horizon, 5 s sampling) and the hybrid refuses to start if a saved predictor does not match it.
 
-The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −25.4%, waiting −26.1%) but did not improve on RL-only S0, and was statistically tied with actuated. See [`docs/m5_hybrid_final.md`](docs/m5_hybrid_final.md).
+The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −25.4%, waiting −26.1%) but did not improve on RL-only S0, and was statistically tied with actuated. See the hybrid section of [`docs/final_report.md`](docs/final_report.md).
 
 ## 5. Role of SUMO
 
@@ -253,7 +253,7 @@ The evaluation also reports recovery time after the demand change, SL performanc
 | Matplotlib | Charts and result visualisation. |
 | Git and GitHub | Version control and team collaboration. |
 
-The critical comparison of fixed-time, actuated and RL-based control, and the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is in [`docs/final_report.md`](docs/final_report.md) §3 and `PLAN.md` §4.1.
+The critical comparison of fixed-time, actuated and RL-based control, and the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is in [`docs/final_report.md`](docs/final_report.md) §3.
 
 XGBoost/F4 is the selected SL model. Gymnasium and Streamlit were not used. The final stack is the one listed above.
 
@@ -262,11 +262,9 @@ XGBoost/F4 is the selected SL model. Gymnasium and Streamlit were not used. The 
 ```text
 Adaptive Traffic Signal Optimisation System/
 ├── README.md
-├── PLAN.md
-├── FILES.md                  # milestone-ordered file map
-├── RUNBOOK.md                # exact commands and expected outputs
 ├── requirements.txt
 ├── .gitignore                # data/, models/ and results/ are Gitignored
+├── pytest.ini
 │
 ├── configs/
 │   ├── traffic_scenarios.yaml
@@ -294,8 +292,8 @@ Adaptive Traffic Signal Optimisation System/
 │   └── utils/                # config loading and reproducibility helpers
 │
 ├── experiments/
-│   ├── reproduce.py          # M1–M3: check, routes, 20 runs, dataset, EDA, tests
-│   └── run_all.py            # M4–M6: sl-test, final-fixed/rl/actuated/hybrid, aggregate, tests
+│   ├── prepare_data.py       # routes, SUMO runs, dataset, EDA, baseline, tests
+│   └── run_final_evaluation.py  # held-out comparison, aggregate, metadata, tests
 │
 ├── notebooks/
 │   └── 01_eda.ipynb
@@ -311,32 +309,23 @@ Adaptive Traffic Signal Optimisation System/
 │   └── final/                # held-out comparison tables, figures, metadata
 │
 ├── tests/                    # 233 tests (224 hermetic + 9 integration)
-└── docs/                     # contract, milestone reports, assignment report, notes
+└── docs/
     ├── assignment_report.md  # BMDS2114 template-ready report source
     ├── final_report.md       # technical report / long-form analysis
-    ├── figures/              # architecture and workflow diagrams
-    └── ...
+    ├── reproduction.md       # setup, data preparation, training and evaluation
+    └── figures/              # architecture, workflow and result figures
 ```
 
-[`FILES.md`](FILES.md) is the authoritative file map; generated folders are not committed.
+Generated folders are not committed.
 
 ## 10. Getting Started
 
-> **Want to run it?** Start with the one-command quickstart:
-> [docs/reproduce.md](docs/reproduce.md).
+> **Want to run it?** Start with [`docs/reproduction.md`](docs/reproduction.md)
+> for setup, data preparation, model training and the final evaluation.
 >
-> For exact Windows setup, commands, expected outputs and troubleshooting, see
-> [RUNBOOK.md](RUNBOOK.md). For a milestone-ordered map of every file and folder,
-> see [FILES.md](FILES.md). The template-ready submission is
-> [docs/assignment_report.md](docs/assignment_report.md); the longer technical
-> reference is [docs/final_report.md](docs/final_report.md). Results and methodology are in
-> [docs/m3_sl_final.md](docs/m3_sl_final.md),
-> [docs/m4_rl_final.md](docs/m4_rl_final.md) and
-> [docs/m5_hybrid_final.md](docs/m5_hybrid_final.md). Dataset construction is in
-> [docs/supervised_learning_dataset.md](docs/supervised_learning_dataset.md) and
-> [docs/sl_eda.md](docs/sl_eda.md); the frozen interfaces are in
-> [docs/contract_v1.md](docs/contract_v1.md); the fixed-time baseline is in
-> [docs/fixed_time_baseline.md](docs/fixed_time_baseline.md).
+> The template-ready submission is
+> [`docs/assignment_report.md`](docs/assignment_report.md); the longer technical
+> reference is [`docs/final_report.md`](docs/final_report.md).
 
 ### Prerequisites
 
@@ -387,34 +376,24 @@ SUMO is a separate application; installing the Python packages does not install 
 
 ## 11. Team Collaboration
 
-The project was delivered by four members working in parallel lanes on a frozen interface (`docs/contract_v1.md`):
+The project was delivered by four members working in parallel workstreams on a shared interface:
 
-| Member | Lane | Main contributions |
+| Member | Workstream | Main contributions |
 |---|---|---|
 | YY | A | Ridge regression, tabular Q-Learning, Q-Learning sweep, SL/RL robustness and diagnostics |
 | BY | B | Decision Tree and Random Forest, prediction and evaluation plumbing |
 | TT | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
 | Victor | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
 
-Each lane recorded decisions and hand-back notes in `docs/lane_*_notes.md`; the cross-lane review is `docs/issues_found.md`. Section 1.8 of the assignment report maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
+Section 1.8 of the assignment report maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
 
-## 12. Development Roadmap
+## 12. Project Phases
 
-The project was developed in the following stages:
-
-1. ✅ **Environment setup (complete):** Python, SUMO and TraCI verified; four-way intersection built.
-2. ✅ **Traffic data generation (complete):** Scenarios configured, observations collected and dataset prepared.
-3. ✅ **SL development (complete):** Candidate models compared; XGBoost/F4 selected and evaluated once on the test split.
-4. ✅ **RL development (complete):** DQN, Double DQN and tabular Q-Learning trained; S0/S1 ablated; DQN S0 seed 1042 selected.
-5. ✅ **Hybrid integration (complete):** Frozen SL predictions added to S2; hybrid trained and evaluated.
-6. ✅ **Final evaluation (complete):** Fixed-time, RL-only and hybrid compared on reserved seeds.
-7. ✅ **Reporting (complete):** Final report, reproduction guide and release tag prepared.
-
-For the detailed methodology, experiment plan, implementation guidance and milestones, refer to **[PLAN.md](PLAN.md)**.
+The work proceeded through environment setup, traffic-data generation, supervised-learning development, RL development, hybrid integration, final evaluation and reporting. The final state is the one described in this README. The technical report documents the methodology and the saved outputs, and [`docs/reproduction.md`](docs/reproduction.md) gives the commands needed to rebuild them.
 
 ## 13. Experimental Guarantees
 
-The final pipeline enforces the following:
+The final evaluation pipeline enforces the following:
 
 - **Chronological splits.** SL data are split by simulation time with a 300 s embargo; no future observations leak into training.
 - **Untouched test data.** The SL test split was evaluated once for the selected model; the final controllers used reserved seeds `6000–6003` once after model freeze.
@@ -423,13 +402,13 @@ The final pipeline enforces the following:
 - **Hybrid state.** The hybrid agent was trained from scratch with frozen SL predictions in its state; future ground truth is never supplied.
 - **Signal safety.** The environment exposes only through-green actions and inserts yellow and protected-left clearance phases; minimum/maximum green and maximum red are enforced.
 - **Matched comparison.** All controllers used the same network, demand files, duration and seeds.
-- **Recorded runs.** Configurations, seeds, git HEAD and model checkpoints are saved with each run (`results/**/metadata`, `run_all_metadata.json`).
+- **Recorded runs.** Configurations, seeds, git HEAD and model checkpoints are saved with each run (`results/**/metadata`, `final_evaluation_metadata.json`).
 - **Honest reporting.** All tables and figures come from saved outputs; the hybrid did not outperform RL-only and this is reported.
-- **Missing-data audit.** Poisson demand produced 465 empty-approach samples (0.81% of raw rows; 231 of 38,400 modelling rows). They are kept, flagged with `no_vehicles`, and median-imputed inside each train-fitted pipeline; duplicate keys and sensor-dropout rows are zero, and only warm-up/target-undefined rows were dropped (`PLAN.md` §6.5).
+- **Missing-data audit.** Poisson demand produced 465 empty-approach samples (0.81% of raw rows; 231 of 38,400 modelling rows). They are kept, flagged with `no_vehicles`, and median-imputed inside each train-fitted pipeline; duplicate keys and sensor-dropout rows are zero, and only warm-up/target-undefined rows were dropped.
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
 - **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
-- **Reproducible artefacts.** `python -m experiments.run_all --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
+- **Reproducible artefacts.** `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
 
 ## 14. Useful Resources
 
@@ -441,7 +420,7 @@ The final pipeline enforces the following:
 
 ## 15. Report Outline and Submission Checklist
 
-The submission source is [`docs/assignment_report.md`](docs/assignment_report.md), written to the BMDS2114 template: cover page, project plan and task allocations, abstract, eight numbered sections, references and appendices. The longer technical reference is [`docs/final_report.md`](docs/final_report.md). The development outline remains in `PLAN.md` §17.1.
+The submission source is [`docs/assignment_report.md`](docs/assignment_report.md), written to the BMDS2114 template: cover page, project plan and task allocations, abstract, eight numbered sections, references and appendices. The longer technical reference is [`docs/final_report.md`](docs/final_report.md).
 
 **Submission checklist:**
 
@@ -454,4 +433,4 @@ The submission source is [`docs/assignment_report.md`](docs/assignment_report.md
 
 ---
 
-**Note:** This README introduces the project and helps team members understand its purpose and workflow. The official assignment brief and marking rubric remain the authority for submission requirements. Refer to `PLAN.md` for the detailed development plan.
+**Note:** This README introduces the project and helps team members understand its purpose and workflow. The official assignment brief and marking rubric remain the authority for submission requirements.

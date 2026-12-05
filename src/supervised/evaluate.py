@@ -4,7 +4,7 @@ Loads a saved predictor and scores it on one frozen split. The default split
 is ``validation``. The test split is guarded: scoring it requires
 ``allow_test_split=True`` (CLI ``--allow-test-split``) because the frozen
 contract requires touching the test split exactly once, after model
-selection. The guard lives in this API, not only in ``experiments/run_all.py``,
+selection. The guard lives in this API, not only in ``experiments/run_final_evaluation.py``,
 so no caller can consume the test split accidentally.
 
 Usage:

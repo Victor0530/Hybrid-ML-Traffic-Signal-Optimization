@@ -10,17 +10,7 @@ models/
 results/
 sumo/routes/generated/
 
-*.md
-
-!PLAN.md
-!README.md
-!FILES.md
-!RUNBOOK.md
-!docs/
-!docs/*.md
-
 # Local reference material (not part of the submission)
 AssignmentSpec.md
 PROGRESS.md
-# Pre-SIM-1 deterministic-demand artifacts (local archive)
 archive/

@@ -1,4 +1,4 @@
-"""Tests for the M4 learning-curve helpers (no SUMO, no training logs needed)."""
+"""Tests for the RL learning-curve helpers (no SUMO, no training logs needed)."""
 
 from __future__ import annotations
 

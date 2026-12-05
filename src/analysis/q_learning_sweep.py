@@ -1,4 +1,4 @@
-"""Lane A: Q-Learning tuning sweep (PLAN section 8.7).
+"""Q-Learning tuning sweep.
 
 Trains every variant listed in ``configs/q_learning_sweep.yaml`` for every
 requested training seed, evaluates each checkpoint greedily on the shared

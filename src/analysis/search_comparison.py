@@ -1,4 +1,4 @@
-"""Compare exhaustive grid search with seeded randomised search (PLAN 7.5).
+"""Compare exhaustive grid search with seeded randomised search.
 
 Reads the metrics records written by ``src.supervised.train`` for a grid run
 and a randomised run of the same model and feature set, and writes one

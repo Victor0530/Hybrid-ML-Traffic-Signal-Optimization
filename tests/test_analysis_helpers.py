@@ -1,4 +1,4 @@
-"""Tests for the lane A analysis helpers (no SUMO, no dataset needed)."""
+"""Tests for the analysis helpers (no SUMO, no dataset needed)."""
 
 from __future__ import annotations
 

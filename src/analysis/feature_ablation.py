@@ -1,4 +1,4 @@
-"""Automated F0--F4 feature-set ablation (PLAN section 7.9).
+"""Automated F0--F4 feature-set ablation.
 
 Runs the controlled feature-set ablation described in the plan: the same
 model with the same frozen hyperparameters is trained on every feature set,
@@ -9,7 +9,7 @@ pipeline; only the feature set changes between rows.
 
 The test split is never touched. Feature selection is a model-selection
 decision, so it must be made on validation data only. The single permitted
-test evaluation is performed by ``experiments.run_all`` after the choice is
+test evaluation is performed by ``experiments.run_final_evaluation`` after the choice is
 frozen.
 
 Usage:

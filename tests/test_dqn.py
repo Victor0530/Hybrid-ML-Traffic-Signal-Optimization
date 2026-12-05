@@ -1,4 +1,4 @@
-"""Unit tests for the lane D DQN and Double DQN agents (no SUMO needed)."""
+"""Unit tests for the DQN and Double DQN agents (no SUMO needed)."""
 
 from __future__ import annotations
 

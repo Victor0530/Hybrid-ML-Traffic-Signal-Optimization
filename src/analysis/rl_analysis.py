@@ -1,4 +1,4 @@
-"""Lane A: RL interpretability, recovery time and paired statistics.
+"""RL interpretability, recovery time and paired statistics.
 
 Three analyses the shared harness and ``rl_diagnostics`` do not cover:
 

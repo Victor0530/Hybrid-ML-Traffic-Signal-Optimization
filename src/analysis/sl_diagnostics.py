@@ -1,6 +1,6 @@
 """Validation diagnostics for the supervised traffic-count models.
 
-Covers the PLAN.md analyses that are not part of the shared training harness:
+Covers diagnostic analyses that are not part of the shared training harness:
 
 * prediction-error analysis by direction, scenario, demand level, time block
   and traffic condition, including worst individual errors;

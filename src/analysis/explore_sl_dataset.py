@@ -1,4 +1,4 @@
-"""Exploratory data analysis for the M3 supervised-learning dataset.
+"""Exploratory data analysis for the supervised-learning dataset.
 
 The script reads the processed long-format dataset and writes report-ready
 tables and figures to ``results/sl/eda/``. It never modifies the dataset.

@@ -1,4 +1,4 @@
-"""Unit tests for the lane A tabular Q-Learning agent (no SUMO needed)."""
+"""Unit tests for the tabular Q-Learning agent (no SUMO needed)."""
 
 from __future__ import annotations
 

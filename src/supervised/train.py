@@ -16,7 +16,7 @@ no training target can overlap a validation input (the same 300 s embargo
 rule the frozen splits use). ``--seed`` is passed to every seeded model as
 ``random_state`` so runs are repeatable and seed-sensitive.
 
-Two search strategies are supported (PLAN section 7.5, step 4):
+Two search strategies are supported:
 ``--search grid`` (default, exhaustive over ``models.<name>.grid``) and
 ``--search random`` (``RandomizedSearchCV`` over the distributions in
 ``models.<name>.random_search``, ``--n-iter`` draws, seeded). Randomised

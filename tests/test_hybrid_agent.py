@@ -1,4 +1,4 @@
-"""Unit tests for the M5 hybrid SL + RL wrapper (no SUMO needed)."""
+"""Unit tests for the hybrid SL + RL wrapper (no SUMO needed)."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Run the final held-out comparison and regenerate the report artifacts.
 
-This is the single entry point for the M6 final evaluation. It deliberately
+This is the single entry point for the final held-out evaluation. It deliberately
 does not contain a second implementation of simulation, evaluation or
 aggregation: every stage calls the same module used during development, skips
 outputs that already exist, and stops on the first failure.
@@ -12,10 +12,10 @@ it rather than silently violating the test-once contract.
 
 Typical use from the project root::
 
-    python -m experiments.run_all
-    python -m experiments.run_all --check-only
-    python -m experiments.run_all --stage aggregate
-    python -m experiments.run_all --stage final-fixed --overwrite
+    python -m experiments.run_final_evaluation
+    python -m experiments.run_final_evaluation --check-only
+    python -m experiments.run_final_evaluation --stage aggregate
+    python -m experiments.run_final_evaluation --stage final-fixed --overwrite
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ from typing import Any
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-# Allow both ``python -m experiments.run_all`` and
-# ``python experiments/run_all.py`` from the project root.
+# Allow both ``python -m experiments.run_final_evaluation`` and
+# ``python experiments/run_final_evaluation.py`` from the project root.
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -259,7 +259,7 @@ def write_metadata(config: dict[str, Any], stages: list[str], started: datetime)
         "controllers": config["controllers"],
         "supervised": config["supervised"],
     }
-    path = output / "run_all_metadata.json"
+    path = output / "final_evaluation_metadata.json"
     path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return path
 

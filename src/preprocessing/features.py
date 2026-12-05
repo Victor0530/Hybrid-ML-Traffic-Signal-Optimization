@@ -153,7 +153,7 @@ def load_observations(
     manifest_path = Path(manifest_path)
     if not manifest_path.exists():
         raise FileNotFoundError(
-            f"Missing run manifest: {manifest_path}. Run the M2 collector first."
+            f"Missing run manifest: {manifest_path}. Run the data collector first."
         )
 
     manifest = pd.read_csv(manifest_path)

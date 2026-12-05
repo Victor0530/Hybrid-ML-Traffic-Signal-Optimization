@@ -1,6 +1,6 @@
-"""Lane A: breakdown, uncertainty and coefficients for the Ridge candidate.
+"""Breakdown, uncertainty and coefficients for the Ridge candidate.
 
-Fills the reporting rules of contract_v1.md section 2.5 that the shared SL
+Fills the reporting rules for the shared SL
 harness does not cover:
 
 * validation metrics per direction, per scenario and per scenario x direction,

@@ -1,4 +1,4 @@
-"""Tests for lane A tuning and analysis additions (no SUMO, no dataset needed)."""
+"""Tests for Q-Learning tuning and analysis additions (no SUMO, no dataset needed)."""
 
 from __future__ import annotations
 

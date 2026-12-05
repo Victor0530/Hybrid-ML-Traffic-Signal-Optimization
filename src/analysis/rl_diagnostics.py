@@ -1,11 +1,11 @@
-"""Lane A: RL behaviour diagnostics (PLAN section 8.8).
+"""RL behaviour diagnostics.
 
 Runs greedy episodes of a learned agent, or of the fixed-time baseline, on
 the frozen environment and summarises *how* the controller behaves, not just
 how well:
 
 * ``switches_per_hour``: changes of the served axis (north-south vs
-  east-west); each costs 12 s of clearance in contract-v2;
+  east-west); each costs 12 s of clearance;
 * ``mean_axis_green_s``: average time an axis keeps the right of way;
 * ``wasted_green_share``: share of decisions where the served axis has no
   queue while the other axis is queuing;

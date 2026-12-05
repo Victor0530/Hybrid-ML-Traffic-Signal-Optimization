@@ -26,18 +26,8 @@ PyYAML==6.0.3
 # Testing
 pytest==9.1.1
 
-# Deep RL agents: DQN / Double DQN (PLAN.md section 8.5)
+# Deep RL agents: DQN / Double DQN
 torch==2.15.0
 
-# ---------------------------------------------------------------------------
-# Optional extras - install only when the related milestone is reached.
-# Uncomment or install directly with: pip install <package>
-# ---------------------------------------------------------------------------
-# Gymnasium environment wrapper (PLAN.md section 8.1)
-# gymnasium
-#
-# Streamlit demo dashboard (PLAN.md section 11)
-# streamlit
-#
-# EDA and experiment notebooks (PLAN.md section 12)
+# Optional: JupyterLab is only needed to open notebooks/01_eda.ipynb.
 # jupyterlab

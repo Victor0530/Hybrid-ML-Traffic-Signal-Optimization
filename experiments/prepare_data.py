@@ -1,4 +1,4 @@
-"""Reproduce the complete M1-M3 pipeline from a clean checkout.
+"""Prepare the simulation data, fixed-time baseline and supervised-learning dataset from a clean checkout.
 
 The script is intentionally a thin orchestrator: it calls the same modules the
 team uses manually, skips valid existing runs, and stops on the first failure.
@@ -7,13 +7,13 @@ dataset construction or tests.
 
 Typical use from the project root with the virtual environment active::
 
-    python -m experiments.reproduce
+    python -m experiments.prepare_data
 
     # Data already exists; rebuild only the baseline, dataset, EDA and tests
-    python -m experiments.reproduce --skip-routes --skip-collection
+    python -m experiments.prepare_data --skip-routes --skip-collection
 
     # Check the environment without running anything expensive
-    python -m experiments.reproduce --check-only
+    python -m experiments.prepare_data --check-only
 """
 
 from __future__ import annotations
@@ -56,9 +56,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--skip-routes", action="store_true", help="do not regenerate route files")
     parser.add_argument("--skip-collection", action="store_true", help="use existing raw CSVs")
-    parser.add_argument("--skip-baseline", action="store_true", help="do not rerun M2 baseline analysis")
-    parser.add_argument("--skip-dataset", action="store_true", help="do not rebuild the M3 dataset")
-    parser.add_argument("--skip-eda", action="store_true", help="do not rerun the M3 EDA")
+    parser.add_argument("--skip-baseline", action="store_true", help="do not rerun the fixed-time baseline analysis")
+    parser.add_argument("--skip-dataset", action="store_true", help="do not rebuild the supervised-learning dataset")
+    parser.add_argument("--skip-eda", action="store_true", help="do not rerun the dataset EDA")
     parser.add_argument("--skip-tests", action="store_true", help="do not run pytest")
     parser.add_argument(
         "--check-only",
@@ -127,7 +127,7 @@ def run_module(module: str, description: str, *arguments: str) -> None:
 
 def print_next_steps() -> None:
     """Tell teammates where to go next and confirm which commit they are on."""
-    print('\nNext for teammates: docs/reproduce.md -> "Your assigned task".')
+    print('\nNext for teammates: docs/reproduction.md for the next steps.')
     try:
         head = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
@@ -227,14 +227,14 @@ def main() -> int:
     if not args.skip_baseline:
         run_module(
             "src.analysis.characterise_baseline",
-            "M2 fixed-time baseline analysis",
+            "fixed-time baseline analysis",
             "--seeds",
             *(str(seed) for seed in args.seeds),
         )
     if not args.skip_dataset:
-        run_module("src.preprocessing.build_dataset", "M3 dataset build")
+        run_module("src.preprocessing.build_dataset", "supervised-learning dataset build")
     if not args.skip_eda:
-        run_module("src.analysis.explore_sl_dataset", "M3 exploratory data analysis")
+        run_module("src.analysis.explore_sl_dataset", "dataset exploratory data analysis")
     if not args.skip_tests:
         run_module("pytest", "Test suite", "-q")
 

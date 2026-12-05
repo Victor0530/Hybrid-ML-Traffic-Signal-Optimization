@@ -23,7 +23,7 @@ Usage::
         --run fixed=results/final/fixed \
         --run rl_only=results/final/rl_only \
         --run hybrid=results/final/hybrid \
-        --learning-curves results/rl/analysis/m5/learning_curves.csv \
+        --learning-curves results/rl/analysis/hybrid/learning_curves.csv \
         --output-dir results/final
 """
 

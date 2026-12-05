@@ -1,4 +1,4 @@
-"""Deep Q-Network and Double DQN agents (lane D).
+"""Deep Q-Network and Double DQN agents.
 
 The two agents share one implementation. ``DQNAgent`` is the standard
 off-policy DQN of Mnih et al. (2015); ``DoubleDQNAgent`` applies the Double
@@ -8,7 +8,7 @@ from action evaluation and reduces over-estimation.
 How it fits the shared harness
 ------------------------------
 ``src.reinforcement.train`` only calls ``agent.act(observation)``; it never
-passes the reward or the next state back. Like the lane A tabular agent, the
+passes the reward or the next state back. Like the tabular Q-Learning agent, the
 DQN therefore learns **online inside ``act``**:
 
 1. encode the new observation into ``s'`` with the shared
@@ -46,9 +46,9 @@ restrict the action set (for example ``[0, 4]`` for hold-or-switch between the
 through greens); the network output layer then has one unit per allowed
 phase. When the environment would ignore a switch because the current green
 is younger than ``min_green``, the agent records the executed hold instead of
-the ignored request, matching the lane A convention.
+the ignored request, matching the Q-Learning convention.
 
-Two optional green-duration rules mirror the lane A tuning and are enabled in
+Two optional green-duration rules mirror the Q-Learning tuning and are enabled in
 ``configs/rl_agents.yaml``: ``min_hold`` keeps a green for at least that many
 seconds (avoiding phase chatter and clearance waste), and ``max_red`` forces a
 switch once the waiting axis has been red that long (avoiding starvation).

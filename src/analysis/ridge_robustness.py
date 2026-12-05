@@ -1,6 +1,6 @@
-"""Lane A: Ridge prediction-error analysis and cross-distribution robustness.
+"""Ridge prediction-error analysis and cross-distribution robustness.
 
-Covers two PLAN sections the shared harness and ``ridge_report`` do not:
+Covers two analyses the shared harness and ``ridge_report`` do not:
 
 * **Section 7.8 error analysis** (validation split): signed residuals
   (``prediction - truth``) for Ridge and persistence by scenario x direction,
@@ -37,7 +37,7 @@ from src.utils import set_global_seed
 
 SCENARIOS = ("low", "medium", "high", "uneven", "changing")
 
-# Training subsets for section 7.11; "all" is the in-distribution reference.
+# Training subsets for cross-distribution robustness; "all" is the in-distribution reference.
 SHIFT_EXPERIMENTS: dict[str, tuple[str, ...]] = {
     "all": SCENARIOS,
     "low_medium": ("low", "medium"),

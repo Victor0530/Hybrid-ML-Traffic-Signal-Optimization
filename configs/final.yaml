@@ -37,4 +37,4 @@ final:
 
   aggregate:
     output_dir: results/final
-    learning_curves: results/rl/analysis/m5/learning_curves.csv
+    learning_curves: results/rl/analysis/hybrid/learning_curves.csv

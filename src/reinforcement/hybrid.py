@@ -239,7 +239,7 @@ class HybridDQNAgent(DQNAgent):
         matrix, a different prediction horizon or a different sampling interval
         would silently feed the DQN numbers that mean something else. The
         hybrid therefore refuses to start unless the artifact declares the
-        same contract the wrapper implements (PLAN section 9.2).
+        same contract the wrapper implements.
         """
         expected = tuple(feature_columns(FEATURE_SET))
         actual = tuple(self.predictor.feature_names)

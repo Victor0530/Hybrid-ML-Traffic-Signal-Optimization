@@ -3,10 +3,8 @@
 **Project:** Hybrid supervised learning + reinforcement learning for adaptive
 traffic signal control at a single four-way SUMO intersection.
 
-**Status:** M1–M6 complete; final held-out comparison run once on reserved
-seeds. Detailed evidence is in `docs/m3_sl_final.md`, `docs/m4_rl_final.md`,
-`docs/m5_hybrid_final.md`, `docs/fixed_time_baseline.md` and the saved outputs
-under `results/`.
+**Status:** Final held-out comparison run once on reserved seeds. Detailed
+evidence is in the tables below and the saved outputs under `results/`.
 
 > **Currency note.** This file is the long-form technical reference. The
 > template-ready submission is [`docs/assignment_report.md`](assignment_report.md),
@@ -40,30 +38,30 @@ weakest controller but is the best reference for low demand.
 
 ### 1.1 Team roles, task allocation and project plan
 
-The project was delivered by four members working in parallel lanes that were
-merged into `main`. The allocation follows the lane hand-back notes in `docs/`
-and the commit history.
+The project was delivered by four members working in parallel workstreams that
+were merged into `main`. The allocation follows the recorded contributions and
+the commit history.
 
-| Member | Lane | Main responsibilities |
+| Member | Workstream | Main responsibilities |
 |---|---|---|
 | YY | A | Ridge baseline, tabular Q-Learning agent, hyperparameter and reward-weight sweeps, SL/RL robustness and diagnostic analyses |
 | TT | C | HistGradientBoosting and XGBoost candidates, SL tuning on validation, cross-checks and review |
 | BY | B | Decision Tree and Random Forest candidates, prediction and evaluation plumbing (per-direction and per-scenario scoring) |
-| Victor | D | DQN and Double DQN agents, fixed-time baseline, M4 state ablation, M5/M6 integration, final pipeline and documentation |
+| Victor | D | DQN and Double DQN agents, fixed-time baseline, state ablation, hybrid and final integration, final pipeline and documentation |
 
-**Project plan.** The work followed the six milestones in `PLAN.md`:
+**Project plan.** The work followed six phases:
 
-| Milestone | Window | Delivered |
+| Phase | Window | Delivered |
 |---|---|---|
-| M1 Environment | 10–14 Nov | SUMO network, 90 s fixed-time programme, TraCI smoke test |
-| M2 Data | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
-| M3 Supervised learning | 15–28 Nov | Frozen split, EDA, six candidates, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
-| M4 RL-only | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, 3 × 2 factorial with Q-Learning, DQN S0 seed 1042 selected |
-| M5 Hybrid | 29 Nov | Frozen XGBoost/F4 predictions in S2, three-seed hybrid training, recovery and perturbation analysis |
-| M6 Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
+| Environment setup | 10–14 Nov | SUMO network, 90 s fixed-time programme, TraCI smoke test |
+| Data generation | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
+| Supervised learning | 15–28 Nov | Frozen split, EDA, six candidates, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
+| RL-only control | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, 3 × 2 factorial with Q-Learning, DQN S0 seed 1042 selected |
+| Hybrid control | 29 Nov | Frozen XGBoost/F4 predictions in S2, three-seed hybrid training, recovery and perturbation analysis |
+| Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
 
-Lane hand-back notes were reviewed before integration; the review issues that
-were found are recorded in `docs/issues_found.md`.
+The work was reviewed before integration; the review issues that were found
+were fixed before the final run.
 
 ## 2. Problem definition and research question
 
@@ -291,7 +289,7 @@ A tabular Q-Learning agent was trained under the same environment, reward,
 validation grid and reporting code, so the study compares two RL families rather
 than two variants of one network. It used the S1 relative queue encoding,
 hold/switch actions mapped to the through greens, a 30 s minimum hold and a
-120 s maximum red (recipe in `docs/m4_rl_final.md` §7). On the Poisson
+120 s maximum red. On the Poisson
 validation grid it achieved queue 20.639, waiting 521.1 s, travel time 127.6 s
 and throughput 1,985.8 veh/h. It did not beat fixed time overall (queue −1.80
 [−4.28, +0.35], p = 0.622; waiting +51.2 s [−27.7, +136.4], p = 0.216), and it
@@ -502,9 +500,9 @@ waiting values should not be read as forecasts of a specific real junction. Matc
 give paired comparisons, and the seeds used for the final test were generated
 after model freeze.
 
-**Some training artefacts were not retained.** The original lane-A Q-Learning
-sweep checkpoints are absent, although the selected configuration is documented
-in `docs/m4_rl_final.md` §7 and the re-run Q-Learning checkpoints are retained.
+**Some training artefacts were not retained.** The original Q-Learning sweep
+checkpoints are absent, although the selected configuration is documented in
+§7 and the re-run Q-Learning checkpoints are retained.
 The S1 state-ablation checkpoints are now retained under
 `models/rl/ablation_s1/`, so the S0/S1 table can be re-evaluated without
 retraining.
@@ -550,10 +548,10 @@ nominally worse travel time, p≈0.038, not robust to Bonferroni correction
 .venv\Scripts\python.exe -m pytest -q
 
 # Final one-shot comparison (skips existing outputs; test split is guarded)
-.venv\Scripts\python.exe -m experiments.run_all --stage all
+.venv\Scripts\python.exe -m experiments.run_final_evaluation --stage all
 
 # Aggregate saved outputs only
-.venv\Scripts\python.exe -m experiments.run_all --stage aggregate
+.venv\Scripts\python.exe -m experiments.run_final_evaluation --stage aggregate
 ```
 
 Key outputs:
@@ -565,7 +563,7 @@ Key outputs:
 - `results/final/final_overall.png`
 - `results/final/final_by_scenario.png`
 - `results/sl/metrics/F4/xgboost_test.json`
-- `results/rl/analysis/m5/learning_curves.csv`
+- `results/rl/analysis/hybrid/learning_curves.csv`
 
 Configurations and checkpoints are in `configs/final.yaml` and `models/`.
 Results, models and generated routes are gitignored; they are regenerated by

@@ -2,7 +2,7 @@
 
 Every training or evaluation entry point calls :func:`set_global_seed` once
 before building models or environments so that runs are repeatable across
-the SL and RL lanes.
+the SL and RL workflows.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
-"""Tabular Q-Learning agent (lane A).
+"""Tabular Q-Learning agent.
 
-The simplest RL baseline in the lineup (contract_v1 section 8.2): a
+The simplest RL baseline in the lineup: a
 discretised state, a Q-table and an epsilon-greedy policy. Every other agent
 must beat it.
 
@@ -22,8 +22,8 @@ transition is ever treated as terminal.
 
 Actions are returned as green phase **numbers** (0, 2, 4, 6) because
 ``TrafficEnvironment.step`` validates phase numbers. ``allowed_phases`` can
-restrict the agent to a subset, e.g. ``[0, 4]``: since contract-v2 the
-environment runs the protected-left flush on every through-to-through switch,
+restrict the agent to a subset, e.g. ``[0, 4]``: the environment runs the
+protected-left flush on every through-to-through switch,
 so the agent only decides "hold or switch axis". When a switch is requested
 before ``min_green`` the environment keeps the current green, and the TD
 update is credited to that executed action, not the ignored request.
@@ -452,7 +452,7 @@ class QLearningAgent:
     def _must_hold(self, observation: Observation) -> bool:
         """True while the current allowed green is younger than ``min_hold``.
 
-        ``min_hold`` is an agent-side design parameter (PLAN section 8.7,
+        ``min_hold`` is an agent-side design parameter,
         green-duration choices): each axis switch costs 12 s of clearance, so
         forbidding very short greens removes phase chatter without changing
         the contract reward. ``0`` disables it.

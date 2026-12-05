@@ -1,4 +1,4 @@
-# Lane A: Q-Learning tuning sweep (src/analysis/q_learning_sweep.py).
+# Q-Learning tuning sweep (src/analysis/q_learning_sweep.py).
 #
 # Each variant overrides the q_learning block of configs/rl_agents.yaml for
 # one sweep run; neither that file nor the frozen configs/rl.yaml is edited.
@@ -43,7 +43,7 @@ variants:
     params: {queue_bins: *wide_bins, min_hold: 20}
   wide_hold45:
     params: {queue_bins: *wide_bins, min_hold: 45}
-  # Stage 3: reward-weight sensitivity (PLAN 8.8) on wide_hold30. The agent
+  # Stage 3: reward-weight sensitivity on wide_hold30. The agent
   # learns from these weights; the environment, its reported reward and
   # every traffic metric keep the frozen rl.yaml definition (alpha 1, beta 0.1).
   wide_hold30_queue_only:
@@ -53,7 +53,7 @@ variants:
   wide_hold30_waiting_only:
     params: {queue_bins: *wide_bins, min_hold: 30, reward_alpha: 0.0, reward_beta: 0.1}
   # Stage 4: state-representation ablation on the tuned configuration
-  # (PLAN 8.9). wide_hold30 itself is the S1 + axis row.
+  # wide_hold30 itself is the S1 + axis row.
   tuned_s0:
     params: {queue_bins: *wide_bins, min_hold: 30, state: S0}
   tuned_s1_approach:

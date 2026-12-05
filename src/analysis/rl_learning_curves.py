@@ -1,7 +1,7 @@
-"""M4: multi-seed RL learning curves and convergence (PLAN section 8.8).
+"""Multi-seed RL learning curves and convergence.
 
 The training entry point writes one CSV per (agent, scenario, seed). This
-module turns a directory of those logs into the M4 evidence the plan asks
+module turns a directory of those logs into the learning-curve evidence
 for:
 
 * **learning curves**: per-episode metric smoothed with a rolling mean,
@@ -21,7 +21,7 @@ Usage:
     python -m src.analysis.rl_learning_curves \
         --s0 results/rl/ablation_s0/dqn --s1 results/rl/dqn \
         --s2 results/rl/hybrid/hybrid_dqn \
-        --output-dir results/rl/analysis/m4
+        --output-dir results/rl/analysis/rl_analysis
 """
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--window", type=int, default=20)
     parser.add_argument("--tolerance", type=float, default=0.05)
     parser.add_argument("--tail", type=int, default=50)
-    parser.add_argument("--output-dir", type=Path, default=Path("results/rl/analysis/m4"))
+    parser.add_argument("--output-dir", type=Path, default=Path("results/rl/analysis/rl_analysis"))
     return parser.parse_args(argv)
 
 

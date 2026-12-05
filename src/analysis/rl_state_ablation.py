@@ -1,4 +1,4 @@
-"""Aggregate the S0/S1/S2 state-representation ablation (PLAN section 8.9).
+"""Aggregate the S0/S1/S2 state-representation ablation.
 
 The ablation trains one agent per state and training seed, then evaluates each
 checkpoint on the same scenario x evaluation-seed grid. This module turns those
@@ -6,7 +6,7 @@ evaluation CSVs into:
 
 * one row per evaluation cell, averaged over training seeds;
 * a state-level mean/std summary; and
-* a scenario-level summary used in the M4 report.
+* a scenario-level summary used in the RL report.
 
 Paired uncertainty is computed separately with
 ``python -m src.analysis.rl_analysis paired`` on the cell file.
@@ -103,7 +103,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="optional root holding S2/hybrid eval CSVs",
     )
     parser.add_argument(
-        "--output-dir", type=Path, default=Path("results/rl/analysis/m4")
+        "--output-dir", type=Path, default=Path("results/rl/analysis/rl_analysis")
     )
     return parser.parse_args(argv)
 

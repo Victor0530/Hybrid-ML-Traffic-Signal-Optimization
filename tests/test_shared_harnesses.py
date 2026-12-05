@@ -213,11 +213,11 @@ def test_effective_params_passes_the_seed_to_seeded_models() -> None:
 
 
 # ---------------------------------------------------------------------------
-# RL agent registry (agents ship per-lane; the harness must work with any)
+# RL agent registry (agents are registered by their owning workstream)
 # ---------------------------------------------------------------------------
 def test_registry_rejects_unknown_names() -> None:
-    # NOTE: the registry is intentionally NOT asserted empty here — lanes
-    # register their agents in this shared module (contract-v2 fix).
+    # NOTE: the registry is intentionally NOT asserted empty here — shared
+    # harnesses register their agents in this module.
     with pytest.raises(KeyError):
         make_agent("not_an_agent", {})
 

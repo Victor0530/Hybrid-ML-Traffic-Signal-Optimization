@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from experiments.run_all import (
+from experiments.run_final_evaluation import (
     DEFAULT_CONFIG,
     STAGES,
     eval_files,

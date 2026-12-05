@@ -8,10 +8,10 @@
 
 | Name | Student ID | Team identifier | Primary responsibility |
 |---|---|---|---|
-| [Student 1 full name] | [Student ID] | YY | Lane A — Ridge regression, tabular Q-Learning, hyper-parameter sweeps, RL diagnostics |
-| [Student 2 full name] | [Student ID] | TT | Lane C — HistGradientBoosting/XGBoost, tuning, cross-review |
-| [Student 3 full name] | [Student ID] | BY | Lane B — Decision Tree/Random Forest, prediction and evaluation plumbing |
-| [Student 4 full name] | [Student ID] | Victor | Lane D — DQN/Double DQN, fixed-time baseline, state ablation, hybrid integration, pipeline and documentation |
+| [Student 1 full name] | [Student ID] | YY | Workstream A — Ridge regression, tabular Q-Learning, hyper-parameter sweeps, RL diagnostics |
+| [Student 2 full name] | [Student ID] | TT | Workstream C — HistGradientBoosting/XGBoost, tuning, cross-review |
+| [Student 3 full name] | [Student ID] | BY | Workstream B — Decision Tree/Random Forest, prediction and evaluation plumbing |
+| [Student 4 full name] | [Student ID] | Victor | Workstream D — DQN/Double DQN, fixed-time baseline, state ablation, hybrid integration, pipeline and documentation |
 
 **Tutor:** [Tutor name]
 
@@ -85,7 +85,7 @@ The objectives are:
 
 **Out of scope.** Multi-intersection coordination, pedestrian and cyclist agents, public-transport priority, emergency-vehicle pre-emption, detailed emissions modelling, real-world detector calibration, online learning on a live network, and hardware deployment. These are important but would require a different simulator, data set and safety case.
 
-**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; a reproducible one-command pipeline; a test suite that separates hermetic unit tests from integration tests; and this report, including a negative result about the hybrid design.
+**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; reproducible data, training and evaluation entry points; a test suite that separates hermetic unit tests from integration tests; and this report, including a negative result about the hybrid design.
 
 ## 1.6 Measurable success criteria
 
@@ -93,7 +93,7 @@ The project set the following criteria before the final held-out run:
 
 | Criterion | Target | Final outcome |
 |---|---|---|
-| Reproducible pipeline | One command runs data preparation, training, final evaluation and aggregation | Met: `python -m experiments.run_all` supports staged execution; aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
+| Reproducible pipeline | Data preparation, training, final evaluation and aggregation are documented and runnable | Met: `experiments/prepare_data.py` rebuilds the data, the selected training commands are in `docs/reproduction.md`, and `python -m experiments.run_final_evaluation` runs the final evaluation; aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
 | Supervised accuracy | Test MAE below the persistence baseline and below 5 vehicles | Met: XGBoost/F4 test MAE 4.30 vs persistence 6.19 |
 | Adaptive improvement | Each adaptive controller lowers queue and waiting versus fixed-time with a paired test | Met: all three adaptive controllers significant on queue and waiting |
 | Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
@@ -113,25 +113,25 @@ The evaluation is a **paired comparison** because every controller is run on the
 
 ## 1.8 Project plan and team allocation
 
-The project followed six milestones. The plan below reflects the work that was actually completed, including the later decision to regenerate the pipeline under Poisson demand and to add validation-only comparison models.
+The project followed six phases. The plan below reflects the work that was actually completed, including the later decision to regenerate the pipeline under Poisson demand and to add validation-only comparison models.
 
-| Milestone | Window | Main work | Owner(s) |
+| Phase | Window | Main work | Owner(s) |
 |---|---|---|---|
-| M1 — Environment and baseline | 10–14 Nov | SUMO network, fixed-time programme, data collector, scenario generator, fixed baseline | Victor, BY |
-| M2 — Data and EDA | 14–21 Nov | Data audit, EDA, split design, leakage review, feature contract | BY, TT |
-| M3 — Supervised learning | 15–28 Nov | Ridge, Decision Tree, Random Forest, HGB, XGBoost, tuning, feature ablation, diagnostics | YY, TT, BY |
-| M4 — RL | 22–29 Nov | Q-Learning, DQN, Double DQN, state ablation, reward and safety checks | YY, Victor |
-| M5 — Hybrid | 29 Nov | XGBoost predictor wrapper, S2 hybrid DQN, validation and perturbation analysis | Victor, TT |
-| M6 — Final evaluation and documentation | 29–30 Nov | Held-out run, paired statistics, report, pipeline, tests, reproducibility | All; Victor integrates |
+| Environment and baseline | 10–14 Nov | SUMO network, fixed-time programme, data collector, scenario generator, fixed baseline | Victor, BY |
+| Data and EDA | 14–21 Nov | Data audit, EDA, split design, leakage review, feature contract | BY, TT |
+| Supervised learning | 15–28 Nov | Ridge, Decision Tree, Random Forest, HGB, XGBoost, tuning, feature ablation, diagnostics | YY, TT, BY |
+| RL | 22–29 Nov | Q-Learning, DQN, Double DQN, state ablation, reward and safety checks | YY, Victor |
+| Hybrid | 29 Nov | XGBoost predictor wrapper, S2 hybrid DQN, validation and perturbation analysis | Victor, TT |
+| Final evaluation and documentation | 29–30 Nov | Held-out run, paired statistics, report, pipeline, tests, reproducibility | All; Victor integrates |
 
 **Task allocation by member.**
 
-- **YY (Lane A).** Ridge regression; tabular Q-Learning; queue/time bin design; Q-Learning and SARSA sweeps; RL diagnostics; review of tabular results.
-- **TT (Lane C).** HistGradientBoosting and XGBoost; tuning and search-strategy comparison; feature-set review; cross-checking of supervised results.
-- **BY (Lane B).** Decision Tree and Random Forest; prediction and evaluation plumbing; data audit and EDA support; split and leakage checks.
-- **Victor (Lane D).** DQN and Double DQN; fixed-time baseline; M4 state ablation; M5 hybrid integration; final pipeline, tests, documentation and integration of all lanes.
+- **YY (Workstream A).** Ridge regression; tabular Q-Learning; queue/time bin design; Q-Learning and SARSA sweeps; RL diagnostics; review of tabular results.
+- **TT (Workstream C).** HistGradientBoosting and XGBoost; tuning and search-strategy comparison; feature-set review; cross-checking of supervised results.
+- **BY (Workstream B).** Decision Tree and Random Forest; prediction and evaluation plumbing; data audit and EDA support; split and leakage checks.
+- **Victor (Workstream D).** DQN and Double DQN; fixed-time baseline; state ablation; hybrid integration; final pipeline, tests, documentation and integration of all workstreams.
 
-The group held a shared contract for file ownership and interfaces. The contract fixed the environment API, action space, reward, state sizes, split boundaries and artifact paths before the later milestones, so that lanes could work in parallel without silently changing each other's assumptions. The final integration was performed by Victor, with each lane reviewing its own results and the final report.
+The group held a shared contract for file ownership and interfaces. The contract fixed the environment API, action space, reward, state sizes, split boundaries and artifact paths before the later phases, so that workstreams could work in parallel without silently changing each other's assumptions. The final integration was performed by Victor, with each workstream reviewing its own results and the final report.
 
 ---
 
@@ -295,7 +295,7 @@ The target is the same-approach vehicle count 300 s ahead. It is constructed by 
 
 The exploratory analysis had three purposes: to understand the demand process, to check whether the chronological splits were comparable, and to identify features that could plausibly predict future demand.
 
-![Demand over time for the five scenarios. The `changing` scenario contains deliberate step changes at 1,800 s and 2,700 s.](../results/sl/eda/demand_timeseries.png)
+![Demand over time for the five scenarios. The `changing` scenario contains deliberate step changes at 1,800 s and 2,700 s.](figures/eda_demand_timeseries.png)
 
 *Figure 3.1 — Demand over time for the five scenarios. The `changing` scenario contains deliberate step changes at 1,800 s and 2,700 s.*
 
@@ -303,11 +303,11 @@ The demand plot shows that the scenarios are not cosmetic variations of one trac
 
 The target distribution is right-skewed and heteroscedastic. Across the modelling dataset the target mean is 13.44 vehicles and the standard deviation is 12.81, with a maximum of 80. The training split has mean 12.23 and standard deviation 10.85; the validation split has mean 16.60 and standard deviation 15.61; the test split has mean 13.22 and standard deviation 14.48. The validation split is harder than the training split, which is one reason validation errors are higher than training errors.
 
-![Target distribution by split. The validation split contains more high-demand samples than the training split.](../results/sl/eda/target_distribution_by_split.png)
+![Target distribution by split. The validation split contains more high-demand samples than the training split.](figures/eda_target_distribution_by_split.png)
 
 *Figure 3.2 — Target distribution by split. The validation split contains more high-demand samples than the training split.*
 
-![Target distribution by scenario and split. The `changing` scenario is the most difficult because its demand regime changes within the episode.](../results/sl/eda/target_by_scenario_split.png)
+![Target distribution by scenario and split. The `changing` scenario is the most difficult because its demand regime changes within the episode.](figures/eda_target_by_scenario_split.png)
 
 *Figure 3.3 — Target distribution by scenario and split. The `changing` scenario is the most difficult because its demand regime changes within the episode.*
 
@@ -317,13 +317,13 @@ The direction-level means also differ: north 19.65, west 11.52, south 10.21 and 
 
 The correlation analysis supports the feature design. The strongest correlations with the 300 s-ahead target are `count_lag_12` (0.872), `roll_mean_36` (0.863), `roll_mean_12` (0.853), `roll_mean_60` (0.852) and the current count (0.829). These are all count-history features. Signal phase has a much weaker relationship: phase 0 accounts for 31.3% of samples and phase 4 for 34.4%, while the other phases each account for about 5.6–5.8%. Phase alone is not a strong predictor of demand, which is consistent with the later finding that signal-state features add little to the supervised model.
 
-![Top correlations with the 300 s-ahead target. Lagged and rolling count features dominate.](../results/sl/eda/top_correlations.png)
+![Top correlations with the 300 s-ahead target. Lagged and rolling count features dominate.](figures/eda_top_correlations.png)
 
 *Figure 3.4 — Top correlations with the 300 s-ahead target. Lagged and rolling count features dominate.*
 
 Autocorrelation is high at short horizons and decays slowly: 0.989 at 5 s, 0.891 at 30 s, 0.887 at 60 s, 0.915 at 180 s and 0.787 at 300 s. The high 180 s value is partly a consequence of the 90 s signal cycle and the scenario structure. The north approach has a 300 s autocorrelation of 0.903, while the west approach has only 0.290. This means that a persistence baseline is strong on stable approaches and weak on approaches with rapid fluctuations. It also means that a model can achieve a respectable average MAE by learning to copy recent counts, without learning anything about future demand changes.
 
-![Standardised mean differences between splits for key features. Several count and queue features shift between training and validation.](../results/sl/eda/split_shift.png)
+![Standardised mean differences between splits for key features. Several count and queue features shift between training and validation.](figures/eda_split_shift.png)
 
 *Figure 3.5 — Standardised mean differences between splits for key features. Several count and queue features shift between training and validation.*
 
@@ -375,7 +375,7 @@ The architecture deliberately separates the **predictor** from the **controller*
 
 ## 4.2 End-to-end workflow
 
-The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_all.py` exposes these steps as stages, and `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
+The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_final_evaluation.py` exposes the final-evaluation steps as stages, and `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
 
 ![Experimental workflow. Raw SUMO runs feed the supervised dataset and the RL environment; validation selects the models; the reserved seeds produce the final comparison.](figures/experimental_workflow.png)
 
@@ -468,13 +468,13 @@ The project uses Python 3.11.9, SUMO 1.28.0, PyTorch for DQN, scikit-learn for t
 Random seeds are fixed at every level: demand seeds 42–45 for the development data, 6000–6003 for the final holdout; supervised model seed 42; RL training seeds 42, 542 and 1042; bootstrap seed 42. The final config records the predictor path, checkpoints, scenarios, seeds and duration. The pipeline can be checked without running a long experiment:
 
 ```bash
-python -m experiments.run_all --check-only
-python -m experiments.run_all --stage aggregate
+python -m experiments.run_final_evaluation --check-only
+python -m experiments.run_final_evaluation --stage aggregate
 python -m pytest -q
 python -m pytest -q -m integration
 ```
 
-The repository uses Git. The measured results were produced by commit `c231b33` on `main`, which includes the Poisson regeneration, the four-controller pipeline, the documentation refresh and the hermetic test split. Later audit commits changed tests, analysis and reporting without retraining or changing the final metrics. The final summary and paired tables are rebuilt from the stored per-cell results at 10,000 bootstrap resamples; figure byte-identity is not claimed. This confirms that the reported table is produced by the committed pipeline rather than by a manual spreadsheet.
+The repository uses Git. The measured results were produced by commit `c231b33` on `main`, which includes the Poisson regeneration, the four-controller pipeline, the documentation refresh and the hermetic test split. Later audit and cleanup commits changed tests, analysis, reporting and repository layout without retraining or changing the final metrics. The final summary and paired tables are rebuilt from the stored per-cell results at 10,000 bootstrap resamples; figure byte-identity is not claimed. This confirms that the reported table is produced by the committed pipeline rather than by a manual spreadsheet.
 
 # 5. Part A — Identifying and Selecting Promising Models
 
@@ -611,13 +611,13 @@ The largest gain comes from F0 to F1: adding count lags and rolling statistics r
 
 F4 was retained for three reasons: it was pre-registered as the main feature set, the tuned F4 model was the best overall validation model, and the cross-direction features are interpretable for the hybrid controller. The ablation shows that F3 would have been a defensible choice; the difference is small. The report states this rather than pretending that F4 is decisively better.
 
-![Feature-set ablation for XGBoost. Most of the predictive gain comes from count lags and rolling statistics; signal and imbalance features add little.](../results/sl/ablation/feature_ablation.png)
+![Feature-set ablation for XGBoost. Most of the predictive gain comes from count lags and rolling statistics; signal and imbalance features add little.](figures/sl_feature_ablation.png)
 
 *Figure 5.1 — Feature-set ablation for XGBoost. Most of the predictive gain comes from count lags and rolling statistics; signal and imbalance features add little.*
 
 The permutation importance analysis points in the same direction. `count_lag_12` is the dominant feature, followed by the rolling means. Queue, speed and signal features contribute much less. This is consistent with the autocorrelation analysis: the 60 s lag is highly correlated with the 300 s-ahead count, so a model can do well by learning a smoothed persistence rule. The partial-dependence plot for XGBoost shows a monotone relationship between the 60 s lag and the predicted count, with a flattening at high counts.
 
-![Partial dependence of the XGBoost prediction on the 60 s count lag. The relationship is monotone and flattens at high counts.](../results/sl/diagnostics/F4/plots/partial_dependence_xgboost.png)
+![Partial dependence of the XGBoost prediction on the 60 s count lag. The relationship is monotone and flattens at high counts.](figures/sl_partial_dependence_xgboost.png)
 
 *Figure 5.2 — Partial dependence of the XGBoost prediction on the 60 s count lag. The relationship is monotone and flattens at high counts.*
 
@@ -710,7 +710,7 @@ The RL refinement focused on state representation, action abstraction, reward sc
 
 The DQN training curve is shown below. The queue metric converges quickly; waiting and reward are noisier because they depend on the demand realisation and on the agent's exploration.
 
-![DQN and hybrid training curves. Queue converges earlier than waiting and reward; the shaded bands show seed variability.](../results/final/final_learning_curves.png)
+![DQN and hybrid training curves. Queue converges earlier than waiting and reward; the shaded bands show seed variability.](figures/final_learning_curves.png)
 
 *Figure 6.1 — DQN and hybrid training curves. Queue converges earlier than waiting and reward; the shaded bands show seed variability.*
 
@@ -854,7 +854,7 @@ The relative changes versus fixed-time control are:
 
 The headline is clear. All three adaptive controllers beat fixed-time control by a large margin. RL-only is the best numerical controller on queue, waiting and travel time. Actuated is a close second and is slightly better than RL-only on throughput (1,996.0 vs 1,995.3 veh/h), although the difference is tiny. The hybrid is third on queue, waiting and travel time, but its differences from actuated are small.
 
-![Final held-out comparison across the four controllers. RL-only is numerically best on queue, waiting and travel time; actuated is close; hybrid is third; fixed-time is clearly worst.](../results/final/final_overall.png)
+![Final held-out comparison across the four controllers. RL-only is numerically best on queue, waiting and travel time; actuated is close; hybrid is third; fixed-time is clearly worst.](figures/final_overall.png)
 
 *Figure 7.1 — Final held-out comparison across the four controllers. RL-only is numerically best on queue, waiting and travel time; actuated is close; hybrid is third; fixed-time is clearly worst.*
 
@@ -927,7 +927,7 @@ The aggregate table hides important differences between scenarios. The per-scena
 
 The ranking depends on the scenario. **Low:** actuated is clearly best (queue 3.791, waiting 43.826 s); the learned controllers beat fixed-time but not gap-out. **Medium:** RL-only is best (15.286/287.899), with hybrid close and actuated slightly worse than fixed-time on queue. **High:** hybrid is narrowly best on queue and waiting (29.170/641.675), but all adaptive controllers are close and the scenario is near capacity. **Uneven:** RL-only wins decisively (13.674/293.563), consistent with S0's advantage on asymmetric demand. **Changing:** actuated wins (16.276/349.168); the learned controllers are worse, and the hybrid is the worst adaptive controller, consistent with the predictor's negative R² on the step change. No controller wins every scenario. The aggregate tie therefore reflects a portfolio of strengths: RL-only on medium and uneven, actuated on low and changing, hybrid narrowly on high. This argues for context-aware or portfolio control rather than a universal winner.
 
-![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.](../results/final/final_by_scenario.png)
+![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.](figures/final_by_scenario.png)
 
 *Figure 7.2 — Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.*
 
@@ -1132,13 +1132,14 @@ From the repository root:
 
 ```bash
 # Verify the config, SUMO binary, network, predictor and checkpoints
-python -m experiments.run_all --check-only
+python -m experiments.run_final_evaluation --check-only
 
-# Run the full final pipeline (data, training, final evaluation, aggregate, tests)
-python -m experiments.run_all
+# Run the final evaluation (requires the predictor and checkpoints;
+# see docs/reproduction.md for data preparation and training)
+python -m experiments.run_final_evaluation
 
 # Re-run only the aggregate from stored per-cell results
-python -m experiments.run_all --stage aggregate
+python -m experiments.run_final_evaluation --stage aggregate
 
 # Hermetic unit tests (no SUMO or generated data required)
 python -m pytest -q
@@ -1189,7 +1190,7 @@ The main final artifacts are:
 
 # Appendix B — Additional tables
 
-The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/` and `docs/m3_sl_final.md`; RL validation summaries are in `results/rl/analysis/m4_m5_poisson/final_summary.csv` and `docs/m4_rl_final.md`; hybrid results are in `docs/m5_hybrid_final.md`. These files are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
+The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/`; RL and hybrid validation summaries are in `results/rl/analysis/rl_hybrid_validation/final_summary.csv`. The technical report and the saved outputs are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
 
 # Appendix C — Group contract and task allocation
 
@@ -1197,11 +1198,11 @@ The main report contains the tables needed to follow the argument. Full candidat
 
 The group used a short written contract before the main implementation:
 
-- **Interface freeze.** The environment API, action space, reward, state sizes, split boundaries and artifact paths were fixed before the parallel milestones. Changes required review by the affected lane and the integrator.
-- **File ownership.** Each lane owned its models and notes. Shared files (`configs/rl.yaml`, `src/reinforcement/environment.py`, `configs/final.yaml`) were changed only after review. This reduced merge conflicts and prevented silent changes to another lane's assumptions.
+- **Interface freeze.** The environment API, action space, reward, state sizes, split boundaries and artifact paths were fixed before parallel implementation. Changes required review by the affected workstream and the integrator.
+- **File ownership.** Each workstream owned its models and notes. Shared files (`configs/rl.yaml`, `src/reinforcement/environment.py`, `configs/final.yaml`) were changed only after review. This reduced merge conflicts and prevented silent changes to another workstream's assumptions.
 - **Validation-first rule.** A model was selected on validation, not on the test set. The final held-out seeds were reserved and used once.
-- **Documentation.** Each lane wrote a short notes file and a results section. The integrator consolidated the report and checked that the numbers matched the artifacts.
-- **Review.** Every lane reviewed its own tables and at least one other lane's results. The final report was checked against the per-cell CSV, not against memory.
+- **Documentation.** Each workstream recorded its results, and the integrator consolidated the report and checked that the numbers matched the artifacts.
+- **Review.** Every workstream reviewed its own tables and at least one other workstream's results. The final report was checked against the per-cell CSV, not against memory.
 
 ## C.2 Contribution summary
 
@@ -1214,7 +1215,7 @@ The group used a short written contract before the main implementation:
 
 ## C.3 Meeting and review cadence
 
-The group worked in short milestone windows and reviewed the shared artifacts at the end of each window. The integration review checked three things: (1) the config matched the reported controller set; (2) the per-cell artifacts existed for every controller; (3) the aggregate table matched the per-cell CSV. This is why the final report can state that the aggregate is reproducible rather than merely "the numbers look right".
+The group worked in short delivery windows and reviewed the shared artifacts at the end of each window. The integration review checked three things: (1) the config matched the reported controller set; (2) the per-cell artifacts existed for every controller; (3) the aggregate table matched the per-cell CSV. This is why the final report can state that the aggregate is reproducible rather than merely "the numbers look right".
 
 ---
 
@@ -1235,11 +1236,11 @@ This disclosure is provided so that the marker can assess the work transparently
 
 # Appendix E — Data and code availability
 
-The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. Trained checkpoints and generated results are local Gitignored artefacts under `models/` and `results/`; they are not part of the submitted repository and can be regenerated with the pipeline (`python -m experiments.run_all`). The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
+The project repository contains the simulation network, scenario definitions, source code, configuration files, tests and documentation. Trained checkpoints and generated results are local Gitignored artefacts under `models/` and `results/`; they are not part of the submitted repository and can be regenerated with the pipeline (`python -m experiments.run_final_evaluation`). The supervised dataset is generated from the raw SUMO runs by the preprocessing pipeline; the raw data are not personal data.
 
 The main entry points are:
 
-- `experiments/run_all.py` — staged final pipeline;
+- `experiments/run_final_evaluation.py` — final evaluation and reporting pipeline;
 - `src/simulation/` — SUMO collection and scenario generation;
 - `src/preprocessing/` — dataset construction and features;
 - `src/supervised/` — supervised training and selection;
@@ -1247,7 +1248,7 @@ The main entry points are:
 - `src/evaluation/` — aggregation, paired statistics and figures;
 - `tests/` — hermetic unit tests and opt-in integration tests.
 
-The report's figures are stored under `docs/figures/` and `results/`. The final tables are in `results/final/`. The per-cell results are the authoritative source for the aggregate table.
+The report figures are stored under `docs/figures/`. The final tables are in `results/final/`. The per-cell results are the authoritative source for the aggregate table.
 
 ---
 

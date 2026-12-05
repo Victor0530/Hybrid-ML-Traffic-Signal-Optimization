@@ -1,6 +1,6 @@
-# Per-agent RL hyper-parameters (lanes A and D).
+# Per-agent RL hyper-parameters.
 #
-# configs/rl.yaml is FROZEN by contract-v1 and keeps the environment, action,
+# configs/rl.yaml is the shared frozen environment, action,
 # reward, shared training and evaluation settings. This file only carries
 # per-agent overrides, so agent tuning never touches a frozen file.
 #
@@ -25,22 +25,22 @@ training:
   # Optional shared overrides for every agent (empty by default).
   save_every: 0
 
-# Example of the block each lane adds for its own agent:
+# Example of the block each agent adds:
 #
 # my_agent:
 #   state: S0
 #   gamma: 0.95
 #   learning_rate: 0.001
 
-# Lane D: Deep Q-Network and Double DQN (src/reinforcement/dqn.py).
+# Deep Q-Network and Double DQN (src/reinforcement/dqn.py).
 # Shared DQN settings (gamma, learning rate, batch, replay, target update)
-# come from the frozen configs/rl.yaml training block; only lane-specific
+# come from the frozen configs/rl.yaml training block; only agent-specific
 # overrides live here. Epsilon decay is applied once per episode, following
-# the lane A convention (200 episodes x 240 decisions would otherwise stop
+# the Q-Learning convention (200 episodes x 240 decisions would otherwise stop
 # exploring after a few minutes).
 dqn:
   state: S1                  # S0 current only, S1 + elapsed phase time.
-                             # S2 needs SL predictions and belongs to M5.
+                             # S2 needs SL predictions.
                              # The final RL-only run overrides this to S0
                              # (configs/final.yaml); S0 won the ablation.
   hidden_sizes: [128, 128]
@@ -53,7 +53,7 @@ dqn:
   # Through greens only: the action is hold-or-switch between the two axes,
   # avoiding 12 s of clearance for a protected-left phase that serves little.
   # min_hold/max_red are agent-side green-duration constraints, not reward
-  # changes; they mirror the lane A tuning so the algorithms are comparable.
+  # changes; they mirror the Q-Learning tuning so the algorithms are comparable.
   allowed_phases: [0, 4]
   min_hold: 30
   max_red: 120
@@ -74,7 +74,7 @@ double_dqn:
   # Same data, same seed and same network as dqn; only the target rule
   # (online argmax, target evaluation) differs.
 
-# M5: hybrid SL + RL. The wrapper interpolates the 15 s RL observations to the
+# Hybrid SL + RL. The wrapper interpolates the 15 s RL observations to the
 # SL model's 5 s cadence, predicts the four 300 s-ahead counts, and feeds DQN
 # the S2 vector (S1 + four predictions). The predictor stays frozen during
 # training; the hybrid policy is trained from scratch with the same DQN recipe.
@@ -92,7 +92,7 @@ hybrid_dqn:
   min_hold: 30
   max_red: 120
 
-# Lane A: tabular Q-Learning (src/reinforcement/q_learning.py).
+# Tabular Q-Learning (src/reinforcement/q_learning.py).
 # Reward weights are read from the frozen configs/rl.yaml reward block.
 q_learning:
   state: S1                  # S0 or S1; S2 belongs to the hybrid stage.
@@ -104,10 +104,10 @@ q_learning:
   gamma: 0.95
   epsilon_start: 1.0
   epsilon_end: 0.01
-  epsilon_decay: 0.985       # per episode; ~0.05 after 200 episodes. The M4
+  epsilon_decay: 0.985       # per episode; ~0.05 after 200 episodes. The
                              # final run uses 200 x 3600 s, the same episode
                              # length as DQN, so the schedules stay comparable.
-                             # Lane A's exploratory sweep used 0.99 x 400 x 900 s.
+                             # The exploratory sweep used 0.99 x 400 x 900 s.
   queue_mode: relative       # relative: (served axis, waiting axis) sums with
                              # hold/switch actions, so mirrored NS/EW states
                              # share one entry;
@@ -116,11 +116,11 @@ q_learning:
                              # 40/60 separate moderate from severe congestion
   time_bins: [10, 20, 40]    # seconds in phase, used by S1 only
   min_hold: 30               # agent keeps a green >= 30 s before it may switch
-                             # (tuned: sweep wide_hold30, docs/lane_a_notes.md)
+                             # (tuned: sweep wide_hold30)
   max_red: 120               # force a switch once the waiting axis has been
                              # red for 120 s (selected: relative_hold30_red120)
-  # M4 final recipe: --episodes 200 --duration 3600 on medium, seeds
-  # 42 542 1042 (the DQN recipe). Lane A's sweep used --episodes 400
+  # Final recipe: --episodes 200 --duration 3600 on medium, seeds
+  # 42 542 1042 (the DQN recipe). The sweep used --episodes 400
   # --duration 900; short episodes restart from an empty junction more often.
 
 # Post-freeze expansion: on-policy tabular SARSA over the same S1/relative
