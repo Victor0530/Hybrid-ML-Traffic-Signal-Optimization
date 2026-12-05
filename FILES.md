@@ -48,7 +48,9 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── m3_sl_final.md              # ✅ M3 final SL results
 │   ├── m4_rl_final.md              # ✅ M4 RL results and Q-Learning comparison
 │   ├── m5_hybrid_final.md          # ✅ M5 hybrid results
-│   ├── final_report.md             # ✅ M6 full report
+│   ├── final_report.md             # ✅ M6 technical report
+│   ├── assignment_report.md        # ✅ assignment-template report source
+│   ├── figures/                    # ✅ architecture/workflow diagrams
 │   ├── issues_found.md             # ✅ cross-lane code review
 │   ├── lane_a_notes.md             # ✅ lane A hand-back notes
 │   ├── lane_b_notes.md             # ✅ lane B hand-back notes
@@ -385,7 +387,9 @@ conditions and produce report-ready evidence.
 | `experiments/run_all.py` | ✅ | One-command runner for SL test, controllers, aggregation and tests. | Complete experiment outputs. |
 | `configs/final.yaml` | ✅ | Held-out scenarios, seeds, duration, controllers and aggregate settings. | Read by the final runner. |
 | `results/final/` | ✅ | Final comparison tables, confidence intervals, statistical tests, and figures. | Report-ready artifacts (gitignored). |
-| `docs/final_report.md` | ✅ | Final report and held-out comparison. | Written report. |
+| `docs/final_report.md` | ✅ | Technical report and held-out comparison. | Written report. |
+| `docs/assignment_report.md` | ✅ | Assignment-ready report following the BMDS2114 template: cover, abstract, eight sections, references and appendices. | Markdown source for Word/PDF migration. |
+| `docs/figures/` | ✅ | System architecture and experimental workflow diagrams used in the assignment report. | PNG figures. |
 
 ### M6 comparison matrix to preserve
 
