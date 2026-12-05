@@ -492,10 +492,10 @@ retraining.
 and metrics exactly, so the spread is a genuine optimisation outcome, not a
 machine-load or interruption artefact.
 
-**The test suite is not hermetic.** The shared-harness tests read
-`data/processed/` and two integration tests launch SUMO, so a fresh clone must
-run the M1–M3 pipeline before `pytest` passes. The suite is not a pure
-unit-test suite.
+**The default test suite is hermetic.** `pytest -q` deselects nine tests marked
+`integration`; those separately cover generated data and real SUMO, including a
+full-episode signal-safety test. The default run passes without `data/processed/`
+or a SUMO installation.
 
 ## 12. Conclusion and future work
 

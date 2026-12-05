@@ -308,7 +308,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 204 tests (contract, pipeline, integration)
+├── tests/                    # 205 tests (196 hermetic + 9 integration)
 └── docs/                     # contract, milestone reports, final report, notes
 ```
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.analysis.characterise_baseline import (
     NETWORK_PATH,
     ROUTE_DIR,
@@ -39,7 +41,10 @@ def _write_manifest(tmp_path, rows: list[dict]) -> None:
     pd.DataFrame(rows).to_csv(tmp_path / "run_manifest.csv", index=False)
 
 
-def test_load_observations_rejects_stale_config_hash(tmp_path) -> None:
+@pytest.mark.integration
+def test_load_observations_rejects_stale_config_hash(
+    tmp_path, generated_baseline_artifacts
+) -> None:
     config = load_config()
     _write_manifest(tmp_path, [_manifest_row(config, config_hash="stale")])
 
@@ -47,7 +52,10 @@ def test_load_observations_rejects_stale_config_hash(tmp_path) -> None:
         load_observations(tmp_path, config)
 
 
-def test_load_observations_requires_canonical_run_set(tmp_path) -> None:
+@pytest.mark.integration
+def test_load_observations_requires_canonical_run_set(
+    tmp_path, generated_baseline_artifacts
+) -> None:
     config = load_config()
     _write_manifest(tmp_path, [_manifest_row(config)])
 

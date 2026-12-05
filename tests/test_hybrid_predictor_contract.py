@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.preprocessing.features import feature_columns
 from src.reinforcement.hybrid import (
     FEATURE_SET,

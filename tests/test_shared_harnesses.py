@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.reinforcement.agents import available_agents, make_agent, register_agent
 from src.reinforcement.environment import GREEN_PHASES, Observation
 from src.reinforcement.train import resolve_config
@@ -76,7 +78,8 @@ def test_deep_merge_does_not_mutate_inputs() -> None:
 # ---------------------------------------------------------------------------
 # SL harness
 # ---------------------------------------------------------------------------
-def test_train_models_writes_validation_metrics(tmp_path) -> None:
+@pytest.mark.integration
+def test_train_models_writes_validation_metrics(tmp_path, processed_dataset) -> None:
     from src.preprocessing.features import load_sl_config
 
     config = load_sl_config("configs/sl.yaml")
@@ -103,7 +106,8 @@ def test_train_models_writes_validation_metrics(tmp_path) -> None:
     assert (tmp_path / "metrics" / "F0" / "summary.csv").is_file()
 
 
-def test_evaluate_predictor_scores_a_split(tmp_path) -> None:
+@pytest.mark.integration
+def test_evaluate_predictor_scores_a_split(tmp_path, processed_dataset) -> None:
     from src.preprocessing.features import load_sl_config
     from src.supervised import fit_named_predictor
 
@@ -125,7 +129,8 @@ def test_evaluate_predictor_scores_a_split(tmp_path) -> None:
     assert (tmp_path / "metrics" / "F0" / "ridge_validation.json").is_file()
 
 
-def test_evaluate_predictor_guards_the_test_split(tmp_path) -> None:
+@pytest.mark.integration
+def test_evaluate_predictor_guards_the_test_split(tmp_path, processed_dataset) -> None:
     """The test split is unreachable without the explicit one-shot flag."""
     from src.preprocessing.features import load_sl_config
     from src.supervised import fit_named_predictor
@@ -147,7 +152,8 @@ def test_evaluate_predictor_guards_the_test_split(tmp_path) -> None:
     assert not (tmp_path / "metrics" / "F0" / "ridge_test.json").exists()
 
 
-def test_persistence_predicts_through_a_fitted_pipeline() -> None:
+@pytest.mark.integration
+def test_persistence_predicts_through_a_fitted_pipeline(processed_dataset) -> None:
     """Regression test: PersistenceRegressor must satisfy the sklearn
     estimator protocol so ``Pipeline.predict`` works (it previously raised
     ``AttributeError: ... has no attribute '__sklearn_tags__'``)."""
@@ -246,7 +252,8 @@ def test_resolve_config_prefers_agent_block() -> None:
 # ---------------------------------------------------------------------------
 # RL harness integration (real SUMO, kept short)
 # ---------------------------------------------------------------------------
-def test_rl_train_writes_log_and_checkpoint(tmp_path) -> None:
+@pytest.mark.integration
+def test_rl_train_writes_log_and_checkpoint(tmp_path, sumo_available) -> None:
     from src.reinforcement.train import train
     from src.utils import load_yaml
 
@@ -275,7 +282,8 @@ def test_rl_train_writes_log_and_checkpoint(tmp_path) -> None:
     assert (tmp_path / "models").is_dir()
 
 
-def test_rl_evaluate_fixed_baseline(tmp_path) -> None:
+@pytest.mark.integration
+def test_rl_evaluate_fixed_baseline(tmp_path, sumo_available) -> None:
     from src.reinforcement.evaluate import evaluate
     from src.utils import load_yaml
 

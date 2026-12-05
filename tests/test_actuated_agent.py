@@ -8,6 +8,8 @@ from typing import Sequence
 
 import pytest
 
+pytest.importorskip("traci")
+
 from src.reinforcement.actuated import ActuatedAgent
 from src.reinforcement.agents import available_agents, make_agent
 

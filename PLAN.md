@@ -1126,7 +1126,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/
 │   └── final/
 │
-├── tests/                # 204 tests
+├── tests/                # 205 tests (196 hermetic + 9 integration)
 └── docs/                 # contract, milestone reports, final report, lane notes
 ```
 
@@ -1314,7 +1314,8 @@ produced `results/final/final_summary.csv`, `final_by_scenario.csv`,
 summary figures. The report is [`docs/final_report.md`](docs/final_report.md),
 with task allocation, references, paired statistical comparisons and a
 limitations section covering demand calibration, actuated-controller scope,
-Q-Learning seed instability and the non-hermetic test suite. The pipeline is
+Q-Learning seed instability. The default test suite is hermetic, with nine
+integration tests covering generated data and real SUMO. The pipeline is
 re-runnable through `experiments/run_all.py`, and the SL test split is guarded
 by an explicit opt-in flag and a one-shot output check.
 

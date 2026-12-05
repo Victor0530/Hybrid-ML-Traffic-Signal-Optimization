@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("traci")
+
 from src.preprocessing.features import DIRECTIONS, FEATURE_SET_COLUMNS
 from src.reinforcement.environment import Observation
 from src.reinforcement.hybrid import (

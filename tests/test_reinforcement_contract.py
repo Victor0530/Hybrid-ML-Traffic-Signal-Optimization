@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+pytest.importorskip("traci")
+
 from src.reinforcement.controllers import FIXED_TIME_PLAN, FixedTimeController
 from src.reinforcement.environment import (
     GREEN_PHASES,

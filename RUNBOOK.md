@@ -492,15 +492,30 @@ uneven north intentionally saturated; changing recovers after the 800 veh/h peak
 
 ### 2.10 Run the automated tests
 
+The default suite is hermetic: `pytest.ini` deselects tests marked
+`integration`, so it needs neither generated data nor a local SUMO install.
+
 ```powershell
 python -m pytest -q
+```
+
+Expected (measured on this checkout):
+
+```text
+196 passed, 9 deselected
+```
+
+Run the integration tests explicitly when `data/processed/sl_dataset.csv`, the
+generated baseline route files and SUMO/TraCI are available:
+
+```powershell
+python -m pytest -q -m integration
 ```
 
 Expected:
 
 ```text
-.                                                                        [100%]
-192 passed
+9 passed, 196 deselected
 ```
 
 The M2 subset covers byte-identical route generation, calibrated scenario values,
@@ -509,7 +524,10 @@ that ignores netconvert's timestamp, SUMO binary resolution error handling, and
 baseline provenance validation against the exact canonical 20-run set. M3 adds
 the dataset/leakage tests and EDA helper tests; the contract adds shared-metric,
 SL-registry and RL-environment tests; the harnesses add training, evaluation
-and agent-registry tests.
+and agent-registry tests. The integration set covers the shared SL harnesses
+that read the processed dataset, the real-SUMO RL harness runs, baseline
+provenance against generated routes, and a full-episode signal-safety check.
+Missing integration prerequisites skip instead of failing.
 
 ---
 
@@ -928,7 +946,8 @@ bootstrap confidence intervals and statistical tests.
 | M2 | `python -m src.simulation.data_collector --seed 42 --seed 43 --seed 44 --seed 45` | 20 CSVs + manifest |
 | M2 | Add `--overwrite` | Regenerate existing runs |
 | M2 | `python -m src.analysis.characterise_baseline` | Baseline CSVs + plots + report |
-| M2 | `python -m pytest -q` | 192 passed |
+| M2 | `python -m pytest -q` | 196 passed, 9 deselected |
+| M2 | `python -m pytest -q -m integration` | 9 passed, 196 deselected |
 | M3 | `python -m src.preprocessing.build_dataset` | Dataset + splits + audit ✅ |
 | M3 | `python -m src.analysis.explore_sl_dataset` | EDA tables + figures ✅ |
 | M3 | `python -m src.supervised.train --config configs\sl.yaml` | SL training ✅ |
@@ -960,7 +979,7 @@ bootstrap confidence intervals and statistical tests.
 - [x] High demand calibrated to 700/approach and confirmed stable.
 - [x] Changing scenario includes a recovery phase (400 → 800 → 400).
 - [x] Baseline characterisation and `docs/fixed_time_baseline.md` completed.
-- [x] Automated M2 tests pass (204 tests across M1–M6).
+- [x] Automated tests pass (205 tests across M1–M6: 196 hermetic + 9 integration).
 - [x] Reproducibility verified with fixed seeds.
 
 ### M3–M6 ✅

@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.analysis.q_learning_sweep import variant_agents_config
 from src.analysis.ridge_robustness import add_conditions, residual_summary, worst_errors
 from src.analysis.rl_analysis import (

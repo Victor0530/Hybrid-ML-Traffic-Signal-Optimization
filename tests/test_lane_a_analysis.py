@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.analysis.rl_analysis import greedy_phase, observation_row, perturb, row_observation
 from src.analysis.rl_diagnostics import axis_of, episode_diagnostics
 from src.analysis.ridge_report import grouped_metrics, run_bootstrap

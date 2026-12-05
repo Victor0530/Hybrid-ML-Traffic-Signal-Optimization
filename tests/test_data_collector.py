@@ -5,6 +5,10 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("traci")
+
 from src.simulation.data_collector import (
     OBSERVATION_FIELDS,
     hash_config,

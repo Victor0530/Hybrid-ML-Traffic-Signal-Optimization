@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+pytest.importorskip("traci")
+
 from src.reinforcement.agents import available_agents, make_agent
 from src.reinforcement.environment import GREEN_PHASES, Observation
 from src.reinforcement.q_learning import QLearningAgent

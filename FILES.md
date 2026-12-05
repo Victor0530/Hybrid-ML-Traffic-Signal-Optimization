@@ -140,7 +140,7 @@ Adaptive Traffic Signal Optimisation System/
 │
 ├── models/                         # ✅ trained models (gitignored)
 ├── results/                        # ✅ generated outputs (gitignored)
-└── tests/                          # ✅ 192 automated tests
+└── tests/                          # ✅ 205 automated tests (196 hermetic + 9 integration)
 ```
 
 No folders are planned-only; the tree matches the delivered repository.
@@ -306,7 +306,7 @@ final results are in [`docs/m3_sl_final.md`](docs/m3_sl_final.md).
 | `models/sl/` | ✅ | Trained model artifacts (`F4/<model>/predictor.joblib`). | `.joblib` files (gitignored). |
 | `results/sl/` | ✅ | EDA, metrics, tuning, ablation, diagnostics and bootstrap outputs. | Figures and CSV/JSON metrics (gitignored). |
 | `notebooks/01_eda.ipynb` | ✅ | Notebook wrapper around `explore_sl_dataset.py`. | Notebook. |
-| `tests/` | ✅ | Contract, feature, leakage, split, EDA, tuning/ablation and shared-harness tests (192 across M1–M6). | `pytest` results. |
+| `tests/` | ✅ | Contract, feature, leakage, split, EDA, tuning/ablation and shared-harness tests (205 across M1–M6; 9 are integration tests that need generated data or SUMO). | `pytest` results. |
 
 The M3 row counts, split boundaries, feature definitions, audit results and
 design rules are documented once in
@@ -426,7 +426,7 @@ spread, not just a single run.
 | `experiments/reproduce.py` | ✅ | Idempotent data-pipeline orchestrator: environment checks, routes, collection, baseline, dataset, EDA and tests. |
 | `experiments/run_all.py` | ✅ | Config-driven M4–M6 runner with stage selection, skip/overwrite rules, metadata and loud failure. |
 | `src/evaluation/` | ✅ | `metrics.py` provides the shared regression and traffic metrics; `aggregate_results.py` builds overall, per-scenario and paired tables plus figures. |
-| `tests/` | ✅ | 192 automated tests covering route generation, schema validation, hashing, dataset construction, leakage, splits, EDA, metrics, SL/RL/hybrid contracts, tuning/ablation, test-split guards and shared harnesses. |
+| `tests/` | ✅ | 205 automated tests covering route generation, schema validation, hashing, dataset construction, leakage, splits, EDA, metrics, SL/RL/hybrid contracts, tuning/ablation, test-split guards, shared harnesses and a real-SUMO signal-safety episode. The default run is hermetic (196 passed, 9 integration deselected); `pytest -m integration` runs the 9 data/SUMO tests. |
 | `src/utils/` | ✅ | `config.py` (YAML loading/merging) and `reproducibility.py` (global seeding). |
 
 ---

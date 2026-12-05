@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import torch
 
+pytest.importorskip("traci")
+
 from src.reinforcement.agents import available_agents, make_agent
 from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent
 from src.reinforcement.environment import GREEN_PHASES, Observation

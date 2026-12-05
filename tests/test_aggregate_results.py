@@ -5,6 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+pytest.importorskip("traci")
+
 from src.evaluation.aggregate_results import (
     load_runs,
     markdown_tables,
