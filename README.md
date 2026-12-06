@@ -2,7 +2,6 @@
 
 A simulation-based machine learning project that investigates whether combining **Supervised Learning (SL)** and **Reinforcement Learning (RL)** can improve traffic signal control at a four-way intersection.
 
-> **Assignment report:** [`docs/assignment_report.md`](docs/assignment_report.md)
 > **Technical report:** [`docs/final_report.md`](docs/final_report.md)
 > **Reproduction guide:** [`docs/reproduction.md`](docs/reproduction.md)
 > **Primary environment:** Eclipse SUMO  
@@ -103,7 +102,7 @@ The final feature set (F4, 41 columns) contains:
 
 The target is the vehicle count 300 s after each observation, built within each run so a target never crosses a run boundary. The dataset has 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test) built from 57,600 raw observations generated with independent per-seed Poisson arrivals, with chronological splits and a 300 s embargo. Of the 38,400 rows, 231 (0.6%) are empty-approach samples: their undefined mean speed is flagged `no_vehicles` and median-imputed from the training split only, rather than dropping the row.
 
-Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + XGBoost blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and, as the assignment's "smarter search" experiment, seeded randomised search. Grid search won on both (HGB 4.8877 vs 4.8923 MAE; XGBoost 4.8690 vs 4.9258), and randomised search remains available for larger search spaces.
+Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + XGBoost blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and with a seeded randomised search. Grid search won on both (HGB 4.8877 vs 4.8923 MAE; XGBoost 4.8690 vs 4.9258), and randomised search remains available for larger search spaces.
 
 The selected model is **XGBoost on F4** (`learning_rate=0.05`, `max_depth=4`, `n_estimators=200`):
 
@@ -311,7 +310,6 @@ Adaptive Traffic Signal Optimisation System/
 │
 ├── tests/                    # 249 tests (240 hermetic + 9 integration)
 └── docs/
-    ├── assignment_report.md  # BMDS2114 template-ready report source
     ├── final_report.md       # technical report / long-form analysis
     ├── reproduction.md       # setup, data preparation, training and evaluation
     └── figures/              # architecture, workflow and result figures
@@ -324,9 +322,8 @@ Generated folders are not committed.
 > **Want to run it?** Start with [`docs/reproduction.md`](docs/reproduction.md)
 > for setup, data preparation, model training and the final evaluation.
 >
-> The template-ready submission is
-> [`docs/assignment_report.md`](docs/assignment_report.md); the longer technical
-> reference is [`docs/final_report.md`](docs/final_report.md).
+> The longer technical reference is
+> [`docs/final_report.md`](docs/final_report.md).
 
 ### Prerequisites
 
@@ -404,7 +401,7 @@ The project was delivered by four members working in parallel workstreams on a s
 | TT | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
 | Victor | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
 
-Section 1.8 of the assignment report maps these roles to the assignment's task-allocation requirement. All members used the same repository, SUMO network and shared interfaces.
+All members used the same repository, SUMO network and shared interfaces.
 
 ## 12. Project Phases
 
@@ -436,20 +433,3 @@ The final evaluation pipeline enforces the following:
 - [SUMO Traffic Light Tutorial](https://eclipse.dev/sumo/docs/Tutorials/TraCI4Traffic_Lights.html)
 - [Scikit-learn Documentation](https://scikit-learn.org/)
 - [PyTorch Documentation](https://pytorch.org/)
-
-## 15. Report Outline and Submission Checklist
-
-The submission source is [`docs/assignment_report.md`](docs/assignment_report.md), written to the BMDS2114 template: cover page, project plan and task allocations, abstract, eight numbered sections, references and appendices. The longer technical reference is [`docs/final_report.md`](docs/final_report.md).
-
-**Submission checklist:**
-
-- [x] Team has 4 members and a unique title/solution with no duplication.
-- [x] Report includes task allocations and each member's individual contribution.
-- [x] Markdown report source written in clear English and structured against the template.
-- [ ] Google Docs transfer, Word formatting (Times New Roman 11 pt, single spacing, automatic Table of Contents) and PDF export completed.
-- [ ] One copy of the assessment rubric is submitted separately from the report.
-- [x] The completed project is ready for the presentation/demo and Q&A in the practical class from week 7.
-
----
-
-**Note:** This README introduces the project and helps team members understand its purpose and workflow. The official assignment brief and marking rubric remain the authority for submission requirements.
