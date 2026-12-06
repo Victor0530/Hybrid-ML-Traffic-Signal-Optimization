@@ -29,7 +29,7 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 import numpy as np
 import traci
@@ -191,6 +191,7 @@ class TrafficEnvironment:
         fixed_time: bool = False,
         duration: int | None = None,
         tls_id: str | None = None,
+        frame_callback: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         cfg = load_rl_config(config or DEFAULT_CONFIG) if not isinstance(config, dict) else config
         self.config = cfg
@@ -263,6 +264,7 @@ class TrafficEnvironment:
         self.seed = int(seed)
         self.gui = bool(gui)
         self.fixed_time = bool(fixed_time)
+        self.frame_callback = frame_callback
         self.duration = int(
             duration or self.traffic_config["simulation"]["duration"]
         )
@@ -527,8 +529,46 @@ class TrafficEnvironment:
                 traci.trafficlight.setPhaseDuration(self.tls_id, 9999.0)
             self._track_vehicles()
             self._last_time = float(traci.simulation.getTime())
+            self._emit_frame()
             if self._last_time >= self.duration - 1e-9:
                 break
+
+    def _emit_frame(self) -> None:
+        """Call the optional per-second frame tap without changing the episode."""
+        callback = self.frame_callback
+        if callback is None:
+            return
+        observation = self._observe()
+        vehicles: list[dict[str, Any]] = []
+        for vehicle_id in traci.vehicle.getIDList():
+            try:
+                x, y = traci.vehicle.getPosition(vehicle_id)
+                vehicles.append(
+                    {
+                        "id": vehicle_id,
+                        "x": float(x),
+                        "y": float(y),
+                        "angle": float(traci.vehicle.getAngle(vehicle_id)),
+                        "speed": float(traci.vehicle.getSpeed(vehicle_id)),
+                        "edge": str(traci.vehicle.getRoadID(vehicle_id)),
+                    }
+                )
+            except Exception:  # noqa: BLE001 - a vehicle can leave mid-query
+                LOGGER.debug("Skipping vanished vehicle %s", vehicle_id, exc_info=True)
+        callback(
+            {
+                "t": float(observation.simulation_time),
+                "phase": int(observation.phase),
+                "time_in_phase": float(observation.time_in_phase),
+                "counts": list(observation.counts),
+                "queues": list(observation.queues),
+                "waiting": list(observation.waiting),
+                "speeds": list(observation.speeds),
+                "vehicles": vehicles,
+                "arrived_total": int(self._arrived),
+                "departed_total": int(self._departed),
+            }
+        )
 
     def clearance_path(self, target: int) -> list[int]:
         """Phases to run from the current phase before reaching ``target``.

@@ -1,0 +1,4 @@
+# Built frontend bundles contain vendored Three.js shader source. Treat the
+# generated dist output as generated rather than hand-edited text.
+demo/components/signal_nav/dist/** linguist-generated=true -diff
+demo/components/signal_nav/frontend/package-lock.json linguist-generated=true

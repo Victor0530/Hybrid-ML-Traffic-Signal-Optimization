@@ -250,11 +250,13 @@ The evaluation also reports recovery time after the demand change, SL performanc
 | XGBoost | Selected supervised model (XGBoost/F4) for 300 s-ahead demand prediction. |
 | PyTorch | DQN and Double DQN implementations. |
 | Matplotlib | Charts and result visualisation. |
+| Streamlit | Interactive demo app and navigation. |
+| Plotly | Interactive 2.5D intersection and result charts. |
 | Git and GitHub | Version control and team collaboration. |
 
 The critical comparison of fixed-time, actuated and RL-based control, and the rationale for choosing SUMO, TraCI, scikit-learn and PyTorch, is in [`docs/final_report.md`](docs/final_report.md) §3.
 
-XGBoost/F4 is the selected SL model. Gymnasium and Streamlit were not used. The final stack is the one listed above.
+XGBoost/F4 is the selected SL model. Gymnasium was not used. Streamlit and Plotly power the optional demo app; the core training and evaluation code does not import them.
 
 ## 9. Repository Structure
 
@@ -308,7 +310,14 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
 │   └── final/                # held-out comparison tables, figures, metadata
 │
-├── tests/                    # 249 tests (240 hermetic + 9 integration)
+├── demo/                     # Streamlit app, 3D signal nav, frozen demo assets
+│   ├── app.py
+│   ├── runner.py             # live SUMO episodes using the selected agents
+│   ├── build_assets.py       # freeze result/forecast/checkpoint snapshots
+│   ├── record_replays.py     # gzipped no-SUMO replay recordings
+│   └── assets/               # committed curated demo inputs
+│
+├── tests/                    # 270 tests (261 hermetic + 9 integration)
 └── docs/
     ├── final_report.md       # technical report / long-form analysis
     ├── reproduction.md       # setup, data preparation, training and evaluation
@@ -390,7 +399,37 @@ cost.
 
 SUMO is a separate application; installing the Python packages does not install SUMO itself. Follow the official SUMO installation instructions and the project's setup notes.
 
-## 11. Team Collaboration
+## 11. Interactive Demo App
+
+The [`demo/`](demo/) folder contains a Streamlit app for exploring the project:
+
+```powershell
+streamlit run demo/app.py
+```
+
+It has four views:
+
+- **Live run** — fixed, actuated, RL-only or hybrid on a fresh demo seed, with a
+  2.5D intersection drawn from SUMO lane geometry and live queue/waiting metrics.
+- **Forecast** — a frozen XGBoost/F4 300 s-ahead prediction and the exact feature
+  row the hybrid controller receives.
+- **Results** — the official held-out table, paired bootstrap intervals and the
+  negative hybrid result.
+- **Overview** — the project question and navigation.
+
+The 3D traffic signal is the navigation: green → Live run, amber → Forecast,
+red → Results, pole → Overview. A native segmented control is always available
+as the keyboard/accessibility fallback.
+
+Live and replay episodes use seeds **9001–9004** only; the reserved held-out
+seeds **6000–6003** are rejected in code. Demo runs are illustrative and are
+never pooled with the official results. The committed [`demo/assets/`](demo/assets/)
+contains the small frozen result tables, forecast predictions, selected
+checkpoints and gzipped replays, so the Results/Forecast/replay paths work on a
+clean clone without retraining. See [`demo/README.md`](demo/README.md) for the
+asset build, replay recording and cloud notes.
+
+## 12. Team Collaboration
 
 The project was delivered by four members working in parallel workstreams on a shared interface:
 
@@ -403,11 +442,11 @@ The project was delivered by four members working in parallel workstreams on a s
 
 All members used the same repository, SUMO network and shared interfaces.
 
-## 12. Project Phases
+## 13. Project Phases
 
 The work proceeded through environment setup, traffic-data generation, supervised-learning development, RL development, hybrid integration, final evaluation and reporting. The final state is the one described in this README. The technical report documents the methodology and the saved outputs, and [`docs/reproduction.md`](docs/reproduction.md) gives the commands needed to rebuild them.
 
-## 13. Experimental Guarantees
+## 14. Experimental Guarantees
 
 The final evaluation pipeline enforces the following:
 
@@ -426,7 +465,7 @@ The final evaluation pipeline enforces the following:
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
 - **Reproducible artefacts.** `python -m experiments.full_pipeline` runs data preparation, selected model training, the final evaluation and the test suites in a resumable order; `--dry-run` prints the plan and `--skip-training` reuses existing models. `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
 
-## 14. Useful Resources
+## 15. Useful Resources
 
 - [Eclipse SUMO](https://eclipse.dev/sumo/)
 - [SUMO TraCI Documentation](https://eclipse.dev/sumo/docs/TraCI/)

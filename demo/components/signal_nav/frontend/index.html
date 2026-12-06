@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Signal navigation</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D diorama (decorative; the buttons below carry the semantics) -->
+      <div id="scene-host" aria-hidden="true"></div>
+      <div id="grain" aria-hidden="true"></div>
+
+      <!-- Accessible mirror of the signal: real buttons, positioned next to
+           each lens by the scene. They stay in the accessibility tree even
+           when visually hidden on narrow frames. -->
+      <nav id="view-nav" aria-label="Signal views">
+        <button type="button" class="view-label" data-view="results" aria-keyshortcuts="3" aria-pressed="false">Results</button>
+        <button type="button" class="view-label" data-view="forecast" aria-keyshortcuts="2" aria-pressed="false">Forecast</button>
+        <button type="button" class="view-label" data-view="live" aria-keyshortcuts="1" aria-pressed="false">Live run</button>
+        <button type="button" class="view-label" data-view="overview" aria-keyshortcuts="0" aria-pressed="false" aria-label="Home (overview)">Home</button>
+      </nav>
+
+      <div id="tooltip" aria-hidden="true">
+        <div class="t-name"></div>
+        <div class="t-desc"></div>
+      </div>
+
+      <p id="hint" aria-hidden="true">
+        <kbd>1</kbd> live&nbsp;&nbsp;<kbd>2</kbd> forecast&nbsp;&nbsp;<kbd>3</kbd> results&nbsp;&nbsp;<kbd>0</kbd> home
+      </p>
+
+      <!-- Shown only if WebGL is unavailable: the component still navigates. -->
+      <div id="fallback" hidden>
+        <p class="fallback-note">The 3D signal is unavailable in this browser. Use a button to navigate.</p>
+        <div class="fallback-row">
+          <button type="button" class="fallback-btn" data-view="overview">Home</button>
+          <button type="button" class="fallback-btn" data-view="live">Live run</button>
+          <button type="button" class="fallback-btn" data-view="forecast">Forecast</button>
+          <button type="button" class="fallback-btn" data-view="results">Results</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

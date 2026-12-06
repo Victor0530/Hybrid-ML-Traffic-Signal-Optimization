@@ -143,7 +143,7 @@ A clean run should report:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-240 passed, 9 deselected
+261 passed, 9 deselected
 ```
 
 The 20 simulations are the slow part. Later runs skip valid existing CSVs and
@@ -368,7 +368,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-240 passed, 9 deselected
+261 passed, 9 deselected
 ```
 
 The default suite does not need SUMO, generated routes or trained models. The
@@ -381,7 +381,7 @@ python -m pytest -q -m integration
 Expected result when the canonical seed-42 routes and data exist:
 
 ```text
-9 passed, 240 deselected
+9 passed, 261 deselected
 ```
 
 The integration tests skip cleanly when their generated prerequisites are

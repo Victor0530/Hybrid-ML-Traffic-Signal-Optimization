@@ -13,4 +13,5 @@ sumo/routes/generated/
 # Local reference material (not part of the submission)
 AssignmentSpec.md
 PROGRESS.md
+DESIGN.md
 archive/

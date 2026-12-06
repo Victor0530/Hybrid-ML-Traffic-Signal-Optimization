@@ -1,0 +1,164 @@
+{
+  "created_at": "2026-12-06T09:30:11+00:00",
+  "source_commit": "60f321abb3c70db31c4247c9f0d49e320a874af5",
+  "demo_seeds": [
+    9001,
+    9002,
+    9003,
+    9004
+  ],
+  "reserved_seeds": [
+    6000,
+    6001,
+    6002,
+    6003
+  ],
+  "note": "Curated demo snapshots. Forecast predictions and official result tables are frozen; demo live/replay episodes are illustrative and are not held-out results.",
+  "files": [
+    {
+      "path": "checkpoints/hybrid/checkpoint.pt",
+      "bytes": 331893,
+      "sha256": "e8c4221bedfdee3e44680235bdfb3456abe5f0a4d38b55661a6f187364c8853a"
+    },
+    {
+      "path": "checkpoints/hybrid/predictor.joblib",
+      "bytes": 321841,
+      "sha256": "ae93b24cd556d8f5054c3eaff3ca0641f67512412295262d7344c64735af1f19"
+    },
+    {
+      "path": "checkpoints/rl_only/checkpoint.pt",
+      "bytes": 321525,
+      "sha256": "08c6638fa7533f76e039a87f5e617e6ce7147578787bdd96a4c03f889ae116bc"
+    },
+    {
+      "path": "checkpoints/sl/xgboost/predictor.joblib",
+      "bytes": 321841,
+      "sha256": "ae93b24cd556d8f5054c3eaff3ca0641f67512412295262d7344c64735af1f19"
+    },
+    {
+      "path": "forecast/model_metrics.json",
+      "bytes": 340,
+      "sha256": "9f090fb1624a565ac8e6c0632022eadb50acc46cbcb8f3215043b15278246b3d"
+    },
+    {
+      "path": "forecast/test_features_sample.csv",
+      "bytes": 35997,
+      "sha256": "51ca2d51b0790a078959ede5d990964ea83465f9356c5d9944a411db61c8f902"
+    },
+    {
+      "path": "forecast/test_predictions.csv",
+      "bytes": 301547,
+      "sha256": "74783f3f861e23fb847bf2c5e377add8ae596a309ca425d3377d06ef925a8082"
+    },
+    {
+      "path": "replays/actuated_medium_9001_300.json.gz",
+      "bytes": 366626,
+      "sha256": "41c893b7eda81b5e9194570e2285def83cf4967a650cfb33b6569b31362b30fb"
+    },
+    {
+      "path": "replays/actuated_medium_9001_600.json.gz",
+      "bytes": 863008,
+      "sha256": "913f0f298c1bd5312f6193dae475fa667cb8ec9ac069f9b321915abbb344509b"
+    },
+    {
+      "path": "replays/actuated_medium_9002_300.json.gz",
+      "bytes": 374193,
+      "sha256": "613b497acb6d5bb37cbbf22d59dad4dbd1b6e14cd718f42c75bf5bf29e2357b4"
+    },
+    {
+      "path": "replays/actuated_medium_9003_300.json.gz",
+      "bytes": 416574,
+      "sha256": "2f0bebb935e6d0d87c616ab1984fc803253bb161f23267eb0b23398fdbd43e50"
+    },
+    {
+      "path": "replays/actuated_medium_9004_300.json.gz",
+      "bytes": 353109,
+      "sha256": "8dc0074ef85ad77bf942303f61300d83fb60a45b4f414d1012bfdc8faa3400f2"
+    },
+    {
+      "path": "replays/fixed_medium_9001_300.json.gz",
+      "bytes": 371662,
+      "sha256": "66a44cd251c045137dfce6a65855a0afc53c724564d318e587578d51a94664ff"
+    },
+    {
+      "path": "replays/fixed_medium_9001_600.json.gz",
+      "bytes": 855406,
+      "sha256": "839033e73e4607e16318b9ca7f01317a894baa75217cfc4ded1f7886d7003d39"
+    },
+    {
+      "path": "replays/fixed_medium_9002_300.json.gz",
+      "bytes": 372852,
+      "sha256": "30eeccaad9cc43557c2e0774548ab53fbd27a17d98d93187af28bdfb73e0f59b"
+    },
+    {
+      "path": "replays/fixed_medium_9003_300.json.gz",
+      "bytes": 417851,
+      "sha256": "702e2f1e96b9036e5e03ed5b3eac5e7e1cb27bea682587b31fa84dd928361625"
+    },
+    {
+      "path": "replays/fixed_medium_9004_300.json.gz",
+      "bytes": 347228,
+      "sha256": "4d6d0c9e9adcf5ad985d73ed1e93550bccdad039ff2cf142fb7722817ebdf788"
+    },
+    {
+      "path": "replays/hybrid_medium_9001_300.json.gz",
+      "bytes": 371074,
+      "sha256": "c480a2b9df13d5b5bd6944430ae749531a5152bb5cafa9c9a50be30db8b56a34"
+    },
+    {
+      "path": "replays/hybrid_medium_9001_600.json.gz",
+      "bytes": 851763,
+      "sha256": "61c84512104149ff32ff6f7b4a1e055e1d6034c36e46a9243c26bc908002529a"
+    },
+    {
+      "path": "replays/hybrid_medium_9002_300.json.gz",
+      "bytes": 369408,
+      "sha256": "a93329271160866d3a9912b0140d08e4c189508f684fd9e97a4918f3564b8aea"
+    },
+    {
+      "path": "replays/hybrid_medium_9003_300.json.gz",
+      "bytes": 418260,
+      "sha256": "2b3f4b8dd59fe6226bcbddc7fd95e8324bde6b02c8eca1538b0151c163116ad5"
+    },
+    {
+      "path": "replays/hybrid_medium_9004_300.json.gz",
+      "bytes": 348074,
+      "sha256": "d2e6c814512154d4bc88c42c651428422e3fb36eeed7b8905be550019a97bd50"
+    },
+    {
+      "path": "replays/rl_only_medium_9001_300.json.gz",
+      "bytes": 371047,
+      "sha256": "dd2f7525670113b5d433bf74f38d479a03b1af4cfa711c692a755ddf35989367"
+    },
+    {
+      "path": "replays/rl_only_medium_9001_600.json.gz",
+      "bytes": 851733,
+      "sha256": "9f828148fd7d8537df1b4d96fe9329c0da5a304f99846e4f4ccf537215e0a99d"
+    },
+    {
+      "path": "replays/rl_only_medium_9002_300.json.gz",
+      "bytes": 369384,
+      "sha256": "9fb55a3f24c8218ee27f758fef3c6fe390e86d6d30dac3a2cf4587ad5c61889b"
+    },
+    {
+      "path": "replays/rl_only_medium_9003_300.json.gz",
+      "bytes": 418232,
+      "sha256": "e66520763feb4afadf2f4ed409cc960c7180c5bfffadc090a164650ac7ae85d1"
+    },
+    {
+      "path": "replays/rl_only_medium_9004_300.json.gz",
+      "bytes": 348046,
+      "sha256": "f1c9e98df0b335c742d3be0a1428514b5ceeb88d00c8df5a1e036d684d3df74f"
+    },
+    {
+      "path": "results/final_paired.csv",
+      "bytes": 23102,
+      "sha256": "6a934d2122c80c2adc716935333898c0194712c9cd41acd4d5d24d085efc4ad4"
+    },
+    {
+      "path": "results/final_summary.csv",
+      "bytes": 925,
+      "sha256": "71e6e62f001a3af3c65a45bb183366385280515392e2df1094e737de63dd9560"
+    }
+  ]
+}

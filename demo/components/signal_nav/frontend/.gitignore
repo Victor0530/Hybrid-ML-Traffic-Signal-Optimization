@@ -1,0 +1,10 @@
+# Dependencies (never committed; dist/ lives one level up and IS committed)
+node_modules/
+
+# Build / tooling temp files
+.vite/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-error.log*
+.DS_Store

@@ -1,0 +1,7 @@
+# Local convenience entry point for the demo dependencies.
+#
+# The repository-root requirements.txt already includes Streamlit, Plotly and
+# the Linux eclipse-sumo wheel because Streamlit Community Cloud installs the
+# root file. Keeping this wrapper lets a local user install the demo with one
+# command without duplicating pins.
+-r ../requirements.txt

@@ -1,0 +1,14 @@
+{
+  "n": 4800,
+  "mae": 4.297210239221652,
+  "rmse": 6.138616232194648,
+  "r2": 0.8202749375494394,
+  "mape": 68.45524610785259,
+  "model": "XGBoost",
+  "feature_set": "F4",
+  "feature_count": 41,
+  "horizon_seconds": 300,
+  "sample_seconds": 5,
+  "split": "test",
+  "source": "frozen models/sl/F4/xgboost/predictor.joblib"
+}
