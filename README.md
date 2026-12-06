@@ -396,10 +396,10 @@ The project was delivered by four members working in parallel workstreams on a s
 
 | Member | Workstream | Main contributions |
 |---|---|---|
-| YY | A | Ridge regression, tabular Q-Learning, Q-Learning sweep, SL/RL robustness and diagnostics |
-| BY | B | Decision Tree and Random Forest, prediction and evaluation plumbing |
-| TT | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
-| Victor | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
+| [@EvanChong05](https://github.com/EvanChong05) | A | Ridge regression, tabular Q-Learning, Q-Learning sweep, SL/RL robustness and diagnostics |
+| [@Anvelyn](https://github.com/Anvelyn) | B | Decision Tree and Random Forest, prediction and evaluation plumbing |
+| [@terrencetjh](https://github.com/terrencetjh) | C | HistGradientBoosting and XGBoost, SL tuning, contract review |
+| [@Victor0530](https://github.com/Victor0530) | D | DQN and Double DQN, fixed-time baseline, state ablation, hybrid integration, final pipeline and documentation |
 
 All members used the same repository, SUMO network and shared interfaces.
 
