@@ -206,6 +206,174 @@ Add or extend:
 
 ---
 
+## 4a. Teammate quickstart
+
+This is the hand-off for the three training workers. Work only from
+`pivot/s0p-ddqn-hybrid`; do not work from `main`, and do not rewrite the
+reports, demo or final config during the pilot.
+
+### 4a.1 Get the branch
+
+```powershell
+git clone https://github.com/Victor0530/Hybrid-ML-Traffic-Signal-Optimization.git
+cd "Hybrid-ML-Traffic-Signal-Optimization"
+git fetch origin
+git switch --track origin/pivot/s0p-ddqn-hybrid
+git branch --show-current
+git log --oneline -3
+```
+
+The branch must be `pivot/s0p-ddqn-hybrid`, and the log must include:
+
+```text
+6e33628 Name pilot output directories
+2f9135f Implement S0P state and hybrid agent variants
+b60ff33 Add S0P hybrid pivot plan
+```
+
+If the repository already exists:
+
+```powershell
+git fetch origin
+git switch pivot/s0p-ddqn-hybrid
+git pull
+```
+
+Do not merge `main` into the pilot branch.
+
+### 4a.2 Environment and predictor
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+On Windows, install SUMO separately; the `eclipse-sumo` package in
+`requirements.txt` is Linux-only. Use the same SUMO version on every worker,
+preferably 1.28.0.
+
+Copy the gitignored predictor:
+
+```text
+models/sl/F4/xgboost/predictor.joblib
+```
+
+It is about 0.31 MB and is required by all three hybrid agents.
+
+### 4a.3 Preflight
+
+```powershell
+sumo --version
+python -c "import traci, sumolib; print('SUMO packages OK')"
+python -m pytest tests\test_hybrid_agent.py tests\test_dqn.py tests\test_reinforcement_contract.py -q
+python -c "from src.reinforcement.agents import available_agents; print(available_agents())"
+```
+
+The agent list must include:
+
+```text
+hybrid_dqn_s0p
+hybrid_double_dqn_s0p
+hybrid_double_dqn_s1p
+```
+
+Run one short smoke test before a full run:
+
+```powershell
+python -m src.reinforcement.train `
+  --agent hybrid_dqn_s0p `
+  --scenario medium `
+  --seed 42 `
+  --episodes 1 `
+  --duration 300 `
+  --save-dir models/rl/_smoke `
+  --output-dir results/rl/state_pilot/smoke
+```
+
+If it writes a checkpoint, delete `models/rl/_smoke` and continue.
+
+### 4a.4 Worker split
+
+| Worker | Agent | Training seeds |
+|---|---|---|
+| A | `hybrid_dqn_s0p` | 42, 542, 1042 |
+| B | `hybrid_double_dqn_s0p` | 42, 542, 1042 |
+| C | `hybrid_double_dqn_s1p` | 42, 542, 1042 |
+
+If only two workers are available, run A and B and skip C. One worker = one
+machine; do not run three SUMO jobs on one laptop.
+
+### 4a.5 Train
+
+```powershell
+$agent = "hybrid_dqn_s0p"   # change for B/C
+
+foreach ($seed in 42, 542, 1042) {
+    python -m src.reinforcement.train `
+        --agent $agent `
+        --scenario medium `
+        --seed $seed `
+        --episodes 200 `
+        --duration 3600 `
+        --save-dir models/rl `
+        --output-dir results/rl/state_pilot/train
+}
+```
+
+Checkpoints:
+
+```text
+models/rl/<agent>/medium_seed42/
+models/rl/<agent>/medium_seed542/
+models/rl/<agent>/medium_seed1042/
+```
+
+Each hybrid checkpoint directory contains `checkpoint.pt` and
+`predictor.joblib`.
+
+### 4a.6 Evaluate
+
+```powershell
+foreach ($seed in 42, 542, 1042) {
+    python -m src.reinforcement.evaluate `
+        --agent $agent `
+        --checkpoint "models/rl/$agent/medium_seed$seed" `
+        --scenarios low medium high uneven changing `
+        --seeds 42 43 44 45 `
+        --duration 3600 `
+        --output-dir "results/rl/state_pilot/eval/$agent/seed$seed"
+}
+```
+
+This is 20 validation cells per checkpoint and 60 episodes per model across the
+three training seeds.
+
+### 4a.7 Send back
+
+Zip and send:
+
+```text
+models/rl/<agent>/medium_seed42|542|1042/
+results/rl/state_pilot/train/<agent>/
+results/rl/state_pilot/eval/<agent>/
+```
+
+Preserve the seed directories. Include `checkpoint.pt` and
+`predictor.joblib` from every hybrid checkpoint directory.
+
+Do not commit `models/` or `results/`.
+
+### 4a.8 Guardrails
+
+- Same commit, predictor and SUMO version on every worker.
+- Training seeds: `42, 542, 1042`; evaluation seeds: `42, 43, 44, 45`.
+- Never use held-out seeds `6000–6003`.
+- Do not edit reports, the demo or `configs/final.yaml` before the gate.
+- Do not start Phase 4 or a fresh holdout until the Wednesday-noon gate passes.
+
+---
+
 ## 5. Phase 2 — validation pilot
 
 ### 5.1 Models and purpose
