@@ -102,7 +102,7 @@ The final feature set (F4, 41 columns) contains:
 
 The target is the vehicle count 300 s after each observation, built within each run so a target never crosses a run boundary. The dataset has 38,400 modelling rows (24,000 train / 9,600 validation / 4,800 test) built from 57,600 raw observations generated with independent per-seed Poisson arrivals, with chronological splits and a 300 s embargo. Of the 38,400 rows, 231 (0.6%) are empty-approach samples: their undefined mean speed is flagged `no_vehicles` and median-imputed from the training split only, rather than dropping the row.
 
-Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, a persistence baseline, and a weighted HGB + XGBoost blend. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and with a seeded randomised search. Grid search won on both (HGB 4.8877 vs 4.8923 MAE; XGBoost 4.8690 vs 4.9258), and randomised search remains available for larger search spaces.
+Models compared: Ridge regression, Decision Tree, Random Forest, HistGradientBoosting, XGBoost, k-NN, a small MLP, a persistence baseline, and equal/weighted HGB + XGBoost blends. Validation used expanding-window, time-blocked cross-validation with a 300 s gap. The top two candidates were tuned with grid search and with a seeded randomised search. Grid search won on both (HGB 4.8877 vs 4.8923 MAE; XGBoost 4.8690 vs 4.9258), and randomised search remains available for larger search spaces. K-NN and MLP were additional validation comparisons and did not displace XGBoost.
 
 The selected model is **XGBoost on F4** (`learning_rate=0.05`, `max_depth=4`, `n_estimators=200`):
 
@@ -112,7 +112,7 @@ The selected model is **XGBoost on F4** (`learning_rate=0.05`, `max_depth=4`, `n
 | RMSE | 6.8956 | 6.1386 |
 | R² | 0.8049 | 0.8203 |
 
-The weighted blend reached a slightly lower validation MAE (4.8633) but the paired difference was not significant (−0.0058, 95% CI [−0.0239, +0.0137]), so the simpler single model was kept.
+The weighted blend reached a slightly lower validation MAE (4.8633) but the paired difference was not significant (−0.0058, 95% CI [−0.0239, +0.0137]), so the simpler single model was kept. Only HGB + XGBoost blends were tested; k-NN and MLP were not blended because both were materially weaker on their own.
 
 The F0–F4 ablation explains the result: F0 (current counts only) scored 5.9669 MAE — slightly better than the persistence baseline at 6.1915 — while F1 (lags and rolling means) dropped to 5.0830. Queue/speed (F2, 4.9296) and signal features (F3, 4.9084) added a little; F4 scored 4.9328 untuned. F3 was marginally best untuned, but tuned F4 reaches 4.8690, and F4 is retained as the pre-registered feature set that also supports the imbalance analysis. Feature importance, partial dependence, error analysis and cross-distribution robustness are reported in the supervised-learning sections of [`docs/final_report.md`](docs/final_report.md).
 
@@ -128,9 +128,9 @@ In this project:
 - **Action:** one of the two through-green phases (`{0, 4}`). The environment inserts the appropriate yellow and protected-left clearance phases, so the agent cannot violate signal safety.
 - **Reward:** `reward = -(1.0 * total_queue + 0.1 * total_waiting_time)` at each 15 s decision; both components are logged separately. A negative return is a cost convention, not an error.
 
-Algorithms compared: tabular Q-Learning and DQN, with Double DQN as a second DQN variant. All were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds.
+Algorithms compared: tabular Q-Learning (S0/S1), SARSA, DQN (S0/S1), Double DQN (S0/S1), REINFORCE and longest-queue-first. All learned agents were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds; longest-queue-first is a deterministic heuristic. These are validation comparisons, and DQN S0 was selected as the RL-only controller.
 
-The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0 on every metric; Double DQN was indistinguishable from DQN S1, so the simpler DQN was kept.
+The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning S1 did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0; Double DQN S1 was indistinguishable from DQN S1, while Double DQN S0 was slightly better numerically (queue 15.637 vs 15.888) but did not justify replacing the simpler selected DQN S0.
 
 RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See the RL sections of [`docs/final_report.md`](docs/final_report.md).
 

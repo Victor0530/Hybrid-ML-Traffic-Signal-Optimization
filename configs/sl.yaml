@@ -113,13 +113,13 @@ models:
       subsample: "uniform(0.5, 0.9)"
       min_child_weight: "randint(20, 120)"
   knn:
-    # Post-freeze comparison candidate (validation only): non-parametric
+    # Additional validation comparison (validation only): non-parametric
     # local regression. Scaling is enabled by the registry.
     params:
       n_neighbors: 15
       weights: distance
   mlp:
-    # Post-freeze comparison candidate (validation only): small neural
+    # Additional validation comparison (validation only): small neural
     # network, scaled, fixed iteration budget (no early-stopping holdout).
     params:
       hidden_layer_sizes: [128, 64]

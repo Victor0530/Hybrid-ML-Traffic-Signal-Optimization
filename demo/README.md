@@ -7,10 +7,10 @@ The Streamlit demonstration app. It has four views:
   watch the intersection update from SUMO lane geometry.
 - **Forecast** — inspect a frozen XGBoost/F4 300 s-ahead prediction and the exact
   feature row the hybrid controller receives, plus a collapsible validation-only
-  table of every SL candidate.
+  table of the SL validation comparison, including the additional k-NN/MLP checks.
 - **Results** — the official held-out table, paired bootstrap intervals, the
   negative hybrid result, best-value highlighting and a collapsible RL
-  model-selection comparison.
+  model-selection comparison, including SARSA, REINFORCE and longest-queue-first.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
 Forecast, red → Results, pole → Overview. It is centred under the title at the
@@ -40,7 +40,7 @@ demo/assets/
   MANIFEST.json
   results/          # final_summary.csv, final_paired.csv
   forecast/         # test predictions, feature sample, model card
-  model_selection/  # frozen SL/RL validation-only selection snapshots
+  model_selection/  # frozen SL/RL validation comparison snapshots
   replays/          # gzipped 300 s / 600 s recordings
   checkpoints/      # selected RL-only, hybrid and XGBoost artifacts (~1.2 MB)
 ```

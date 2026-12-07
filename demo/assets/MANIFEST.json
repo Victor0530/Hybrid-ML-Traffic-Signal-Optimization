@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-06T13:21:05+00:00",
-  "source_commit": "efa369b6f09aca6b2c9466dddb81a2a9c3eb1e03",
+  "created_at": "2026-12-07T07:47:34+00:00",
+  "source_commit": "1b360c6fe8f372085e0c91bbba6f286c239555be",
   "demo_seeds": [
     9001,
     9002,
@@ -22,6 +22,12 @@
     "results/rl/analysis/rl_validation/final_summary.csv",
     "results/rl/analysis/rl_validation/final_paired.csv",
     "results/rl/analysis/rl_validation/final_by_scenario.csv",
+    "results/rl/double_dqn_s0/double_dqn",
+    "results/rl/q_learning_s0/q_learning",
+    "results/rl/sarsa",
+    "results/rl/reinforce",
+    "results/rl/longest_queue_first",
+    "results/rl/hybrid_eval/hybrid_dqn",
     "results/rl/analysis/rl_validation/paired/dqn_s0_vs_s1",
     "results/rl/analysis/rl_validation/paired/dqn_s0_vs_double",
     "results/rl/analysis/rl_validation/paired/s0_vs_ql"
@@ -64,8 +70,8 @@
     },
     {
       "path": "model_selection/rl_validation.csv",
-      "bytes": 904,
-      "sha256": "0540b5fefd0eb05e8c1f459c5b6445591082c523a9b6bd666792d788246c987d"
+      "bytes": 1793,
+      "sha256": "d860cf87b5bdde400bb15c2057dacbdc17d0826aa07ebf8bff81cedc042f08a4"
     },
     {
       "path": "model_selection/rl_validation_by_scenario.csv",
@@ -79,8 +85,8 @@
     },
     {
       "path": "model_selection/sl_validation.csv",
-      "bytes": 1958,
-      "sha256": "2dd1f8ffc6bafba0d617b212a76ab1decaa62ce9c043074205497ee853c7f1b8"
+      "bytes": 1944,
+      "sha256": "d2f3d30a830afd8d82fcbbbd2444640463f6a6f284c7297e2360200152eb3b97"
     },
     {
       "path": "replays/actuated_medium_9001_300.json.gz",

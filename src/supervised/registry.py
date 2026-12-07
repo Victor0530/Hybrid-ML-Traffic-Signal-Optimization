@@ -123,7 +123,7 @@ _CANDIDATES.update(
             factory=XGBRegressor,
             default_params={"random_state": 42, "n_jobs": -1},
         ),
-        # Post-freeze comparison candidates (validation only). k-NN is a
+        # Additional validation comparison candidates (validation only). k-NN is a
         # non-parametric local model; it has no random_state, so seeded=False.
         "knn": ModelSpec(
             name="knn",

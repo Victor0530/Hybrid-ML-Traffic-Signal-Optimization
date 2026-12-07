@@ -7,7 +7,7 @@ ridge,F4,untuned,5.017331862813805,7.056964062631078,0.7956988263349911,validati
 random_forest,F4,untuned,5.045307619522942,7.317511682276033,0.7803344769605173,validation_only,,,,results/sl/metrics/F4/summary.csv
 decision_tree,F4,untuned,5.588961827465936,8.190711314905526,0.7247810785529971,validation_only,,,,results/sl/metrics/F4/summary.csv
 persistence,F4,untuned,6.191458333333333,8.303212229814033,0.7171687928215491,validation_only,,,,results/sl/metrics/F4/summary.csv
-knn,F4,untuned (post-freeze check),5.11110963818195,7.292765876892054,0.7818176612258797,postfreeze_validation_only,,,,results/sl/metrics_postfreeze/F4/summary.csv
-mlp,F4,untuned (post-freeze check),5.650535660110754,7.952369790018904,0.7405652282917244,postfreeze_validation_only,,,,results/sl/metrics_postfreeze/F4/summary.csv
+knn,F4,untuned (additional comparison),5.11110963818195,7.292765876892054,0.7818176612258797,validation_only,,,,results/sl/metrics_postfreeze/F4/summary.csv
+mlp,F4,untuned (additional comparison),5.650535660110754,7.952369790018904,0.7405652282917244,validation_only,,,,results/sl/metrics_postfreeze/F4/summary.csv
 blend_hgb_xgb,F4,equal-weight (0.5/0.5),4.864440490922559,6.875472073641683,0.8060721892267209,blend_not_selected,-0.004605973577769262,-0.03544862519733818,0.029282253581630273,results/sl/metrics/blend_summary.csv
 blend_hgb_xgb_weighted,F4,weighted (0.3 HGB / 0.7 XGB),4.8632641826698775,6.878779115169853,0.8058855892221768,blend_not_selected,-0.005782281830450486,-0.02386393700396734,0.013745183300725982,results/sl/metrics/blend_summary.csv

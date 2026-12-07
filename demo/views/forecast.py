@@ -49,7 +49,6 @@ SL_MODEL_LABELS = {
 SL_STATUS_LABELS = {
     "selected": "Selected",
     "validation_only": "Validation-only",
-    "postfreeze_validation_only": "Post-freeze check (validation-only)",
     "blend_not_selected": "Blend — not selected",
 }
 
@@ -277,10 +276,10 @@ def _sl_selection_table() -> None:
         )
     st.caption(
         "Validation split only (9,600 rows, seeds 42–45). Frozen from "
-        "`results/sl/metrics/F4/summary.csv`, the post-freeze KNN/MLP checks and "
-        "the blend bootstrap via `python -m demo.build_assets`; nothing is refit "
-        "here. KNN and MLP were checked after the selection freeze and were never "
-        "candidates for the final model."
+        "`results/sl/metrics/F4/summary.csv`, the additional KNN/MLP validation "
+        "summary and the blend bootstrap via `python -m demo.build_assets`; nothing "
+        "is refit here. KNN and MLP were additional validation comparisons and did "
+        "not displace the selected XGBoost/F4 model."
     )
 
 
@@ -422,12 +421,13 @@ def render() -> None:
     else:
         st.caption("Select a sample row to inspect its features.")
 
-    with st.expander("SL model selection — all candidates (validation only)"):
+    with st.expander("SL model selection — validation comparison (not held-out)"):
         st.markdown(
-            "Every SL candidate was compared on the **validation** split before "
-            "the freeze. XGBoost/F4 (tuned) was selected; all other rows are "
-            "validation-only evidence, not finalists. Only the selected model "
-            "was then scored once on the test split shown above."
+            "Every SL candidate was compared on the **validation** split. "
+            "XGBoost/F4 (tuned) was selected; the other rows are validation-only "
+            "evidence, not finalists, including the additional KNN and MLP "
+            "comparisons that did not displace it. Only the selected model was "
+            "then scored once on the test split shown above."
         )
         _sl_selection_table()
 

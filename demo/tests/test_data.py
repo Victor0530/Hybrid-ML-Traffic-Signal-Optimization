@@ -104,12 +104,7 @@ def test_sl_selection_matches_the_frozen_validation_values():
     # Exact measured value from results/sl/metrics/F4/summary.csv.
     assert abs(float(row["val_mae"]) - 4.869046464500328) < 1e-9
     statuses = set(frame["status"])
-    assert statuses == {
-        "selected",
-        "validation_only",
-        "postfreeze_validation_only",
-        "blend_not_selected",
-    }
+    assert statuses == {"selected", "validation_only", "blend_not_selected"}
     for model in ("ridge", "decision_tree", "random_forest", "persistence", "knn", "mlp"):
         assert model in set(frame["model"])
 
@@ -124,13 +119,37 @@ def test_sl_selection_blend_ci_is_measured():
 
 def test_rl_selection_marks_dqn_s0_and_keeps_measured_means():
     frame = load_rl_selection().set_index("controller")
-    assert set(frame.index) == {"fixed", "q_learning", "dqn_s0", "dqn_s1", "double_dqn"}
+    assert set(frame.index) == {
+        "fixed",
+        "q_learning",
+        "q_learning_s0",
+        "dqn_s0",
+        "dqn_s1",
+        "double_dqn",
+        "double_dqn_s0",
+        "sarsa",
+        "reinforce",
+        "longest_queue_first",
+        "hybrid_s2",
+    }
     assert frame.loc["dqn_s0", "status"] == "selected"
     assert frame.loc["fixed", "status"] == "reference"
-    for controller in ("q_learning", "dqn_s1", "double_dqn"):
+    assert frame.loc["hybrid_s2", "status"] == "final_hybrid"
+    for controller in (
+        "q_learning",
+        "q_learning_s0",
+        "dqn_s1",
+        "double_dqn",
+        "double_dqn_s0",
+        "sarsa",
+        "reinforce",
+        "longest_queue_first",
+    ):
         assert frame.loc[controller, "status"] == "validation_only"
     assert abs(float(frame.loc["dqn_s0", "mean_queue_total"]) - 15.888124999999999) < 1e-9
     assert abs(float(frame.loc["q_learning", "mean_waiting_total"]) - 521.0946527777778) < 1e-9
+    assert abs(float(frame.loc["double_dqn_s0", "mean_queue_total"]) - 15.637222222222223) < 1e-9
+    assert abs(float(frame.loc["sarsa", "mean_waiting_total"]) - 452.94666666666666) < 1e-9
 
 
 def test_rl_selection_paired_and_by_scenario_values():

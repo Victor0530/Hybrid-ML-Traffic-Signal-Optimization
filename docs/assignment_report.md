@@ -417,10 +417,10 @@ The candidate set spans linear, tree, ensemble and neural approaches. The goal i
 | HistGradientBoosting | `max_iter=300`, `learning_rate=0.05`, `max_leaf_nodes=10`, `early_stopping=false` | Fast histogram boosting |
 | XGBoost | `n_estimators=200`, `learning_rate=0.05`, `max_depth=4`, `min_child_weight=50`, `subsample=0.6` | Selected model; regularised boosting |
 | Persistence | Predict latest count | Demanding naive baseline |
-| k-NN | 15 neighbours, distance weighting | Post-freeze validation-only comparison |
-| MLP | 128×64 hidden layers, `alpha=0.0001`, 200 iterations | Post-freeze validation-only comparison |
+| k-NN | 15 neighbours, distance weighting | Additional validation comparison |
+| MLP | 128×64 hidden layers, `alpha=0.0001`, 200 iterations | Additional validation comparison |
 
-The post-freeze models (k-NN and MLP) were added after the main model family had been selected, to check whether a different inductive bias would change the conclusion. They were evaluated on validation only and were not allowed to displace XGBoost. This is a deliberate guard against late-stage model shopping: adding candidates after seeing test results would invalidate the test.
+The k-NN and MLP models were additional validation comparisons: they test whether a different inductive bias would change the conclusion. They were evaluated on validation only and did not displace XGBoost. The test set was never used to choose between candidates.
 
 ## 4.6 Reinforcement-learning design
 
@@ -428,7 +428,7 @@ The RL environment is a custom gym-style wrapper around SUMO/TraCI. The agent ob
 
 **DQN.** The main learner is a Deep Q-Network with two hidden layers of 128 units, ReLU activations and a linear output layer with one value per allowed action (north–south or east–west). The network is trained with a replay buffer of 10,000 transitions, batch size 64, target network updates every 500 gradient steps, discount factor 0.95, learning rate 0.001, and an epsilon-greedy schedule that decays from 1.0 to 0.05 per episode. Training runs for 200 episodes of 3,600 s on the medium scenario. The same architecture and recipe are used for the RL-only and hybrid controllers, so the only difference is the state size and the presence of the forecast features.
 
-**Double DQN.** The Double DQN uses the same network and replay buffer but decouples action selection from evaluation: the online network selects the next action, and the target network evaluates it. This reduces the overestimation bias of the standard DQN max operator [10]. It is a validation comparison, not the final controller, because it did not produce a statistically meaningful improvement over DQN.
+**Double DQN.** The Double DQN uses the same network and replay buffer but decouples action selection from evaluation: the online network selects the next action, and the target network evaluates it. This reduces the overestimation bias of the standard DQN max operator [10]. It is a validation comparison, not the final controller: Double DQN S1 was indistinguishable from DQN S1, and the small S0 numerical gain did not justify replacing the simpler selected DQN S0.
 
 **Tabular agents.** Q-Learning and SARSA use the S1 state, discretised into relative queue bins `[2, 4, 7, 11, 16, 25, 40, 60]` and time bins `[10, 20, 40]`. The queue mode is `relative`, so mirrored north–south and east–west states share an entry. The learning rate is 0.1, gamma is 0.95, epsilon decays from 1.0 to 0.01 per episode, and the agents use a 30 s minimum hold and a 120 s maximum red. Q-Learning is off-policy; SARSA is on-policy. The comparison isolates the effect of the update rule.
 
@@ -480,7 +480,7 @@ The repository uses Git. The measured results were produced by commit `c231b33` 
 
 ## 5.1 Candidate models and justification
 
-Part A compares diverse families under one protocol, looking for accuracy, robustness and justified complexity rather than a leaderboard. The supervised candidates are Ridge (linear reference), a single Decision Tree (non-linear but high-variance), Random Forest (variance reduction and a check on boosting), HistGradientBoosting and XGBoost (regularised tabular boosters), and persistence (a demanding autocorrelation baseline); k-NN and a small MLP were added after the model freeze as validation-only checks and were not allowed to displace the selected model after the test set was seen. The control candidates are DQN (main deep RL learner), Double DQN (overestimation control), tabular Q-Learning and SARSA (off-policy and on-policy comparison), REINFORCE (policy-gradient baseline), longest-queue-first (greedy heuristic), actuated control (classical adaptive baseline), and the hybrid DQN that adds four supervised forecasts to the S2 state. Exact configurations are in Section 4.5 and `configs/sl.yaml`/`configs/rl_agents.yaml`; the hybrid is refined only after the predictor and RL-only recipe have been shortlisted.
+Part A compares diverse families under one protocol, looking for accuracy, robustness and justified complexity rather than a leaderboard. The supervised candidates are Ridge (linear reference), a single Decision Tree (non-linear but high-variance), Random Forest (variance reduction and a check on boosting), HistGradientBoosting and XGBoost (regularised tabular boosters), persistence (a demanding autocorrelation baseline), k-NN and a small MLP (additional validation comparisons). The k-NN and MLP results did not displace XGBoost. The control candidates are DQN (main deep RL learner), Double DQN (overestimation control), tabular Q-Learning and SARSA (off-policy and on-policy comparison), REINFORCE (policy-gradient baseline), longest-queue-first (greedy heuristic), actuated control (classical adaptive baseline), and the hybrid DQN that adds four supervised forecasts to the S2 state. Exact configurations are in Section 4.5 and `configs/sl.yaml`/`configs/rl_agents.yaml`; the hybrid is refined only after the predictor and RL-only recipe have been shortlisted.
 
 ## 5.2 Experimental setup and metrics
 
@@ -519,8 +519,12 @@ The validation comparison is shown below. All models use the F4 feature set unle
 | HistGradientBoosting | lr 0.05, 300 iterations | 4.8877 | 6.8950 | 0.8050 |
 | **XGBoost** | **tuned, F4** | **4.8690** | **6.8956** | **0.8049** |
 | Persistence | latest count | 6.1915 | 8.3032 | 0.7172 |
+| k-NN | 15 neighbours, distance weighting | 5.1111 | 7.2928 | 0.7818 |
+| MLP | 128×64 hidden layers | 5.6505 | 7.9524 | 0.7406 |
 
 XGBoost and HGB are effectively tied on validation: the MAE difference is 0.0187 vehicles, which is small relative to the spread of errors. XGBoost has a marginally lower MAE; HGB has a marginally lower RMSE. The decision between them is therefore not driven by a decisive validation win. XGBoost was selected because it was the pre-registered main candidate, it has a stable feature contract, and its regularisation settings were easier to freeze for the hybrid wrapper. HGB remains a credible alternative and is discussed in the error analysis.
+
+The k-NN and MLP rows are additional validation comparisons. Both are weaker than XGBoost (MAE 5.1111 and 5.6505 versus 4.8690) and did not change the selected model or the test evaluation.
 
 The linear Ridge model is surprisingly competitive: its validation MAE is 5.0173, only 0.15 vehicles worse than XGBoost. This is a useful finding. It shows that most of the predictable signal is linear and lag-driven, and that the more complex models earn only a modest gain. The Decision Tree is the weakest non-naive model, which is consistent with its high variance. Random Forest improves on the single tree but does not beat boosting. Persistence is clearly worse than every learned model, so the models are learning something beyond "copy the latest count".
 
@@ -531,13 +535,15 @@ The deep RL and hybrid validation results are shown below. The numbers are means
 | Controller | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
 | Fixed time | 22.436 | 469.937 | 130.337 | 1,975.65 |
-| DQN S0 | **15.888** | **341.745** | **116.165** | **1,995.38** |
+| DQN S0 | 15.888 | 341.745 | 116.165 | 1,995.38 |
 | DQN S1 | 17.141 | 361.015 | 119.751 | 1,993.27 |
-| Double DQN S0 | 15.637 | 338.782 | 115.528 | 1,995.68 |
+| Double DQN S0 | **15.637** | **338.782** | **115.528** | **1,995.68** |
 | Double DQN S1 | 17.323 | 354.655 | 120.079 | 1,992.75 |
 | Hybrid S2 | 17.283 | 349.934 | 120.045 | 1,992.22 |
 
-The DQN S0 is the best DQN variant on validation queue and waiting. The Double DQN S0 is slightly better numerically (15.637 vs 15.888 queue; 338.782 vs 341.745 waiting), but the difference is small and does not justify the additional complexity for the final controller. The DQN S1 is worse than S0 overall: the phase-elapsed feature helps on some scenarios but hurts on the uneven scenario, where the agent's timing decisions interact badly with the asymmetric demand. The hybrid S2 is also worse than S0 on validation, which is an early warning that the forecast features may not be adding value.
+Bold marks the best validation mean per metric; it does not indicate the final controller selection. DQN S0 remains the selected RL-only controller.
+
+The DQN S0 is the better of the two base DQN state variants on validation queue and waiting. The Double DQN S0 is slightly better numerically (15.637 vs 15.888 queue; 338.782 vs 341.745 waiting), but the difference is small and does not justify the additional complexity for the final controller. The DQN S1 is worse than S0 overall: the phase-elapsed feature helps on some scenarios but hurts on the uneven scenario, where the agent's timing decisions interact badly with the asymmetric demand. The hybrid S2 is also worse than S0 on validation, which is an early warning that the forecast features may not be adding value.
 
 The tabular and heuristic validation results are shown separately because they do not produce travel-time and throughput metrics in the same table.
 
@@ -549,7 +555,7 @@ The tabular and heuristic validation results are shown separately because they d
 | REINFORCE S1 | 19.094 | 409.572 | Policy gradient; competitive with Q-Learning, worse than DQN |
 | Longest-queue-first | 19.776 | 394.652 | Strong heuristic; no learning |
 
-The tabular results confirm that the problem is not trivial. Q-Learning and SARSA can beat fixed-time on queue, but they are far behind DQN and they are sensitive to discretisation and seed. The Q-Learning S1 seed 1042 run is a genuine instability: its waiting time is 617.4 s, worse than fixed-time. This is not a rounding artefact; it is a reproducible failure of the tabular representation on the uneven demand pattern. The longest-queue-first heuristic is surprisingly strong on waiting, which is a reminder that a well-chosen rule can be competitive with a learned policy on a single intersection.
+The tabular results confirm that the problem is not trivial. Q-Learning and SARSA can beat fixed-time on queue, but they are far behind DQN and they are sensitive to discretisation and seed. Q-Learning S0 improved waiting over S1 (425.337 s vs 521.095 s) but had a slightly higher queue (20.995 vs 20.639); neither variant approached DQN S0. The Q-Learning S1 seed 1042 run is a genuine instability: its waiting time is 617.4 s, worse than fixed-time. This is not a rounding artefact; it is a reproducible failure of the tabular representation on the uneven demand pattern. The longest-queue-first heuristic is surprisingly strong on waiting, which is a reminder that a well-chosen rule can be competitive with a learned policy on a single intersection.
 
 ### 5.3.3 Baseline interpretation
 

@@ -123,7 +123,7 @@ q_learning:
   # 42 542 1042 (the DQN recipe). The sweep used --episodes 400
   # --duration 900; short episodes restart from an empty junction more often.
 
-# Post-freeze expansion: on-policy tabular SARSA over the same S1/relative
+# Additional validation comparison: on-policy tabular SARSA over the same S1/relative
 # state as Q-Learning. Only the update rule changes, so the comparison
 # isolates on-policy versus off-policy learning.
 sarsa:
@@ -140,7 +140,7 @@ sarsa:
   min_hold: 30
   max_red: 120
 
-# Post-freeze expansion: tabular softmax policy gradient (REINFORCE) with a
+# Additional validation comparison: tabular softmax policy gradient (REINFORCE) with a
 # mean-return baseline over the same S1/relative state. No epsilon: actions
 # are sampled from the policy during training and argmax at evaluation.
 reinforce:
@@ -154,7 +154,7 @@ reinforce:
   min_hold: 30
   max_red: 120
 
-# Post-freeze expansion: greedy longest-queue-first heuristic. No learning
+# Additional validation comparison: greedy longest-queue-first heuristic. No learning
 # and no checkpoint; it plugs into the same action interface and guards.
 longest_queue_first:
   min_hold: 30

@@ -60,7 +60,7 @@ SOURCE_HYBRID = (
 # Model-selection snapshots are copied from frozen validation outputs only.
 # No model is refit and no reserved held-out seed is read or rerun.
 SOURCE_SL_METRICS = PROJECT_ROOT / "results" / "sl" / "metrics" / "F4" / "summary.csv"
-SOURCE_SL_POSTFREEZE = (
+SOURCE_SL_ADDITIONAL = (
     PROJECT_ROOT / "results" / "sl" / "metrics_postfreeze" / "F4" / "summary.csv"
 )
 SOURCE_SL_BLEND = PROJECT_ROOT / "results" / "sl" / "metrics" / "blend_summary.csv"
@@ -80,6 +80,25 @@ RL_PAIRED_DIRS = {
     "dqn_s0_vs_double": ("dqn_s0", "double_dqn"),
     "s0_vs_ql": ("dqn_s0", "q_learning"),
 }
+# Additional RL validation comparisons.  The core five rows come from
+# final_summary.csv; these variants were evaluated separately and are averaged
+# here across their stored 20-cell evaluation files (one file for the
+# deterministic longest-queue-first heuristic, three for learned agents).
+RL_EXTENDED_DIRS = {
+    "double_dqn_s0": PROJECT_ROOT / "results" / "rl" / "double_dqn_s0" / "double_dqn",
+    "q_learning_s0": PROJECT_ROOT / "results" / "rl" / "q_learning_s0" / "q_learning",
+    "sarsa": PROJECT_ROOT / "results" / "rl" / "sarsa",
+    "reinforce": PROJECT_ROOT / "results" / "rl" / "reinforce",
+    "longest_queue_first": PROJECT_ROOT / "results" / "rl" / "longest_queue_first",
+    "hybrid_s2": PROJECT_ROOT / "results" / "rl" / "hybrid_eval" / "hybrid_dqn",
+}
+RL_METRIC_KEYS = (
+    "mean_queue_total",
+    "mean_waiting_total",
+    "mean_travel_time_s",
+    "throughput_veh_per_h",
+    "total_reward",
+)
 
 
 def _copy(source: Path, target: Path) -> None:
@@ -212,21 +231,21 @@ def _build_sl_selection() -> pd.DataFrame:
             }
         )
 
-    postfreeze = pd.read_csv(SOURCE_SL_POSTFREEZE)
-    for record in postfreeze.to_dict("records"):
+    additional = pd.read_csv(SOURCE_SL_ADDITIONAL)
+    for record in additional.to_dict("records"):
         rows.append(
             {
                 "model": record["model"],
                 "feature_set": record["feature_set"],
-                "variant": "untuned (post-freeze check)",
+                "variant": "untuned (additional comparison)",
                 "val_mae": float(record["val_mae"]),
                 "val_rmse": float(record["val_rmse"]),
                 "val_r2": float(record["val_r2"]),
-                "status": "postfreeze_validation_only",
+                "status": "validation_only",
                 "paired_mae_diff_vs_selected": None,
                 "paired_ci_low": None,
                 "paired_ci_high": None,
-                "source": SOURCE_SL_POSTFREEZE.relative_to(PROJECT_ROOT).as_posix(),
+                "source": SOURCE_SL_ADDITIONAL.relative_to(PROJECT_ROOT).as_posix(),
             }
         )
 
@@ -260,6 +279,20 @@ def _build_sl_selection() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _eval_metric_means(directory: Path) -> dict[str, float]:
+    """Average one metric mean across all stored 20-cell evaluation files."""
+    paths = sorted(directory.glob("eval_*.json"))
+    if not paths:
+        raise FileNotFoundError(f"No eval_*.json under {directory}")
+    values: dict[str, list[float]] = {key: [] for key in RL_METRIC_KEYS}
+    for path in paths:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        metrics = payload["metrics"]
+        for key in RL_METRIC_KEYS:
+            values[key].append(float(metrics[key]["mean"]))
+    return {key: sum(items) / len(items) for key, items in values.items()}
+
+
 def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Copy the frozen 20-cell RL validation comparison (seeds 42-45)."""
     summary_source = SOURCE_RL_VALIDATION / "final_summary.csv"
@@ -284,6 +317,20 @@ def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                 "total_reward": float(record["total_reward_mean"]),
                 "status": status.get(controller, "validation_only"),
                 "source": summary_source.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+    for controller, directory in RL_EXTENDED_DIRS.items():
+        means = _eval_metric_means(directory)
+        rows.append(
+            {
+                "controller": controller,
+                "mean_queue_total": means["mean_queue_total"],
+                "mean_waiting_total": means["mean_waiting_total"],
+                "mean_travel_time_s": means["mean_travel_time_s"],
+                "throughput_veh_per_h": means["throughput_veh_per_h"],
+                "total_reward": means["total_reward"],
+                "status": "final_hybrid" if controller == "hybrid_s2" else "validation_only",
+                "source": directory.relative_to(PROJECT_ROOT).as_posix(),
             }
         )
     selection = pd.DataFrame(rows)
@@ -345,7 +392,7 @@ def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 def _build_model_selection() -> None:
     for source in (
         SOURCE_SL_METRICS,
-        SOURCE_SL_POSTFREEZE,
+        SOURCE_SL_ADDITIONAL,
         SOURCE_SL_BLEND,
         SOURCE_SL_BOOTSTRAP,
         SOURCE_RL_VALIDATION / "final_summary.csv",
@@ -354,6 +401,9 @@ def _build_model_selection() -> None:
     ):
         if not source.is_file():
             raise FileNotFoundError(f"Missing frozen selection source: {source}")
+    for directory in RL_EXTENDED_DIRS.values():
+        if not directory.is_dir():
+            raise FileNotFoundError(f"Missing RL evaluation directory: {directory}")
     MODEL_SELECTION_DIR.mkdir(parents=True, exist_ok=True)
     sl = _build_sl_selection()
     rl, rl_paired, rl_by_scenario = _build_rl_selection()
@@ -404,12 +454,16 @@ def _write_manifest() -> None:
         ),
         "model_selection_sources": [
             SOURCE_SL_METRICS.relative_to(PROJECT_ROOT).as_posix(),
-            SOURCE_SL_POSTFREEZE.relative_to(PROJECT_ROOT).as_posix(),
+            SOURCE_SL_ADDITIONAL.relative_to(PROJECT_ROOT).as_posix(),
             SOURCE_SL_BLEND.relative_to(PROJECT_ROOT).as_posix(),
             SOURCE_SL_BOOTSTRAP.relative_to(PROJECT_ROOT).as_posix(),
             (SOURCE_RL_VALIDATION / "final_summary.csv").relative_to(PROJECT_ROOT).as_posix(),
             (SOURCE_RL_VALIDATION / "final_paired.csv").relative_to(PROJECT_ROOT).as_posix(),
             SOURCE_RL_BY_SCENARIO.relative_to(PROJECT_ROOT).as_posix(),
+            *(
+                directory.relative_to(PROJECT_ROOT).as_posix()
+                for directory in RL_EXTENDED_DIRS.values()
+            ),
             *(
                 (SOURCE_RL_VALIDATION / "paired" / directory).relative_to(PROJECT_ROOT).as_posix()
                 for directory in RL_PAIRED_DIRS

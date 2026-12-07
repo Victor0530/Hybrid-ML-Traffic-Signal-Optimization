@@ -319,8 +319,14 @@ def test_results_rl_selection_section():
     assert any("RL model selection" in expander.label for expander in app.expander)
     assert "DQN S0" in text
     assert "DQN S1" in text
-    assert "Double DQN" in text
-    assert "Tabular Q-Learning" in text
+    assert "Double DQN S0" in text
+    assert "Double DQN S1" in text
+    assert "Tabular Q-Learning S0" in text
+    assert "Tabular Q-Learning S1" in text
+    assert "SARSA S1" in text
+    assert "REINFORCE S1" in text
+    assert "Longest-queue-first" in text
+    assert "Hybrid DQN S2" in text
     assert "Selected → RL-only" in text
     assert "Validation-only" in text
     assert "not** the official held-out results" in text

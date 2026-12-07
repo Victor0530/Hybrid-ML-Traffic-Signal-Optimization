@@ -46,16 +46,40 @@ METRIC_CHOICES = {
 RL_LABELS = {
     "dqn_s0": "DQN S0",
     "dqn_s1": "DQN S1",
-    "double_dqn": "Double DQN (S1)",
-    "q_learning": "Tabular Q-Learning (S1)",
+    "double_dqn_s0": "Double DQN S0",
+    "double_dqn": "Double DQN S1",
+    "q_learning_s0": "Tabular Q-Learning S0",
+    "q_learning": "Tabular Q-Learning S1",
+    "sarsa": "SARSA S1",
+    "reinforce": "REINFORCE S1",
+    "longest_queue_first": "Longest-queue-first",
+    "hybrid_s2": "Hybrid DQN S2",
     "fixed": "Fixed time",
 }
-RL_ORDER = ("dqn_s0", "dqn_s1", "double_dqn", "q_learning", "fixed")
+RL_ORDER = (
+    "dqn_s0",
+    "dqn_s1",
+    "double_dqn_s0",
+    "double_dqn",
+    "q_learning_s0",
+    "q_learning",
+    "sarsa",
+    "reinforce",
+    "longest_queue_first",
+    "hybrid_s2",
+    "fixed",
+)
 RL_ROLE = {
     "dqn_s0": "Selected → RL-only",
     "dqn_s1": "Validation-only",
+    "double_dqn_s0": "Validation-only",
     "double_dqn": "Validation-only",
+    "q_learning_s0": "Validation-only",
     "q_learning": "Validation-only",
+    "sarsa": "Validation-only",
+    "reinforce": "Validation-only",
+    "longest_queue_first": "Validation-only",
+    "hybrid_s2": "Final hybrid",
     "fixed": "Reference",
 }
 
@@ -251,12 +275,14 @@ def _rl_selection_section() -> None:
     with st.expander("RL model selection — validation comparison (not held-out)"):
         st.markdown(
             "Before the held-out run, the RL family was chosen on a fixed "
-            "**validation** grid: 5 scenarios × seeds 42–45 (20 cells), each "
-            "configuration averaged over three training seeds. These are "
-            "development numbers, **not** the official held-out results above. "
-            "DQN S0 was selected and became the RL-only controller in the "
-            "[official held-out table](#official-results); every other row is "
-            "validation-only evidence, not a finalist."
+            "**validation** grid: 5 scenarios × seeds 42–45 (20 cells). Each "
+            "learned configuration is averaged over three training seeds; "
+            "fixed-time and longest-queue-first have one 20-cell evaluation. "
+            "These are development numbers, **not** the official held-out results "
+            "above. DQN S0 was selected and became the RL-only controller in the "
+            "[official held-out table](#official-results); the additional learned, "
+            "tabular and heuristic rows are validation comparisons, not finalists, "
+            "and Hybrid S2 is the final hybrid configuration."
         )
         selection = load_rl_selection().set_index("controller")
         metrics = [
@@ -303,8 +329,9 @@ def _rl_selection_section() -> None:
         st.caption(
             "★ marks the best validation mean per metric (lower is better for "
             "queue, waiting and travel; higher is better for throughput and "
-            "reward). Frozen from `results/rl/analysis/rl_validation/` via "
-            "`python -m demo.build_assets`; nothing is retrained here."
+            "reward). Frozen from `results/rl/analysis/rl_validation/` and the "
+            "stored per-agent evaluation files via `python -m demo.build_assets`; "
+            "nothing is retrained here."
         )
 
         st.markdown("**Why DQN S0 was selected** (measured validation pairs, S0 − other):")
@@ -323,37 +350,74 @@ def _rl_selection_section() -> None:
             )
         s0_ddqn = rl_selection_paired_row("dqn_s0", "double_dqn", "mean_queue_total")
         if s0_ddqn is not None:
-            ddqn_queue = float(selection.loc["double_dqn", "mean_queue_total"])
+            ddqn_s0_queue = float(selection.loc["double_dqn_s0", "mean_queue_total"])
+            ddqn_s0_waiting = float(selection.loc["double_dqn_s0", "mean_waiting_total"])
+            s0_queue = float(selection.loc["dqn_s0", "mean_queue_total"])
+            s0_waiting = float(selection.loc["dqn_s0", "mean_waiting_total"])
+            ddqn_s1_queue = float(selection.loc["double_dqn", "mean_queue_total"])
             s1_queue = float(selection.loc["dqn_s1", "mean_queue_total"])
-            ddqn_waiting = float(selection.loc["double_dqn", "mean_waiting_total"])
-            s1_waiting = float(selection.loc["dqn_s1", "mean_waiting_total"])
             bullets.append(
-                f"- **Versus Double DQN:** queue {float(s0_ddqn['mean_diff']):+.3f} "
-                f"(p = {fmt_p(float(s0_ddqn['wilcoxon_p']))}). Double DQN was trained "
-                f"on S1 and landed level with DQN S1 (queue {ddqn_queue:.3f} vs "
-                f"{s1_queue:.3f}; waiting {ddqn_waiting:.1f} s vs {s1_waiting:.1f} s), "
-                "so the simpler DQN was kept."
+                f"- **Versus Double DQN:** Double DQN S0 is numerically slightly "
+                f"lower on queue ({ddqn_s0_queue:.3f} vs {s0_queue:.3f}) and waiting "
+                f"({ddqn_s0_waiting:.1f} s vs {s0_waiting:.1f} s), but the gain is "
+                "small and does not justify replacing the simpler DQN S0. Double "
+                f"DQN S1 is level with DQN S1 (queue {ddqn_s1_queue:.3f} vs "
+                f"{s1_queue:.3f}); the S0−S1 queue difference is "
+                f"{float(s0_ddqn['mean_diff']):+.3f} "
+                f"(p = {fmt_p(float(s0_ddqn['wilcoxon_p']))})."
             )
         s0_ql = rl_selection_paired_row("dqn_s0", "q_learning", "mean_queue_total")
         s0_ql_waiting = rl_selection_paired_row("dqn_s0", "q_learning", "mean_waiting_total")
         ql_fixed = rl_selection_paired_row("q_learning", "fixed", "mean_queue_total")
-        if s0_ql is not None and s0_ql_waiting is not None and ql_fixed is not None:
+        ql_fixed_waiting = rl_selection_paired_row("q_learning", "fixed", "mean_waiting_total")
+        if (
+            s0_ql is not None
+            and s0_ql_waiting is not None
+            and ql_fixed is not None
+            and ql_fixed_waiting is not None
+        ):
+            ql_s0_queue = float(selection.loc["q_learning_s0", "mean_queue_total"])
+            ql_s0_waiting = float(selection.loc["q_learning_s0", "mean_waiting_total"])
             bullets.append(
-                f"- **Versus tabular Q-Learning:** queue {float(s0_ql['mean_diff']):+.3f} "
-                f"and waiting {float(s0_ql_waiting['mean_diff']):+.1f} s "
-                f"(both p = {fmt_p(float(s0_ql['wilcoxon_p']))}). Q-Learning did not "
-                f"beat fixed time overall (queue {float(ql_fixed['mean_diff']):+.3f}, "
-                f"p = {fmt_p(float(ql_fixed['wilcoxon_p']))}) and remained the weakest "
-                "trained controller."
+                f"- **Versus tabular Q-Learning:** S0 beats both tabular variants "
+                f"on queue and waiting. Q-Learning S1 had a lower mean queue than "
+                f"fixed ({float(ql_fixed['mean_diff']):+.3f}, "
+                f"p = {fmt_p(float(ql_fixed['wilcoxon_p']))}, not significant) but "
+                f"its waiting was worse than fixed ({float(ql_fixed_waiting['mean_diff']):+.1f} s, "
+                f"p = {fmt_p(float(ql_fixed_waiting['wilcoxon_p']))}). Q-Learning S0 "
+                f"had lower waiting ({ql_s0_waiting:.1f} s vs "
+                f"{float(selection.loc['q_learning', 'mean_waiting_total']):.1f} s) "
+                f"but slightly higher queue ({ql_s0_queue:.3f} vs "
+                f"{float(selection.loc['q_learning', 'mean_queue_total']):.3f}); "
+                "neither approached DQN S0."
             )
+        sarsa_queue = float(selection.loc["sarsa", "mean_queue_total"])
+        sarsa_waiting = float(selection.loc["sarsa", "mean_waiting_total"])
+        reinforce_queue = float(selection.loc["reinforce", "mean_queue_total"])
+        reinforce_waiting = float(selection.loc["reinforce", "mean_waiting_total"])
+        lqh_queue = float(selection.loc["longest_queue_first", "mean_queue_total"])
+        lqh_waiting = float(selection.loc["longest_queue_first", "mean_waiting_total"])
+        bullets.append(
+            "- **Additional comparisons:** SARSA "
+            f"(queue {sarsa_queue:.3f}, waiting {sarsa_waiting:.1f} s), REINFORCE "
+            f"({reinforce_queue:.3f}, {reinforce_waiting:.1f} s) and "
+            f"longest-queue-first ({lqh_queue:.3f}, {lqh_waiting:.1f} s) were "
+            "evaluated on the same validation grid. All trail DQN S0 on queue, "
+            "waiting and travel; longest-queue-first is a non-learning heuristic."
+        )
         s0_fixed_queue = rl_selection_paired_row("dqn_s0", "fixed", "mean_queue_total")
         s0_fixed_waiting = rl_selection_paired_row("dqn_s0", "fixed", "mean_waiting_total")
         if s0_fixed_queue is not None and s0_fixed_waiting is not None:
             bullets.append(
-                "- **Overall:** S0 has the best validation mean on all five metrics "
-                f'and beats fixed time on queue in {int(s0_fixed_queue["a_better_cells"])}/'
+                "- **Overall:** DQN S0 remains the selected RL-only controller. "
+                "It beats fixed time on queue in "
+                f'{int(s0_fixed_queue["a_better_cells"])}/'
                 f'{int(s0_fixed_queue["n_cells"])} cells and on waiting in '
-                f'{int(s0_fixed_waiting["a_better_cells"])}/{int(s0_fixed_waiting["n_cells"])} cells.'
+                f'{int(s0_fixed_waiting["a_better_cells"])}/'
+                f'{int(s0_fixed_waiting["n_cells"])} cells. Double DQN S0 is a '
+                "small numerical improvement but was not substituted for the "
+                "selected DQN S0; the additional rows are validation-only and do "
+                "not change the official held-out result."
             )
         st.markdown("\n".join(bullets))
 

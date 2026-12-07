@@ -55,7 +55,7 @@ the commit history.
 |---|---|---|
 | Environment setup | 10–14 Nov | SUMO network, 90 s fixed-time programme, TraCI smoke test |
 | Data generation | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
-| Supervised learning | 15–28 Nov | Frozen split, EDA, six candidates, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
+| Supervised learning | 15–28 Nov | Frozen split, EDA, candidate models, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
 | RL-only control | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, 3 × 2 factorial with Q-Learning, DQN S0 seed 1042 selected |
 | Hybrid control | 29 Nov | Frozen XGBoost/F4 predictions in S2, three-seed hybrid training, recovery and perturbation analysis |
 | Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
@@ -188,14 +188,17 @@ chronological with a 300 s embargo:
 
 Preprocessing is fit on training data only, and every pipeline contains the
 same train-fitted median imputer for the 231 empty-approach rows. Candidate
-models were Ridge, Decision Tree, Random Forest, HistGradientBoosting, XGBoost
-and persistence; tree ensembles follow Breiman (2001), Ke et al. (2017) and
-Chen and Guestrin (2016).
+models were Ridge, Decision Tree, Random Forest, HistGradientBoosting, XGBoost,
+k-NN, a small MLP and persistence; tree ensembles follow Breiman (2001), Ke et
+al. (2017) and Chen and Guestrin (2016). K-NN and MLP were additional validation
+comparisons and did not displace XGBoost.
 
 On F4 validation, XGBoost had the best tuned MAE (4.8690), with HGB
 statistically indistinguishable (4.8877). Ridge (5.0173), Decision Tree
 (5.5890) and Random Forest (5.0453) trailed the boosted trees, and persistence
-was clearly weaker (MAE 6.1915).
+was clearly weaker (MAE 6.1915). The additional k-NN and MLP comparisons reached
+MAE 5.1111 (RMSE 7.2928, R² 0.7818) and 5.6505 (RMSE 7.9524, R² 0.7406); both
+were weaker than XGBoost and were not used to change the selected model.
 
 Tuning selected XGBoost with `learning_rate=0.05`, `max_depth=4` and
 `n_estimators=200`. Validation MAE **4.8690**, RMSE **6.8956**, R² **0.8049**.
@@ -229,7 +232,8 @@ lag dominates permutation importance.
 The HGB+XGB blend had a slightly lower MAE (4.8633 at 0.3/0.7 weights; 4.8644
 equal-weight) but slightly worse RMSE and R². The paired MAE difference versus
 XGBoost was −0.0058 with a 95% CI [−0.0239, +0.0137], so the blend was not
-selected.
+selected. Only HGB+XGB blends were tested; k-NN and MLP were not blended because
+both were materially weaker on their own.
 
 On the held-out test split, evaluated once, the selected XGBoost/F4 pipeline
 achieved MAE **4.2972**, RMSE **6.1386**, R² **0.8203** and MAPE **68.46%**
@@ -258,9 +262,37 @@ buffer 10,000, batch 64, target update every 500 steps, discount 0.95, learning
 rate 0.001 and epsilon decay 0.98 from 1.0 to 0.05. Training is 200 episodes of
 3,600 s on `medium`, repeated for seeds 42, 542 and 1042. Evaluation is greedy on
 the fixed validation grid (5 scenarios × seeds 42–45). Double DQN (van Hasselt
-et al., 2016) was also trained for three seeds on S1; it was statistically
-indistinguishable from DQN S1 (queue 17.323 vs 17.141, waiting 354.655 s vs
-361.015 s), so the simpler DQN was kept.
+et al., 2016) was trained for three seeds on both S1 and S0. Double DQN S1 was
+statistically indistinguishable from DQN S1 (queue 17.323 vs 17.141, waiting
+354.655 s vs 361.015 s). Double DQN S0 was slightly better numerically than DQN
+S0 (queue 15.637 vs 15.888, waiting 338.782 s vs 341.745 s), but the gain was
+small and did not justify replacing the simpler selected DQN S0.
+
+### Additional RL validation comparisons
+
+The validation comparison also included S0 variants of Double DQN and
+Q-Learning, plus SARSA, REINFORCE and longest-queue-first. All used the same 20
+validation cells; learned agents are averaged over three training seeds, while
+fixed-time and the deterministic heuristic have one 20-cell evaluation.
+
+| Controller | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| Fixed time | 22.436 | 469.937 | 130.337 | 1,975.650 |
+| DQN S0 | 15.888 | 341.745 | 116.165 | 1,995.383 |
+| DQN S1 | 17.141 | 361.015 | 119.751 | 1,993.267 |
+| Double DQN S0 | 15.637 | 338.782 | 115.528 | 1,995.683 |
+| Double DQN S1 | 17.323 | 354.655 | 120.079 | 1,992.750 |
+| Q-Learning S0 | 20.995 | 425.337 | 130.596 | 1,978.450 |
+| Q-Learning S1 | 20.639 | 521.095 | 127.633 | 1,985.783 |
+| SARSA S1 | 19.453 | 452.947 | 125.414 | 1,988.933 |
+| REINFORCE S1 | 19.094 | 409.572 | 125.318 | 1,989.900 |
+| Longest-queue-first | 19.776 | 394.652 | 127.874 | 1,987.400 |
+| Hybrid S2 | 17.283 | 349.934 | 120.045 | 1,992.217 |
+
+DQN S0 remains the selected RL-only controller. Double DQN S0 is a small
+numerical improvement, not a replacement; the tabular, policy-gradient and
+heuristic rows are validation-only evidence. Longest-queue-first is surprisingly
+strong on waiting but is a non-learning rule and is not a final controller.
 
 ### State ablation
 
@@ -299,7 +331,9 @@ was significantly worse than DQN S0 on every metric (queue +4.75, waiting
 controller. Its waiting mean was also unstable across seeds (473.9, 472.0 and
 617.4 s), a stability finding discussed in §11. The table has 648 entries and
 the agent visits only a small fraction per seed, illustrating the
-sample-efficiency limit that motivated the neural network.
+sample-efficiency limit that motivated the neural network. An S0 variant was
+also checked (queue 20.995, waiting 425.337 s); it improved waiting over S1 but
+remained far behind DQN S0.
 
 The selected RL-only checkpoint is **S0, seed 1042**
 (`models/rl/final_rl_only/checkpoint.pt`). Its own 20-cell Poisson validation
