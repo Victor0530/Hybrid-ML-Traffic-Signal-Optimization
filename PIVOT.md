@@ -271,8 +271,12 @@ python -m src.reinforcement.evaluate `
   --scenarios low medium high uneven changing `
   --seeds 42 43 44 45 `
   --duration 3600 `
-  --output-dir results/rl/pivot/hybrid_dqn_s0p
+  --output-dir results/rl/state_pilot/eval/hybrid_dqn_s0p
 ```
+
+Pilot artifacts use one root, `results/rl/state_pilot/`: `train/` for training
+logs, `eval/<agent>/` for per-seed evaluations, and `gate/` for the aggregated
+gate output. This keeps pilot evidence separate from the final results.
 
 Aggregate the three seed means exactly as the existing RL validation table does.
 Do not compare a single lucky seed.
