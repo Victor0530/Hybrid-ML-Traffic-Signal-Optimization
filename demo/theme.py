@@ -518,6 +518,10 @@ table.data-table {{
   border-collapse: collapse;
   font-size: 1.05rem;
   line-height: 1.45;
+  /* Streamlit gives bare tables a 1rem bottom margin. On the one-row session
+     table that reads as an empty row, so let the following block start
+     directly after the table. */
+  margin: 0;
 }}
 
 table.data-table caption {{
@@ -549,8 +553,8 @@ table.data-table td {{
   color: var(--text);
 }}
 
-table.data-table tr:last-child td {{
-  border-bottom: none;
+table.data-table tbody tr:last-child td {{
+  border-bottom: 0 !important;
 }}
 
 table.data-table td.num, table.data-table th.num {{
