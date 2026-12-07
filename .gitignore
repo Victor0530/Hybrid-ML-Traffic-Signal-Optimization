@@ -9,6 +9,8 @@ data/processed/
 models/
 results/
 sumo/routes/generated/
+# Curated demo snapshots are small, frozen and required by Streamlit Cloud.
+!demo/assets/results/
 
 # Local reference material (not part of the submission)
 AssignmentSpec.md
