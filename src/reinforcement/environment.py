@@ -51,7 +51,16 @@ DEFAULT_TLS_ID = "C"
 GREEN_PHASES = (0, 2, 4, 6)
 YELLOW_BY_GREEN = {0: 1, 2: 3, 4: 5, 6: 7}
 YELLOW_TO_GREEN = {yellow: green for green, yellow in YELLOW_BY_GREEN.items()}
-STATE_SIZES = {"S0": 20, "S1": 21, "S2": 25}
+STATE_SIZES = {"S0": 20, "S1": 21, "S0P": 24, "S1P": 25}
+# S2 was the original name of the 25-value hybrid state. It now exists only
+# as a legacy input alias so old configs and checkpoints keep loading.
+STATE_ALIASES = {"S2": "S1P"}
+
+
+def canonical_state(state: str) -> str:
+    """Return the canonical state name, resolving legacy aliases."""
+    key = str(state).upper()
+    return STATE_ALIASES.get(key, key)
 
 
 def clearance_path(current: int, target: int, through_greens: frozenset[int]) -> list[int]:
@@ -89,8 +98,9 @@ def load_rl_config(path: str | Path = DEFAULT_CONFIG) -> dict[str, Any]:
 
 
 def observation_size(state: str) -> int:
+    canonical = canonical_state(state)
     try:
-        return STATE_SIZES[state]
+        return STATE_SIZES[canonical]
     except KeyError as exc:
         raise ValueError(
             f"Unknown state {state!r}; choose from {tuple(STATE_SIZES)}"
@@ -119,11 +129,14 @@ class Observation:
     ) -> np.ndarray:
         """Return the fixed-order numeric state used by RL agents.
 
-        S0: counts, queues, speeds, phase one-hot (20 values).
-        S1: S0 + time in phase (21 values).
-        S2: S1 + four SL-predicted future counts (25 values).
+        S0:  counts, queues, speeds, phase one-hot (20 values).
+        S1:  S0 + time in phase (21 values).
+        S0P: S0 + four SL-predicted future counts (24 values).
+        S1P: S1 + four SL-predicted future counts (25 values).
+        S2 is a legacy alias for S1P.
         """
-        if state not in STATE_SIZES:
+        canonical = canonical_state(state)
+        if canonical not in STATE_SIZES:
             raise ValueError(f"Unknown state {state!r}; choose from {tuple(STATE_SIZES)}")
         if self.phase < 0 or self.phase >= 8:
             raise ValueError(f"Phase must be in [0, 8), got {self.phase}")
@@ -138,21 +151,25 @@ class Observation:
                 phase_one_hot,
             ]
         )
-        if state == "S0":
+        if canonical == "S0":
             return base
 
         with_time = np.concatenate([base, [float(self.time_in_phase)]])
-        if state == "S1":
+        if canonical == "S1":
             return with_time
 
         if predictions is None:
-            raise ValueError("State S2 requires four SL predictions")
+            raise ValueError(
+                f"State {canonical} requires four SL predictions"
+            )
         predicted = np.asarray(predictions, dtype=float).reshape(-1)
         if predicted.size != len(DIRECTIONS):
             raise ValueError(
-                f"State S2 needs {len(DIRECTIONS)} predictions, "
+                f"State {canonical} needs {len(DIRECTIONS)} predictions, "
                 f"got {predicted.size}"
             )
+        if canonical == "S0P":
+            return np.concatenate([base, predicted])
         return np.concatenate([with_time, predicted])
 
     @property

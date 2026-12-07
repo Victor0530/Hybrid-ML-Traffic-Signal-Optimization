@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -10,8 +12,11 @@ pytest.importorskip("traci")
 from src.reinforcement.controllers import FIXED_TIME_PLAN, FixedTimeController
 from src.reinforcement.environment import (
     GREEN_PHASES,
+    STATE_ALIASES,
+    STATE_SIZES,
     Observation,
     TrafficEnvironment,
+    canonical_state,
     clearance_path,
     observation_size,
 )
@@ -33,21 +38,67 @@ def sample_observation(phase: int = 0) -> Observation:
 def test_observation_vectors_have_documented_sizes() -> None:
     observation = sample_observation()
 
+    assert STATE_SIZES == {"S0": 20, "S1": 21, "S0P": 24, "S1P": 25}
+    assert "S2" not in STATE_SIZES
+    assert STATE_ALIASES == {"S2": "S1P"}
+
     assert observation_size("S0") == 20
     assert observation_size("S1") == 21
+    assert observation_size("S0P") == 24
+    assert observation_size("S1P") == 25
     assert observation_size("S2") == 25
+    assert canonical_state("s2") == "S1P"
+
     assert observation.as_vector("S0").shape == (20,)
     assert observation.as_vector("S1").shape == (21,)
+    assert observation.as_vector("S0P", predictions=[1, 2, 3, 4]).shape == (24,)
+    assert observation.as_vector("S1P", predictions=[1, 2, 3, 4]).shape == (25,)
     assert observation.as_vector("S2", predictions=[1, 2, 3, 4]).shape == (25,)
 
 
-def test_s2_requires_one_prediction_per_direction() -> None:
+def test_prediction_states_append_the_prediction_block() -> None:
+    observation = sample_observation()
+    predictions = [1.0, 2.0, 3.0, 4.0]
+
+    np.testing.assert_array_equal(
+        observation.as_vector("S0P", predictions=predictions),
+        np.concatenate([observation.as_vector("S0"), predictions]),
+    )
+    np.testing.assert_array_equal(
+        observation.as_vector("S1P", predictions=predictions),
+        np.concatenate([observation.as_vector("S1"), predictions]),
+    )
+    np.testing.assert_array_equal(
+        observation.as_vector("S2", predictions=predictions),
+        observation.as_vector("S1P", predictions=predictions),
+    )
+
+
+def test_s0p_excludes_time_in_phase() -> None:
+    observation = sample_observation()
+    predictions = [1.0, 2.0, 3.0, 4.0]
+
+    later = replace(observation, time_in_phase=14.0)
+    np.testing.assert_array_equal(
+        observation.as_vector("S0P", predictions=predictions),
+        later.as_vector("S0P", predictions=predictions),
+    )
+    assert not np.array_equal(
+        observation.as_vector("S1P", predictions=predictions),
+        later.as_vector("S1P", predictions=predictions),
+    )
+
+
+def test_prediction_states_require_one_prediction_per_direction() -> None:
     observation = sample_observation()
 
-    with pytest.raises(ValueError):
-        observation.as_vector("S2")
-    with pytest.raises(ValueError):
-        observation.as_vector("S2", predictions=[1, 2, 3])
+    for state in ("S0P", "S1P", "S2"):
+        with pytest.raises(ValueError):
+            observation.as_vector(state)
+        with pytest.raises(ValueError):
+            observation.as_vector(state, predictions=[1, 2, 3])
+        with pytest.raises(ValueError):
+            observation.as_vector(state, predictions=[1, 2, 3, 4, 5])
 
 
 def test_phase_one_hot_is_in_the_expected_position() -> None:

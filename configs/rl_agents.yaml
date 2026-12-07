@@ -10,8 +10,8 @@
 # Usage:
 #   python -m src.reinforcement.train --agent <registered_agent> --scenario medium
 #
-# Registered agents: q_learning, dqn, double_dqn and hybrid_dqn. Add a
-# top-level block named after your registered agent (see
+# Registered agents: q_learning, dqn, double_dqn, hybrid_dqn and the pivot
+# hybrid variants. Add a top-level block named after your registered agent (see
 # src/reinforcement/agents.py) and put its hyper-parameters there; the harness
 # merges this file over configs/rl.yaml.
 #
@@ -40,7 +40,7 @@ training:
 # exploring after a few minutes).
 dqn:
   state: S1                  # S0 current only, S1 + elapsed phase time.
-                             # S2 needs SL predictions.
+                             # S0P/S1P need SL predictions.
                              # The final RL-only run overrides this to S0
                              # (configs/final.yaml); S0 won the ablation.
   hidden_sizes: [128, 128]
@@ -76,10 +76,56 @@ double_dqn:
 
 # Hybrid SL + RL. The wrapper interpolates the 15 s RL observations to the
 # SL model's 5 s cadence, predicts the four 300 s-ahead counts, and feeds DQN
-# the S2 vector (S1 + four predictions). The predictor stays frozen during
-# training; the hybrid policy is trained from scratch with the same DQN recipe.
+# the S1P vector (S1 + four predictions). S1P is the renamed legacy S2 state;
+# the S2 name below is kept only so old configs/checkpoints still load and is
+# canonicalised to S1P.
 hybrid_dqn:
   state: S2
+  predictor_path: models/sl/F4/xgboost/predictor.joblib
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+
+# Pivot variants: S0P removes the raw time-in-phase scalar from the policy
+# input while keeping the four SL predictions. Identical recipe to hybrid_dqn
+# so only the state and/or target rule changes.
+hybrid_dqn_s0p:
+  state: S0P
+  predictor_path: models/sl/F4/xgboost/predictor.joblib
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+
+hybrid_double_dqn_s0p:
+  state: S0P
+  predictor_path: models/sl/F4/xgboost/predictor.joblib
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+
+hybrid_double_dqn_s1p:
+  state: S1P
   predictor_path: models/sl/F4/xgboost/predictor.joblib
   hidden_sizes: [128, 128]
   epsilon_start: 1.0
@@ -95,7 +141,7 @@ hybrid_dqn:
 # Tabular Q-Learning (src/reinforcement/q_learning.py).
 # Reward weights are read from the frozen configs/rl.yaml reward block.
 q_learning:
-  state: S1                  # S0 or S1; S2 belongs to the hybrid stage.
+  state: S1                  # S0 or S1; S0P/S1P belong to the hybrid stage.
                              # S1's time-in-phase bin lets the agent hold a
                              # green against the 12 s clearance cost.
   allowed_phases: [0, 4]     # hold-or-switch between the through greens; the

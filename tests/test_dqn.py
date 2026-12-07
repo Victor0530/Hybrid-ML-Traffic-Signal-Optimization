@@ -67,13 +67,42 @@ def test_double_dqn_uses_a_different_target_rule() -> None:
     assert DoubleDQNAgent.name == "double_dqn"
 
 
-def test_s2_encode_uses_four_predictions() -> None:
+def test_s2_is_a_legacy_alias_for_s1p() -> None:
     agent = small_agent(state="S2")
+    assert agent.state == "S1P"
+    assert agent.input_dim == 25
     assert agent.encode(
         replace(observation(), predictions=(1.0, 2.0, 3.0, 4.0))
     ).shape == (25,)
     with pytest.raises(ValueError):
         agent.encode(observation())
+
+
+def test_s0p_encode_uses_predictions_without_time_in_phase() -> None:
+    agent = small_agent(state="S0P")
+    assert agent.state == "S0P"
+    assert agent.input_dim == 24
+
+    obs = observation()
+    predictions = (1.0, 2.0, 3.0, 4.0)
+    encoded = agent.encode(replace(obs, predictions=predictions))
+    assert encoded.shape == (24,)
+    np.testing.assert_allclose(
+        encoded,
+        obs.as_vector("S0P", predictions=predictions),
+    )
+    with pytest.raises(ValueError):
+        agent.encode(observation())
+
+    s1p = small_agent(state="S1P")
+    assert s1p.encode(replace(obs, predictions=predictions)).shape == (25,)
+    with pytest.raises(ValueError):
+        s1p.encode(observation())
+
+
+def test_unsupported_states_are_rejected() -> None:
+    with pytest.raises(ValueError):
+        DQNAgent({"state": "S3"})
 
 
 def test_encode_shapes_follow_the_contract() -> None:
