@@ -1,0 +1,6 @@
+controller,mean_queue_total,mean_waiting_total,mean_travel_time_s,throughput_veh_per_h,total_reward,status,source
+double_dqn,17.322986111111113,354.65479166666665,120.07881505211736,1992.75,-12669.231666666668,validation_only,results/rl/analysis/rl_validation/final_summary.csv
+dqn_s0,15.888125,341.74527777777774,116.16507994491587,1995.3833333333328,-12015.036666666669,selected,results/rl/analysis/rl_validation/final_summary.csv
+dqn_s1,17.14125,361.015,119.75114680578956,1993.2666666666669,-12778.26,validation_only,results/rl/analysis/rl_validation/final_summary.csv
+fixed,22.43645833333333,469.9372916666666,130.33731059362546,1975.65,-16663.245000000003,reference,results/rl/analysis/rl_validation/final_summary.csv
+q_learning,20.639444444444443,521.0946527777778,127.63323747799356,1985.7833333333333,-17459.738333333335,validation_only,results/rl/analysis/rl_validation/final_summary.csv

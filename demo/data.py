@@ -21,8 +21,13 @@ from demo.config import (
     FORECAST_METRICS_PATH,
     FORECAST_PREDICTIONS_PATH,
     MANIFEST_PATH,
+    METRIC_DIRECTION,
     PAIRED_PATH,
     REPLAY_DIR,
+    RL_SELECTION_BY_SCENARIO_PATH,
+    RL_SELECTION_PAIRED_PATH,
+    RL_SELECTION_PATH,
+    SL_SELECTION_PATH,
     SUMMARY_PATH,
 )
 
@@ -60,6 +65,52 @@ def load_forecast_metrics() -> dict[str, Any]:
     if not FORECAST_METRICS_PATH.is_file():
         return {}
     return json.loads(FORECAST_METRICS_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def load_sl_selection() -> pd.DataFrame:
+    """Frozen F4 validation comparison of every SL candidate (no refitting)."""
+    return pd.read_csv(SL_SELECTION_PATH)
+
+
+@lru_cache(maxsize=1)
+def load_rl_selection() -> pd.DataFrame:
+    """Frozen 20-cell RL validation comparison (seeds 42-45, not held-out)."""
+    return pd.read_csv(RL_SELECTION_PATH)
+
+
+@lru_cache(maxsize=1)
+def load_rl_selection_paired() -> pd.DataFrame:
+    """Paired validation differences supporting the RL selection decision."""
+    return pd.read_csv(RL_SELECTION_PAIRED_PATH)
+
+
+@lru_cache(maxsize=1)
+def load_rl_selection_by_scenario() -> pd.DataFrame:
+    """Per-scenario validation means behind the RL selection decision."""
+    return pd.read_csv(RL_SELECTION_BY_SCENARIO_PATH)
+
+
+def rl_selection_scenario_value(controller: str, scenario: str, metric: str) -> float:
+    frame = load_rl_selection_by_scenario()
+    rows = frame.loc[
+        (frame["controller"] == controller) & (frame["scenario"] == scenario)
+    ]
+    if rows.empty:
+        raise KeyError(f"No validation row for {controller!r} on {scenario!r}")
+    return float(rows.iloc[0][metric])
+
+
+def rl_selection_paired_row(
+    controller: str, reference: str, metric: str
+) -> pd.Series | None:
+    frame = load_rl_selection_paired()
+    rows = frame.loc[
+        (frame["controller"] == controller)
+        & (frame["reference"] == reference)
+        & (frame["metric"] == metric)
+    ]
+    return None if rows.empty else rows.iloc[0]
 
 
 @lru_cache(maxsize=1)
@@ -191,3 +242,77 @@ def comparison_count() -> int:
     frame = load_paired()
     pairs = frame.loc[frame["scope"] == "all", ["controller", "reference"]].drop_duplicates()
     return max(len(pairs), 1)
+
+
+def best_controllers(metric: str) -> list[str]:
+    """Controllers sharing the best mean for a metric (ties included).
+
+    Lower is better for travel time, queue and waiting; higher is better for
+    throughput and reward. Uses the frozen official means only.
+    """
+    direction = METRIC_DIRECTION[metric]
+    frame = load_summary()
+    values = {
+        str(row["controller"]): float(row[f"{metric}_mean"])
+        for _, row in frame.iterrows()
+    }
+    if not values:
+        return []
+    target = min(values.values()) if direction == "lower" else max(values.values())
+    return [key for key, value in values.items() if value == target]
+
+
+def pair_lookup(
+    controller: str, reference: str, metric: str, scope: str = "all"
+) -> dict[str, Any] | None:
+    """Return the paired comparison oriented as ``controller - reference``.
+
+    The frozen table stores one direction per pair. When the user picks the
+    opposite direction, the effect and CI are negated and the better-cell count
+    is mirrored; the two-sided Wilcoxon p-value is unchanged.
+    """
+    row = paired_row(controller, reference, metric, scope)
+    if row is not None:
+        return {
+            "controller": controller,
+            "reference": reference,
+            "metric": metric,
+            "n_cells": int(row["n_cells"]),
+            "mean_diff": float(row["mean_diff"]),
+            "ci_low": float(row["ci_low"]),
+            "ci_high": float(row["ci_high"]),
+            "better_cells": int(row["a_better_cells"]),
+            "wilcoxon_p": float(row["wilcoxon_p"]),
+            "reversed": False,
+        }
+    row = paired_row(reference, controller, metric, scope)
+    if row is None:
+        return None
+    n_cells = int(row["n_cells"])
+    return {
+        "controller": controller,
+        "reference": reference,
+        "metric": metric,
+        "n_cells": n_cells,
+        "mean_diff": -float(row["mean_diff"]),
+        "ci_low": -float(row["ci_high"]),
+        "ci_high": -float(row["ci_low"]),
+        "better_cells": n_cells - int(row["a_better_cells"]),
+        "wilcoxon_p": float(row["wilcoxon_p"]),
+        "reversed": True,
+    }
+
+
+def replay_missing_reason(
+    controller: str, scenario: str, seed: int, duration: int
+) -> str:
+    """Explain why the selected combination has no recording."""
+    from demo.config import CONTROLLERS, REPLAY_COVERAGE_NOTE
+
+    label = CONTROLLERS.get(controller)
+    name = label.label if label is not None else controller
+    return (
+        f"No recording for {name} · {scenario} · seed {seed} · {duration} s. "
+        f"{REPLAY_COVERAGE_NOTE} Run it live instead, or pick a recorded "
+        "combination."
+    )

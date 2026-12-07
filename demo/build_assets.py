@@ -7,10 +7,12 @@ a reserved held-out seed for a demo run.
 
 Usage:
     python -m demo.build_assets
+    python -m demo.build_assets --selection-only   # refresh model-selection snapshots
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -31,8 +33,13 @@ from demo.config import (
     FORECAST_METRICS_PATH,
     FORECAST_PREDICTIONS_PATH,
     MANIFEST_PATH,
+    MODEL_SELECTION_DIR,
     PAIRED_PATH,
     PROJECT_ROOT,
+    RL_SELECTION_PAIRED_PATH,
+    RL_SELECTION_PATH,
+    RL_SELECTION_BY_SCENARIO_PATH,
+    SL_SELECTION_PATH,
     SUMMARY_PATH,
 )
 from src.supervised.predictor import Predictor
@@ -49,6 +56,30 @@ SOURCE_HYBRID = (
     / "hybrid_dqn"
     / "medium_seed1042"
 )
+
+# Model-selection snapshots are copied from frozen validation outputs only.
+# No model is refit and no reserved held-out seed is read or rerun.
+SOURCE_SL_METRICS = PROJECT_ROOT / "results" / "sl" / "metrics" / "F4" / "summary.csv"
+SOURCE_SL_POSTFREEZE = (
+    PROJECT_ROOT / "results" / "sl" / "metrics_postfreeze" / "F4" / "summary.csv"
+)
+SOURCE_SL_BLEND = PROJECT_ROOT / "results" / "sl" / "metrics" / "blend_summary.csv"
+SOURCE_SL_BOOTSTRAP = (
+    PROJECT_ROOT
+    / "results"
+    / "sl"
+    / "bootstrap"
+    / "bootstrap_validation_F4_20261202T093944Z.json"
+)
+SOURCE_RL_VALIDATION = PROJECT_ROOT / "results" / "rl" / "analysis" / "rl_validation"
+SOURCE_RL_BY_SCENARIO = SOURCE_RL_VALIDATION / "final_by_scenario.csv"
+# Paired validation files that identify the pair by directory name instead of
+# dedicated columns; the mapping below is explicit so nothing is guessed.
+RL_PAIRED_DIRS = {
+    "dqn_s0_vs_s1": ("dqn_s0", "dqn_s1"),
+    "dqn_s0_vs_double": ("dqn_s0", "double_dqn"),
+    "s0_vs_ql": ("dqn_s0", "q_learning"),
+}
 
 
 def _copy(source: Path, target: Path) -> None:
@@ -151,6 +182,189 @@ def _build_forecast() -> None:
     )
 
 
+def _latest(directory: Path, pattern: str) -> Path:
+    candidates = sorted(directory.glob(pattern))
+    if not candidates:
+        raise FileNotFoundError(f"No {pattern!r} under {directory}")
+    return candidates[-1]
+
+
+def _build_sl_selection() -> pd.DataFrame:
+    """Copy the frozen F4 validation comparison into one tidy snapshot."""
+    rows: list[dict[str, Any]] = []
+    main = pd.read_csv(SOURCE_SL_METRICS)
+    for record in main.to_dict("records"):
+        tuned = bool(record["tuned"])
+        selected = record["model"] == "xgboost" and tuned
+        rows.append(
+            {
+                "model": record["model"],
+                "feature_set": record["feature_set"],
+                "variant": "tuned" if tuned else "untuned",
+                "val_mae": float(record["val_mae"]),
+                "val_rmse": float(record["val_rmse"]),
+                "val_r2": float(record["val_r2"]),
+                "status": "selected" if selected else "validation_only",
+                "paired_mae_diff_vs_selected": None,
+                "paired_ci_low": None,
+                "paired_ci_high": None,
+                "source": SOURCE_SL_METRICS.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+
+    postfreeze = pd.read_csv(SOURCE_SL_POSTFREEZE)
+    for record in postfreeze.to_dict("records"):
+        rows.append(
+            {
+                "model": record["model"],
+                "feature_set": record["feature_set"],
+                "variant": "untuned (post-freeze check)",
+                "val_mae": float(record["val_mae"]),
+                "val_rmse": float(record["val_rmse"]),
+                "val_r2": float(record["val_r2"]),
+                "status": "postfreeze_validation_only",
+                "paired_mae_diff_vs_selected": None,
+                "paired_ci_low": None,
+                "paired_ci_high": None,
+                "source": SOURCE_SL_POSTFREEZE.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+
+    bootstrap = json.loads(SOURCE_SL_BOOTSTRAP.read_text(encoding="utf-8"))
+    blends = pd.read_csv(SOURCE_SL_BLEND)
+    for record in blends.to_dict("records"):
+        weights = json.loads(record["weights"])
+        variant = (
+            "equal-weight (0.5/0.5)"
+            if weights == [0.5, 0.5]
+            else f"weighted ({weights[0]:g} HGB / {weights[1]:g} XGB)"
+        )
+        paired = bootstrap["paired_differences"].get(record["model"], {})
+        point = float(paired.get("point", {}).get("mae", float("nan")))
+        ci = paired.get("ci95", {}).get("mae", [float("nan"), float("nan")])
+        rows.append(
+            {
+                "model": record["model"],
+                "feature_set": record["feature_set"],
+                "variant": variant,
+                "val_mae": float(record["mae"]),
+                "val_rmse": float(record["rmse"]),
+                "val_r2": float(record["r2"]),
+                "status": "blend_not_selected",
+                "paired_mae_diff_vs_selected": point,
+                "paired_ci_low": float(ci[0]),
+                "paired_ci_high": float(ci[1]),
+                "source": SOURCE_SL_BLEND.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Copy the frozen 20-cell RL validation comparison (seeds 42-45)."""
+    summary_source = SOURCE_RL_VALIDATION / "final_summary.csv"
+    summary = pd.read_csv(summary_source)
+    status = {
+        "dqn_s0": "selected",
+        "fixed": "reference",
+        "q_learning": "validation_only",
+        "dqn_s1": "validation_only",
+        "double_dqn": "validation_only",
+    }
+    rows: list[dict[str, Any]] = []
+    for record in summary.to_dict("records"):
+        controller = str(record["controller"])
+        rows.append(
+            {
+                "controller": controller,
+                "mean_queue_total": float(record["mean_queue_total_mean"]),
+                "mean_waiting_total": float(record["mean_waiting_total_mean"]),
+                "mean_travel_time_s": float(record["mean_travel_time_s_mean"]),
+                "throughput_veh_per_h": float(record["throughput_veh_per_h_mean"]),
+                "total_reward": float(record["total_reward_mean"]),
+                "status": status.get(controller, "validation_only"),
+                "source": summary_source.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+    selection = pd.DataFrame(rows)
+
+    paired_rows: list[dict[str, Any]] = []
+    paired_source = SOURCE_RL_VALIDATION / "final_paired.csv"
+    paired = pd.read_csv(paired_source)
+    for record in paired.loc[paired["scope"] == "all"].to_dict("records"):
+        paired_rows.append(
+            {
+                "controller": record["controller"],
+                "reference": record["reference"],
+                "metric": record["metric"],
+                "n_cells": int(record["n_cells"]),
+                "mean_diff": float(record["mean_diff"]),
+                "ci_low": float(record["ci_low"]),
+                "ci_high": float(record["ci_high"]),
+                "a_better_cells": int(record["a_better_cells"]),
+                "wilcoxon_p": float(record["wilcoxon_p"]),
+                "source": paired_source.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+    for directory, (controller, reference) in RL_PAIRED_DIRS.items():
+        path = _latest(SOURCE_RL_VALIDATION / "paired" / directory, "paired_*.csv")
+        frame = pd.read_csv(path)
+        for record in frame.loc[frame["scope"] == "all"].to_dict("records"):
+            paired_rows.append(
+                {
+                    "controller": controller,
+                    "reference": reference,
+                    "metric": record["metric"],
+                    "n_cells": int(record["n_cells"]),
+                    "mean_diff": float(record["mean_diff"]),
+                    "ci_low": float(record["ci_low"]),
+                    "ci_high": float(record["ci_high"]),
+                    "a_better_cells": int(record["a_better_cells"]),
+                    "wilcoxon_p": float(record["wilcoxon_p"]),
+                    "source": path.relative_to(PROJECT_ROOT).as_posix(),
+                }
+            )
+    by_scenario_source = SOURCE_RL_BY_SCENARIO
+    by_scenario = pd.read_csv(by_scenario_source)
+    by_scenario_rows: list[dict[str, Any]] = []
+    for record in by_scenario.to_dict("records"):
+        by_scenario_rows.append(
+            {
+                "controller": record["controller"],
+                "scenario": record["scenario"],
+                "mean_queue_total": float(record["mean_queue_total_mean"]),
+                "mean_waiting_total": float(record["mean_waiting_total_mean"]),
+                "mean_travel_time_s": float(record["mean_travel_time_s_mean"]),
+                "throughput_veh_per_h": float(record["throughput_veh_per_h_mean"]),
+                "source": by_scenario_source.relative_to(PROJECT_ROOT).as_posix(),
+            }
+        )
+    return selection, pd.DataFrame(paired_rows), pd.DataFrame(by_scenario_rows)
+
+
+def _build_model_selection() -> None:
+    for source in (
+        SOURCE_SL_METRICS,
+        SOURCE_SL_POSTFREEZE,
+        SOURCE_SL_BLEND,
+        SOURCE_SL_BOOTSTRAP,
+        SOURCE_RL_VALIDATION / "final_summary.csv",
+        SOURCE_RL_VALIDATION / "final_paired.csv",
+        SOURCE_RL_BY_SCENARIO,
+    ):
+        if not source.is_file():
+            raise FileNotFoundError(f"Missing frozen selection source: {source}")
+    MODEL_SELECTION_DIR.mkdir(parents=True, exist_ok=True)
+    sl = _build_sl_selection()
+    rl, rl_paired, rl_by_scenario = _build_rl_selection()
+    # Full precision: these are measured validation values, including tiny
+    # Wilcoxon p-values that must not be rounded away.
+    sl.to_csv(SL_SELECTION_PATH, index=False)
+    rl.to_csv(RL_SELECTION_PATH, index=False)
+    rl_paired.to_csv(RL_SELECTION_PAIRED_PATH, index=False)
+    rl_by_scenario.to_csv(RL_SELECTION_BY_SCENARIO_PATH, index=False)
+
+
 def _source_commit() -> str:
     try:
         return subprocess.run(
@@ -184,19 +398,51 @@ def _write_manifest() -> None:
         "note": (
             "Curated demo snapshots. Forecast predictions and official result "
             "tables are frozen; demo live/replay episodes are illustrative and "
-            "are not held-out results."
+            "are not held-out results. Model-selection snapshots are frozen "
+            "validation comparisons (SL: F4 validation split; RL: 20 validation "
+            "cells, seeds 42-45); they are not official held-out results."
         ),
+        "model_selection_sources": [
+            SOURCE_SL_METRICS.relative_to(PROJECT_ROOT).as_posix(),
+            SOURCE_SL_POSTFREEZE.relative_to(PROJECT_ROOT).as_posix(),
+            SOURCE_SL_BLEND.relative_to(PROJECT_ROOT).as_posix(),
+            SOURCE_SL_BOOTSTRAP.relative_to(PROJECT_ROOT).as_posix(),
+            (SOURCE_RL_VALIDATION / "final_summary.csv").relative_to(PROJECT_ROOT).as_posix(),
+            (SOURCE_RL_VALIDATION / "final_paired.csv").relative_to(PROJECT_ROOT).as_posix(),
+            SOURCE_RL_BY_SCENARIO.relative_to(PROJECT_ROOT).as_posix(),
+            *(
+                (SOURCE_RL_VALIDATION / "paired" / directory).relative_to(PROJECT_ROOT).as_posix()
+                for directory in RL_PAIRED_DIRS
+            ),
+        ],
         "files": files,
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--selection-only",
+        action="store_true",
+        help=(
+            "Only refresh demo/assets/model_selection/ from frozen validation "
+            "outputs and rewrite the manifest; leave every other frozen asset "
+            "byte-identical."
+        ),
+    )
+    args = parser.parse_args(argv)
+    if args.selection_only:
+        _build_model_selection()
+        _write_manifest()
+        print(f"Wrote model-selection snapshots under {MODEL_SELECTION_DIR}")
+        return 0
     if not SOURCE_RESULTS.is_dir():
         raise SystemExit(f"Missing final results directory: {SOURCE_RESULTS}")
     _copy_results()
     _copy_checkpoints()
     _build_forecast()
+    _build_model_selection()
     _write_manifest()
     print(f"Wrote demo assets under {ASSETS_DIR}")
     return 0

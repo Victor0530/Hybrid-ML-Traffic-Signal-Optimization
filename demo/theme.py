@@ -1,8 +1,14 @@
-"""Visual system for the Streamlit demo."""
+"""Visual system for the Streamlit demo.
+
+Typography is scaled up ~20% with targeted selectors (body copy, lede, cards,
+metrics, tables, buttons, small text) rather than a naive global zoom, and h1
+stays clamped so the title never overflows a 390 px viewport.
+"""
 
 from __future__ import annotations
 
 import html
+from typing import Any, Sequence
 
 import streamlit as st
 
@@ -65,19 +71,42 @@ h1, h2, h3, h4 {{
   color: var(--text);
 }}
 
-h1 {{
-  font-size: clamp(2rem, 3.1vw, 3.25rem);
-  line-height: 1.05;
+/* h1 grows modestly and stays clamped; break-word keeps long titles inside
+   a 390 px viewport. The .page-head prefix outranks Streamlit's own heading
+   rule so the mobile size actually applies. */
+.stApp .page-head h1 {{
+  font-size: clamp(2.05rem, 3.6vw, 3.6rem);
+  line-height: 1.08;
   margin: 0 0 0.7rem 0;
+  overflow-wrap: break-word;
 }}
 
 h2 {{
-  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-size: clamp(1.55rem, 2.3vw, 2.1rem);
   margin-top: 1.2rem;
+}}
+
+h3 {{
+  font-size: 1.5rem;
+}}
+
+h4 {{
+  font-size: 1.2rem;
 }}
 
 p, li, label, [data-testid="stMarkdownContainer"] {{
   color: var(--text);
+}}
+
+/* Body copy +20% (16px -> 19.2px). */
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li {{
+  font-size: 1.2rem;
+  line-height: 1.6;
+}}
+
+[data-testid="stMarkdownContainer"] h3 {{
+  font-size: 1.5rem;
 }}
 
 a {{
@@ -88,9 +117,21 @@ code, .mono, [data-testid="stMetricValue"] {{
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }}
 
+/* Centred page head: title first, the 3D signal directly below it. */
+.page-head {{
+  text-align: center;
+  max-width: 920px;
+  margin: 0 auto;
+}}
+
+.page-head .lede {{
+  margin-left: auto;
+  margin-right: auto;
+}}
+
 .eyebrow {{
   color: var(--accent);
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -99,13 +140,29 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 .lede {{
   color: var(--muted);
-  font-size: 1.02rem;
-  line-height: 1.65;
+  font-size: 1.22rem;
+  line-height: 1.6;
   max-width: 70ch;
 }}
 
 .hero {{
   padding: 0.35rem 0 0.9rem 0;
+}}
+
+/* One signal, one size, every view: centred with a sensible max width. */
+.st-key-signal_wrap {{
+  max-width: 660px;
+  margin: 0.6rem auto 0 auto;
+  background:
+    radial-gradient(400px 260px at 50% 12%, rgba(34, 211, 238, 0.09), transparent 65%),
+    linear-gradient(160deg, #101823 0%, #0b1119 100%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+}}
+
+.st-key-signal_wrap iframe {{
+  display: block;
 }}
 
 .signal-frame {{
@@ -118,12 +175,23 @@ code, .mono, [data-testid="stMetricValue"] {{
   position: relative;
 }}
 
-.signal-frame::after {{
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent 70%, rgba(10, 14, 20, 0.7));
+/* Accessible fallback navigation: only rendered when the 3D component is
+   unavailable, deliberately small so it never competes with the signal. */
+.st-key-fallback_nav {{
+  max-width: 660px;
+  margin: 0.6rem auto 0 auto;
+}}
+
+.st-key-fallback_nav [data-testid="stHorizontalBlock"] {{
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}}
+
+.st-key-fallback_nav button {{
+  font-size: 0.95rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
 }}
 
 .kpi-grid {{
@@ -142,7 +210,7 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 .kpi-value {{
   font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 1.45rem;
+  font-size: 1.74rem;
   font-weight: 600;
   letter-spacing: -0.04em;
   color: var(--text);
@@ -150,14 +218,14 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 .kpi-label {{
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.91rem;
   line-height: 1.35;
   margin-top: 0.22rem;
 }}
 
 .kpi-note {{
   color: var(--green);
-  font-size: 0.7rem;
+  font-size: 0.84rem;
   margin-top: 0.3rem;
 }}
 
@@ -174,14 +242,14 @@ code, .mono, [data-testid="stMetricValue"] {{
   background: rgba(18, 25, 35, 0.85);
   border-radius: 8px;
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: 0.89rem;
   padding: 0.38rem 0.55rem;
   white-space: nowrap;
 }}
 
 .arch-arrow {{
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 1.02rem;
 }}
 
 .panel {{
@@ -191,12 +259,17 @@ code, .mono, [data-testid="stMetricValue"] {{
   padding: 1rem 1.1rem;
 }}
 
+/* A flex-column panel would otherwise stretch the inline badge to full width. */
+.panel > .badge {{
+  align-self: flex-start;
+}}
+
 .badge {{
   display: inline-block;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.79rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   padding: 0.24rem 0.55rem;
@@ -218,7 +291,7 @@ code, .mono, [data-testid="stMetricValue"] {{
   background: rgba(34, 211, 238, 0.055);
   border-radius: 0 8px 8px 0;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 1.03rem;
   line-height: 1.55;
   margin: 0.8rem 0;
   padding: 0.7rem 0.9rem;
@@ -229,6 +302,8 @@ code, .mono, [data-testid="stMetricValue"] {{
   background: rgba(245, 166, 35, 0.06);
   border-radius: 12px;
   color: var(--text);
+  font-size: 1.08rem;
+  line-height: 1.6;
   padding: 1rem 1.1rem;
 }}
 
@@ -242,7 +317,7 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 .small {{
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   line-height: 1.55;
 }}
 
@@ -262,7 +337,7 @@ code, .mono, [data-testid="stMetricValue"] {{
 .footer {{
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   margin-top: 2.2rem;
   padding-top: 1rem;
 }}
@@ -277,11 +352,16 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 [data-testid="stMetricLabel"] {{
   color: var(--muted);
+  font-size: 1.05rem;
 }}
 
 [data-testid="stMetricValue"] {{
   color: var(--text);
-  font-size: 1.35rem;
+  font-size: 1.62rem;
+}}
+
+[data-testid="stMetricDelta"] {{
+  font-size: 1.05rem;
 }}
 
 .stButton > button, .stDownloadButton > button {{
@@ -290,6 +370,8 @@ code, .mono, [data-testid="stMetricValue"] {{
   color: var(--text);
   border-radius: 8px;
   font-weight: 600;
+  font-size: 1.05rem;
+  padding: 0.5rem 1rem;
 }}
 
 .stButton > button:hover, .stDownloadButton > button:hover {{
@@ -309,6 +391,65 @@ code, .mono, [data-testid="stMetricValue"] {{
   color: #07120d;
 }}
 
+/* Streamlit 1.68 renders primary buttons with this test id, and its own theme
+   rule has higher specificity; override it so the lab's green is used. */
+[data-testid="stBaseButton-primary"] {{
+  background: var(--green) !important;
+  border-color: var(--green) !important;
+}}
+
+[data-testid="stBaseButton-primary"]:hover {{
+  background: #59e49b !important;
+  border-color: #59e49b !important;
+}}
+
+[data-testid="stBaseButton-primary"] p,
+[data-testid="stBaseButton-primary"] span,
+[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] {{
+  color: #07120d !important;
+  -webkit-text-fill-color: #07120d !important;
+}}
+
+/* Match the app accent on tabs and segmented controls (Streamlit's default
+   primary is red, which would read as the Results state everywhere). */
+[data-baseweb="tab-highlight"] {{
+  background-color: var(--green) !important;
+}}
+
+[data-baseweb="tab"][aria-selected="true"] {{
+  color: var(--text) !important;
+}}
+
+[data-testid="stTab"][aria-selected="true"],
+[data-testid="stTab"][data-selected="true"] {{
+  border-bottom-color: var(--green) !important;
+}}
+
+[data-testid="stTab"] .react-aria-SelectionIndicator {{
+  background-color: var(--green) !important;
+}}
+
+/* React-Aria segmented control (metric selector). */
+[data-testid="stButtonGroup"] button[data-selected="true"] {{
+  border-color: rgba(43, 213, 118, 0.55) !important;
+  background: rgba(43, 213, 118, 0.12) !important;
+}}
+
+[data-testid="stButtonGroup"] button[data-selected="true"] p {{
+  color: var(--green) !important;
+}}
+
+.stButton > button:disabled {{
+  opacity: 0.45;
+}}
+
+/* Live-run action buttons are deliberately larger than the default. */
+.st-key-live_actions button {{
+  font-size: 1.2rem;
+  padding: 0.8rem 1.2rem;
+  border-radius: 10px;
+}}
+
 [data-testid="stDataFrame"] {{
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -321,12 +462,179 @@ code, .mono, [data-testid="stMetricValue"] {{
   background: rgba(18, 25, 35, 0.5);
 }}
 
+[data-testid="stExpander"] summary {{
+  font-size: 1.05rem;
+}}
+
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] p {{
+  font-size: 1.08rem;
+}}
+
 .stTextInput input, .stNumberInput input, .stSelectbox [data-baseweb="select"] {{
   background: rgba(18, 25, 35, 0.8);
 }}
 
+.stSelectbox label, .stMultiSelect label {{
+  font-size: 1.05rem;
+}}
+
+.stSelectbox [data-baseweb="select"] > div {{
+  font-size: 1.05rem;
+}}
+
+.stSelectbox input,
+.stSelectbox [role="combobox"] {{
+  font-size: 1.05rem;
+}}
+
+[role="listbox"] [role="option"],
+[data-baseweb="menu"] li {{
+  font-size: 1.05rem;
+}}
+
+[data-testid="stCaptionContainer"] {{
+  font-size: 0.94rem;
+}}
+
+[data-testid="stProgress"] > div > div {{
+  font-size: 0.94rem;
+}}
+
 hr {{
   border-color: var(--border);
+}}
+
+/* HTML data tables: +20% type versus the 14px canvas grid, full control over
+   the best-value highlight. */
+.table-scroll {{
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}}
+
+table.data-table {{
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}}
+
+table.data-table caption {{
+  caption-side: top;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.94rem;
+  padding: 0.5rem 0.75rem;
+}}
+
+table.data-table th {{
+  position: sticky;
+  top: 0;
+  background: #141d29;
+  color: var(--muted);
+  font-size: 0.91rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  z-index: 1;
+}}
+
+table.data-table td {{
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid rgba(30, 42, 56, 0.6);
+  color: var(--text);
+}}
+
+table.data-table tr:last-child td {{
+  border-bottom: none;
+}}
+
+table.data-table td.num, table.data-table th.num {{
+  font-family: "JetBrains Mono", Consolas, monospace;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}}
+
+table.data-table td.best {{
+  background: rgba(43, 213, 118, 0.10);
+  box-shadow: inset 0 0 0 1px rgba(43, 213, 118, 0.45);
+  font-weight: 600;
+}}
+
+.best-mark {{
+  color: var(--green);
+  margin-left: 0.3rem;
+}}
+
+.status-selected {{
+  color: var(--green);
+  font-weight: 600;
+}}
+
+table.data-table td.status-selected {{
+  color: var(--green) !important;
+  font-weight: 600;
+}}
+
+table.data-table td.status-muted {{
+  color: var(--muted) !important;
+}}
+
+.sr-only {{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}}
+
+/* Overview: three equal-height cards with bottom-aligned CTAs. */
+.st-key-overview_cards [data-testid="stHorizontalBlock"] {{
+  align-items: stretch;
+}}
+
+.st-key-overview_cards [data-testid="stColumn"] {{
+  display: flex;
+}}
+
+.st-key-overview_cards [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {{
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+}}
+
+.st-key-overview_cards [data-testid="stElementContainer"]:has(.panel) {{
+  flex: 1 1 auto;
+  display: flex;
+}}
+
+.st-key-overview_cards .panel {{
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}}
+
+.st-key-overview_cards .panel .small {{
+  flex: 1 1 auto;
+}}
+
+.st-key-overview_cards [data-testid="stButton"] {{
+  margin-top: 0.7rem;
+}}
+
+/* Live selectors: one row of four equal-width boxes. */
+.st-key-live_selectors [data-testid="stHorizontalBlock"] {{
+  align-items: flex-end;
 }}
 
 @media (max-width: 760px) {{
@@ -340,7 +648,37 @@ hr {{
   }}
 
   h1 {{
-    font-size: 2rem;
+    font-size: 2.05rem;
+  }}
+
+  .stApp .page-head h1 {{
+    font-size: 1.85rem !important;
+    line-height: 1.12;
+  }}
+
+  /* Stack the overview cards and wrap the live controls 2x2. */
+  .st-key-overview_cards [data-testid="stHorizontalBlock"] {{
+    flex-direction: column;
+  }}
+
+  .st-key-live_selectors [data-testid="stHorizontalBlock"],
+  .st-key-live_actions [data-testid="stHorizontalBlock"] {{
+    flex-wrap: wrap;
+  }}
+
+  .st-key-live_selectors [data-testid="stColumn"],
+  .st-key-live_actions [data-testid="stColumn"] {{
+    flex: 1 1 42%;
+    min-width: 42%;
+  }}
+
+  .st-key-paired_card [data-testid="stHorizontalBlock"] {{
+    flex-wrap: wrap;
+  }}
+
+  .st-key-paired_card [data-testid="stColumn"] {{
+    flex: 1 1 42%;
+    min-width: 42%;
   }}
 }}
 """
@@ -368,3 +706,57 @@ def kpi(value: str, label: str, note: str = "") -> str:
 def badge(text: str, kind: str = "") -> str:
     extra = f" badge-{kind}" if kind else ""
     return f'<span class="badge{extra}">{esc(text)}</span>'
+
+
+BEST_MARK = (
+    '<span class="best-mark" aria-hidden="true">★</span>'
+    '<span class="sr-only">(best value)</span>'
+)
+
+
+def html_table(
+    headers: Sequence[str],
+    rows: Sequence[Sequence[Any]],
+    *,
+    numeric_from: int = 1,
+    text_columns: Sequence[int] = (),
+    marks: dict[tuple[int, int], str] | None = None,
+    classes: dict[tuple[int, int], str] | None = None,
+    row_classes: dict[int, str] | None = None,
+    scroll: bool = False,
+) -> str:
+    """Render a styled HTML table; all cell text is escaped.
+
+    ``marks`` adds trusted inline HTML (e.g. the best-value star) to a cell;
+    ``classes`` adds CSS classes such as ``best``. ``numeric_from`` is the first
+    column index rendered right-aligned in the mono face; ``text_columns``
+    overrides individual columns (e.g. a Role or Source column) back to text.
+    """
+    marks = marks or {}
+    classes = classes or {}
+    row_classes = row_classes or {}
+    text_columns = set(text_columns)
+    parts = ['<table class="data-table">']
+    parts.append("<thead><tr>")
+    for index, header in enumerate(headers):
+        cls = ' class="num"' if index >= numeric_from and index not in text_columns else ""
+        parts.append(f"<th{cls}>{esc(header)}</th>")
+    parts.append("</tr></thead><tbody>")
+    for r, row in enumerate(rows):
+        row_cls = f' class="{esc(row_classes[r])}"' if r in row_classes else ""
+        parts.append(f"<tr{row_cls}>")
+        for c, cell in enumerate(row):
+            css = []
+            if c >= numeric_from and c not in text_columns:
+                css.append("num")
+            if (r, c) in classes:
+                css.append(classes[(r, c)])
+            cls = f' class="{" ".join(css)}"' if css else ""
+            mark = marks.get((r, c), "")
+            parts.append(f"<td{cls}>{esc(cell)}{mark}</td>")
+        parts.append("</tr>")
+    parts.append("</tbody></table>")
+    table = "".join(parts)
+    if scroll:
+        return f'<div class="table-scroll">{table}</div>'
+    return table

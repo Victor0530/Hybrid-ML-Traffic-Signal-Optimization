@@ -1,4 +1,9 @@
-"""Forecast view: a frozen XGBoost/F4 prediction and its feature row."""
+"""Forecast view: the selected XGBoost/F4 predictor's frozen test diagnostic.
+
+This page judges the SL predictor on the held-out test split. It is not a
+comparison of all SL candidates (their validation-only numbers live in a
+collapsible table) and not a controller evaluation (Results owns that).
+"""
 
 from __future__ import annotations
 
@@ -9,8 +14,13 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from demo.config import FORECAST_FEATURES_PATH, FORECAST_PREDICTIONS_PATH
-from demo.data import load_feature_sample, load_forecast_metrics, load_forecast_predictions
-from demo.theme import badge
+from demo.data import (
+    load_feature_sample,
+    load_forecast_metrics,
+    load_forecast_predictions,
+    load_sl_selection,
+)
+from demo.theme import badge, html_table
 
 
 META_COLUMNS = {
@@ -21,6 +31,26 @@ META_COLUMNS = {
     "direction",
     "actual",
     "prediction",
+}
+
+SL_MODEL_LABELS = {
+    "xgboost": "XGBoost",
+    "hist_gradient_boosting": "HistGradientBoosting",
+    "ridge": "Ridge",
+    "random_forest": "Random Forest",
+    "decision_tree": "Decision Tree",
+    "persistence": "Persistence",
+    "knn": "KNN",
+    "mlp": "MLP",
+    "blend_hgb_xgb": "HGB + XGB blend",
+    "blend_hgb_xgb_weighted": "HGB + XGB blend",
+}
+
+SL_STATUS_LABELS = {
+    "selected": "Selected",
+    "validation_only": "Validation-only",
+    "postfreeze_validation_only": "Post-freeze check (validation-only)",
+    "blend_not_selected": "Blend — not selected",
 }
 
 
@@ -51,17 +81,7 @@ def _feature_groups(columns: Iterable[str]) -> dict[str, list[str]]:
     return {name: values for name, values in groups.items() if values}
 
 
-def _feature_table(row: pd.Series, columns: list[str], group: str) -> pd.DataFrame:
-    return pd.DataFrame(
-        {
-            "Feature": columns,
-            "Value": [f"{float(row[column]):.4f}" for column in columns],
-            "Group": group,
-        }
-    )
-
-
-def _scatter(predictions: pd.DataFrame, selected: pd.Series) -> go.Figure:
+def _scatter(predictions: pd.DataFrame, selected: pd.Series | None) -> go.Figure:
     actual = predictions["actual"].to_numpy()
     predicted = predictions["prediction"].to_numpy()
     limit = max(float(actual.max()), float(predicted.max()), 1.0) * 1.03
@@ -86,25 +106,27 @@ def _scatter(predictions: pd.DataFrame, selected: pd.Series) -> go.Figure:
             hoverinfo="skip",
         )
     )
-    figure.add_trace(
-        go.Scatter(
-            x=[float(selected["actual"])],
-            y=[float(selected["prediction"])],
-            mode="markers",
-            marker={"size": 12, "color": "#F5A623", "line": {"color": "#0A0E14", "width": 2}},
-            name="selected sample",
-            hovertemplate="actual %{x:.0f}<br>predicted %{y:.1f}<extra></extra>",
+    if selected is not None:
+        figure.add_trace(
+            go.Scatter(
+                x=[float(selected["actual"])],
+                y=[float(selected["prediction"])],
+                mode="markers",
+                marker={"size": 12, "color": "#F5A623", "line": {"color": "#0A0E14", "width": 2}},
+                name="selected sample",
+                hovertemplate="actual %{x:.0f}<br>predicted %{y:.1f}<extra></extra>",
+            )
         )
-    )
     figure.update_layout(
         height=380,
         margin={"l": 10, "r": 10, "t": 10, "b": 10},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(10,14,20,0)",
-        font={"color": "#E6EDF3"},
+        font={"color": "#E6EDF3", "size": 14},
         legend={"orientation": "h", "y": 1.02, "x": 0},
         xaxis_title="Actual vehicle count (300 s ahead)",
         yaxis_title="Predicted count",
+        uirevision="forecast-scatter",
     )
     figure.update_xaxes(gridcolor="rgba(139,152,165,0.10)", range=[0, limit])
     figure.update_yaxes(gridcolor="rgba(139,152,165,0.10)", range=[0, limit])
@@ -127,14 +149,139 @@ def _histogram(predictions: pd.DataFrame) -> go.Figure:
         margin={"l": 10, "r": 10, "t": 10, "b": 10},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(10,14,20,0)",
-        font={"color": "#E6EDF3"},
+        font={"color": "#E6EDF3", "size": 14},
         bargap=0.05,
         xaxis_title="Signed error (predicted − actual)",
         yaxis_title="Rows",
+        uirevision="forecast-histogram",
     )
     figure.update_xaxes(gridcolor="rgba(139,152,165,0.10)")
     figure.update_yaxes(gridcolor="rgba(139,152,165,0.10)")
     return figure
+
+
+def _row_key(row: pd.Series) -> str:
+    return f'{row["run_id"]}|{int(row["simulation_time"])}|{row["direction"]}'
+
+
+def _row_label(row: pd.Series) -> str:
+    return (
+        f'{row["run_id"]} · t={float(row["simulation_time"]):.0f}s · {row["direction"]} · '
+        f'actual {float(row["actual"]):.0f} → predicted {float(row["prediction"]):.1f}'
+    )
+
+
+def _sample_picker(sample: pd.DataFrame) -> pd.Series | None:
+    """Filter by scenario / seed / approach, then pick one of the 120 rows."""
+    f1, f2, f3 = st.columns(3)
+    scenarios = ["All"] + sorted(sample["scenario"].unique().tolist())
+    seeds = ["All"] + sorted(int(seed) for seed in sample["seed"].unique())
+    approaches = ["All"] + sorted(sample["direction"].unique().tolist())
+    scenario_filter = f1.selectbox("Filter: scenario", scenarios, key="forecast_filter_scenario")
+    seed_filter = f2.selectbox("Filter: seed", seeds, key="forecast_filter_seed")
+    approach_filter = f3.selectbox("Filter: approach", approaches, key="forecast_filter_approach")
+
+    filtered = sample
+    if scenario_filter != "All":
+        filtered = filtered.loc[filtered["scenario"] == scenario_filter]
+    if seed_filter != "All":
+        filtered = filtered.loc[filtered["seed"] == int(seed_filter)]
+    if approach_filter != "All":
+        filtered = filtered.loc[filtered["direction"] == approach_filter]
+
+    if filtered.empty:
+        st.selectbox(
+            "Sample row",
+            options=["No rows match these filters"],
+            disabled=True,
+            key="forecast_sample",
+        )
+        st.info("No sample rows match all three filters — widen one of them.")
+        return None
+
+    keys = [_row_key(row) for _, row in filtered.iterrows()]
+    labels = {_row_key(row): _row_label(row) for _, row in filtered.iterrows()}
+    representative = filtered[
+        (filtered["actual"] >= 10)
+        & ((filtered["prediction"] - filtered["actual"]).abs() <= 4)
+    ]
+    if len(representative):
+        # Prefer a medium-scenario row with the smallest error for the default
+        # view; the picker still contains every filtered row.
+        representative = representative.assign(
+            _medium=(representative["scenario"] != "medium").astype(int),
+            _error=(representative["prediction"] - representative["actual"]).abs(),
+        ).sort_values(["_medium", "_error"], kind="stable")
+    default_key = (
+        _row_key(representative.iloc[0]) if len(representative) else keys[0]
+    )
+    selected_key = st.selectbox(
+        "Sample row",
+        options=keys,
+        index=keys.index(default_key),
+        format_func=lambda key: labels.get(key, key),
+        key="forecast_sample",
+    )
+    match = filtered.loc[[_row_key(row) == selected_key for _, row in filtered.iterrows()]]
+    return match.iloc[0] if len(match) else filtered.iloc[0]
+
+
+def _sl_selection_table() -> None:
+    selection = load_sl_selection()
+    selection = selection.sort_values(
+        by=["status", "val_mae"],
+        key=lambda column: column.map(lambda value: value != "selected")
+        if column.name == "status"
+        else column,
+    )
+    rows = []
+    classes: dict[tuple[int, int], str] = {}
+    for index, (_, record) in enumerate(selection.iterrows()):
+        label = SL_MODEL_LABELS.get(str(record["model"]), str(record["model"]))
+        variant = str(record["variant"])
+        status = str(record["status"])
+        rows.append(
+            [
+                f"{label} · {variant}",
+                f'{float(record["val_mae"]):.4f}',
+                f'{float(record["val_rmse"]):.4f}',
+                f'{float(record["val_r2"]):.4f}',
+                SL_STATUS_LABELS.get(status, status),
+            ]
+        )
+        if status == "selected":
+            classes[(index, 4)] = "status-selected"
+        elif status != "validation_only":
+            classes[(index, 4)] = "status-muted"
+    st.markdown(
+        html_table(
+            ["Model (F4 features)", "Val MAE", "Val RMSE", "Val R²", "Role"],
+            rows,
+            numeric_from=1,
+            text_columns=(4,),
+            classes=classes,
+            scroll=True,
+        ),
+        unsafe_allow_html=True,
+    )
+    weighted = selection.loc[selection["model"] == "blend_hgb_xgb_weighted"]
+    if len(weighted):
+        record = weighted.iloc[0]
+        st.caption(
+            f'The 0.3/0.7 HGB+XGB blend reached a slightly lower validation MAE '
+            f'({float(record["val_mae"]):.4f}), but its paired MAE difference versus '
+            f'XGBoost was {float(record["paired_mae_diff_vs_selected"]):+.4f} '
+            f'(95% CI {float(record["paired_ci_low"]):+.4f} to '
+            f'{float(record["paired_ci_high"]):+.4f}), so the simpler single model '
+            "was kept."
+        )
+    st.caption(
+        "Validation split only (9,600 rows, seeds 42–45). Frozen from "
+        "`results/sl/metrics/F4/summary.csv`, the post-freeze KNN/MLP checks and "
+        "the blend bootstrap via `python -m demo.build_assets`; nothing is refit "
+        "here. KNN and MLP were checked after the selection freeze and were never "
+        "candidates for the final model."
+    )
 
 
 def render() -> None:
@@ -153,41 +300,66 @@ def render() -> None:
     st.markdown(
         f"{badge('frozen test split', 'replay')} "
         '<span class="small">XGBoost / F4, 41 features, 300 s horizon at 5 s '
-        "sampling. Predictions are generated once from the frozen model; this "
+        "sampling. Predictions were generated once from the frozen model; this "
         "page does no fitting.</span>",
         unsafe_allow_html=True,
     )
 
-    options = list(range(len(sample)))
-    representative = sample[
-        (sample["actual"] >= 10)
-        & ((sample["prediction"] - sample["actual"]).abs() <= 4)
-    ]
-    default_index = int(representative.index[0]) if len(representative) else 0
-    selected_index = st.selectbox(
-        "Held-out sample",
-        options=options,
-        index=default_index,
-        format_func=lambda index: (
-            f"{sample.iloc[index]['run_id']} · t={sample.iloc[index]['simulation_time']:.0f}s "
-            f"· {sample.iloc[index]['direction']}"
-        ),
-        key="forecast_sample",
+    st.markdown(
+        '<div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
+        '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
+        "<strong>What this is</strong></div>"
+        '<div class="small">The selected XGBoost/F4 predictor’s diagnostic on the '
+        "frozen SL test split: 4,800 rows (seeds 42–45, t = 3005–3300 s), scored "
+        "once after model selection. It answers one question: how good is the "
+        "demand forecast that feeds the hybrid controller?</div></div>"
+        '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
+        "<strong>What this is not</strong></div>"
+        '<div class="small">Not a comparison of all SL candidates — only the '
+        "selected model was ever scored on the test split; the other candidates’ "
+        "validation numbers are in the collapsible table below. And not a "
+        "controller evaluation: no signal acts on these predictions here. "
+        "Controller outcomes on the reserved held-out seeds (6000–6003) are in "
+        "Results.</div></div>"
+        "</div>",
+        unsafe_allow_html=True,
     )
-    selected = sample.iloc[int(selected_index)]
-    actual = float(selected["actual"])
-    predicted = float(selected["prediction"])
-    error = predicted - actual
+    st.markdown(
+        '<div class="note"><strong>Why only the selected model is on this path:</strong> '
+        "model selection was frozen on validation before the single test "
+        "evaluation. Scoring the other candidates on the test split would leak "
+        "test data into selection, so their test numbers do not exist and are "
+        "not shown. Forecast judges the predictor; Results judges the "
+        "controllers — two different evaluations, never pooled.</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("### Pick a held-out sample")
+    st.caption(
+        "Filter the 120-row feature sample by scenario, seed and approach, then "
+        "choose the exact row. The scatter and histogram below always show the "
+        "full 4,800-row test split."
+    )
+    selected = _sample_picker(sample)
 
     metric_cols = st.columns(4)
-    metric_cols[0].metric("Actual count", f"{actual:.0f} veh")
-    metric_cols[1].metric("Predicted count", f"{predicted:.1f} veh")
-    metric_cols[2].metric("Signed error", f"{error:+.1f} veh")
-    metric_cols[3].metric(
-        "Abs error",
-        f"{abs(error):.1f} veh",
-        help="The selected row's absolute error; the model card shows the full-split MAE.",
-    )
+    if selected is not None:
+        actual = float(selected["actual"])
+        predicted = float(selected["prediction"])
+        error = predicted - actual
+        metric_cols[0].metric("Actual count", f"{actual:.0f} veh")
+        metric_cols[1].metric("Predicted count", f"{predicted:.1f} veh")
+        metric_cols[2].metric("Signed error", f"{error:+.1f} veh")
+        metric_cols[3].metric(
+            "Abs error",
+            f"{abs(error):.1f} veh",
+            help="The selected row's absolute error; the model card shows the full-split MAE.",
+        )
+    else:
+        for col, label in zip(
+            metric_cols, ["Actual count", "Predicted count", "Signed error", "Abs error"]
+        ):
+            col.metric(label, "—")
 
     left, right = st.columns([1.15, 1])
     with left:
@@ -228,15 +400,36 @@ def render() -> None:
         "The hybrid controller builds this same F4 frame from a rolling 300 s "
         "observation history, then asks the frozen predictor for four approach counts."
     )
-    groups = _feature_groups(feature_columns)
-    tabs = st.tabs(list(groups))
-    for tab, (group, columns) in zip(tabs, groups.items()):
-        with tab:
-            st.dataframe(
-                _feature_table(selected, columns, group),
-                hide_index=True,
-                width="stretch",
-            )
+    if selected is not None:
+        groups = _feature_groups(feature_columns)
+        tabs = st.tabs(list(groups))
+        for tab, (group, columns) in zip(tabs, groups.items()):
+            with tab:
+                rows = [
+                    [column, f"{float(selected[column]):.4f}", group]
+                    for column in columns
+                ]
+                st.markdown(
+                    html_table(
+                        ["Feature", "Value", "Group"],
+                        rows,
+                        numeric_from=1,
+                        text_columns=(2,),
+                        scroll=True,
+                    ),
+                    unsafe_allow_html=True,
+                )
+    else:
+        st.caption("Select a sample row to inspect its features.")
+
+    with st.expander("SL model selection — all candidates (validation only)"):
+        st.markdown(
+            "Every SL candidate was compared on the **validation** split before "
+            "the freeze. XGBoost/F4 (tuned) was selected; all other rows are "
+            "validation-only evidence, not finalists. Only the selected model "
+            "was then scored once on the test split shown above."
+        )
+        _sl_selection_table()
 
     st.markdown(
         '<div class="note"><strong>How the hybrid uses this:</strong> the four '

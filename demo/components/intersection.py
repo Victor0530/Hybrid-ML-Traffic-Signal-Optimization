@@ -1,7 +1,14 @@
-"""Top-down 2.5D intersection plot built from the SUMO network."""
+"""Top-down 2.5D intersection plot built from the SUMO network.
+
+``build_intersection_figure`` is the Plotly fallback used when the committed
+intersection player component is unavailable; the normal path renders frames
+through ``demo.components.intersection_view`` (2D canvas, no WebGL churn).
+"""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from functools import lru_cache
 from typing import Any
 
@@ -167,3 +174,46 @@ def build_intersection_figure(
 
 def phase_label(phase: int) -> str:
     return PHASE_LABELS.get(int(phase), f"Phase {int(phase)}")
+
+
+def slim_frame(frame: dict[str, Any]) -> dict[str, Any]:
+    """Compact per-second frame for the player component and session storage.
+
+    Keeps exactly what the canvas and the live cards need; coordinates are
+    rounded so a 300-frame replay stays small enough to ship as one argument.
+    """
+    vehicles = [
+        {
+            "id": str(vehicle.get("id", "")),
+            "x": round(float(vehicle.get("x", 0.0)), 2),
+            "y": round(float(vehicle.get("y", 0.0)), 2),
+            "edge": str(vehicle.get("edge", "")),
+        }
+        for vehicle in (frame.get("vehicles") or [])
+    ]
+    return {
+        "t": float(frame.get("t", 0.0)),
+        "phase": int(frame.get("phase", 0)),
+        "queues": [round(float(value), 1) for value in (frame.get("queues") or [])],
+        "waiting": [round(float(value), 1) for value in (frame.get("waiting") or [])],
+        "arrived_total": int(frame.get("arrived_total", 0)),
+        "vehicles": vehicles,
+    }
+
+
+@lru_cache(maxsize=1)
+def lanes_payload() -> tuple[list[dict[str, Any]], str]:
+    """JSON-ready lane geometry plus a stable cache key for the component."""
+    lanes, _bounds = network_lanes()
+    payload = [
+        {
+            "edge": lane["edge"],
+            "approach": lane["approach"],
+            "incoming": bool(lane["incoming"]),
+            "shape": [[float(x), float(y)] for x, y in lane["shape"]],
+            "width": float(lane["width"]),
+        }
+        for lane in lanes
+    ]
+    key = hashlib.sha1(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    return payload, key

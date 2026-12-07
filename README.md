@@ -317,7 +317,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── record_replays.py     # gzipped no-SUMO replay recordings
 │   └── assets/               # committed curated demo inputs
 │
-├── tests/                    # 270 tests (261 hermetic + 9 integration)
+├── tests/                    # 302 tests (293 hermetic + 9 integration)
 └── docs/
     ├── final_report.md       # technical report / long-form analysis
     ├── reproduction.md       # setup, data preparation, training and evaluation
@@ -412,14 +412,18 @@ It has four views:
 - **Live run** — fixed, actuated, RL-only or hybrid on a fresh demo seed, with a
   2.5D intersection drawn from SUMO lane geometry and live queue/waiting metrics.
 - **Forecast** — a frozen XGBoost/F4 300 s-ahead prediction and the exact feature
-  row the hybrid controller receives.
-- **Results** — the official held-out table, paired bootstrap intervals and the
-  negative hybrid result.
+  row the hybrid controller receives, with a collapsible validation-only SL
+  candidate table.
+- **Results** — the official held-out table, paired bootstrap intervals, the
+  negative hybrid result, best-value highlighting and a collapsible RL
+  model-selection table.
 - **Overview** — the project question and navigation.
 
 The 3D traffic signal is the navigation: green → Live run, amber → Forecast,
-red → Results, pole → Overview. A native segmented control is always available
-as the keyboard/accessibility fallback.
+red → Results, pole → Overview. It sits centred under the page title at one
+fixed size on every view; keyboard shortcuts `1` / `2` / `3` / `0` mirror the
+lenses and pole. If the custom component is unavailable, small text links
+appear in its place instead of a permanent second navigation bar.
 
 Live and replay episodes use seeds **9001–9004** only; the reserved held-out
 seeds **6000–6003** are rejected in code. Demo runs are illustrative and are

@@ -21,6 +21,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from demo.components.signal_nav import SIGNAL_NAV_AVAILABLE, signal_nav
 from demo.config import (
     REPO_URL,
+    SIGNAL_COMPACT,
+    SIGNAL_HEIGHT,
     VIEWS,
     VIEW_LABELS,
     results_ready,
@@ -32,6 +34,8 @@ from demo.views import forecast, live, overview, results
 PAGE_TITLE = "Adaptive Signal Lab"
 PAGE_ICON = "🚦"
 
+SIGNAL_CONSUMED_KEY = "demo_signal_consumed"
+
 HEADERS = {
     "overview": (
         "Adaptive traffic signal lab",
@@ -42,85 +46,85 @@ HEADERS = {
     "live": (
         "Live run",
         "Watch a controller choose phases",
-        "Four controllers, one intersection, fresh demo seeds. The 2.5D view is "
-        "drawn from SUMO lane geometry and updates while the episode runs.",
+        "Pick a controller, scenario, seed and duration, then run one fresh demo "
+        "episode. The intersection and its queue, waiting, throughput and clock "
+        "cards update about once per second while SUMO runs.",
     ),
     "forecast": (
         "Forecast",
-        "What the SL model sees",
-        "XGBoost/F4 predicts each approach count 300 seconds ahead. The hybrid "
-        "controller receives those four numbers; RL-only does not.",
+        "How good is the SL predictor?",
+        "A frozen test-set diagnostic of the selected XGBoost/F4 model: predicted "
+        "versus actual 300 s-ahead counts. This page judges the predictor, not the "
+        "controllers — controller outcomes on reserved seeds live in Results.",
     ),
     "results": (
         "Official evaluation",
         "The held-out result",
-        "All three adaptive controllers beat fixed time. The hybrid did not beat "
-        "RL-only overall, so the research question is answered negatively.",
+        "Controller outcomes on the reserved held-out seeds: all three adaptive "
+        "controllers beat fixed time, but the hybrid did not beat RL-only overall. "
+        "Predictor quality on the frozen SL test split is a separate question, "
+        "answered in Forecast.",
     ),
 }
 
 
-def _fallback_signal() -> None:
-    st.markdown(
-        '<div class="signal-frame" style="padding:1.4rem;text-align:center;">'
-        '<div style="font-size:0.68rem;letter-spacing:0.18em;color:#8B98A5;'
-        'text-transform:uppercase;margin-bottom:0.8rem;">signal navigation</div>'
-        '<div style="display:flex;justify-content:center;gap:0.9rem;">'
-        '<span style="width:38px;height:38px;border-radius:50%;background:#2BD576;'
-        'box-shadow:0 0 24px rgba(43,213,118,0.55);"></span>'
-        '<span style="width:38px;height:38px;border-radius:50%;background:#4a3a1b;'
-        'border:1px solid #2a3441;"></span>'
-        '<span style="width:38px;height:38px;border-radius:50%;background:#4a2022;'
-        'border:1px solid #2a3441;"></span>'
-        "</div>"
-        '<div class="small" style="margin-top:0.9rem;">3D component not built; '
-        "use the view control.</div></div>",
-        unsafe_allow_html=True,
-    )
+def _fallback_nav(view: str) -> None:
+    """Small text links, rendered only when the 3D component is unavailable.
+
+    When the component exists but WebGL fails, the component shows its own
+    in-frame fallback buttons instead; this path covers a missing/broken build.
+    """
+    with st.container(key="fallback_nav"):
+        st.markdown(
+            '<div class="small" style="text-align:center;margin-bottom:0.4rem;">'
+            "3D signal unavailable — navigate with these links:</div>",
+            unsafe_allow_html=True,
+        )
+        cols = st.columns(len(VIEWS))
+        for col, key in zip(cols, VIEWS):
+            with col:
+                label = VIEW_LABELS[key] + (" •" if key == view else "")
+                if st.button(label, key=f"fallback_nav_{key}", width="stretch"):
+                    if key != view:
+                        set_view(key)
+                        st.rerun()
 
 
 def _signal(view: str) -> None:
-    height = 400 if view == "overview" else 245
-    # The per-view key consumes each component value once. A stable key would
-    # keep returning the last clicked view and override the native control.
-    selected = signal_nav(
-        active=view,
-        compact=view != "overview",
-        height=height,
-        key=f"signal_nav_{view}",
-    )
-    if selected in VIEWS and selected != view:
-        set_view(str(selected))
-        st.rerun()
-    if not SIGNAL_NAV_AVAILABLE:
-        _fallback_signal()
+    """One persistent signal, identical size on every view.
+
+    A stable component key keeps the same iframe (and WebGL context) alive
+    across navigation and live-run updates. The returned value is consumed
+    once: a stale click value must never override button-driven navigation.
+    """
+    with st.container(key="signal_wrap"):
+        selected = signal_nav(
+            active=view,
+            compact=SIGNAL_COMPACT,
+            height=SIGNAL_HEIGHT,
+            key="signal_nav",
+        )
+    consumed = st.session_state.get(SIGNAL_CONSUMED_KEY)
+    if selected in VIEWS and selected != consumed:
+        st.session_state[SIGNAL_CONSUMED_KEY] = selected
+        if selected != view:
+            set_view(str(selected))
+            st.rerun()
 
 
 def _header(view: str) -> None:
     eyebrow, title, lede = HEADERS[view]
-    st.markdown(f'<div class="eyebrow">{eyebrow}</div>', unsafe_allow_html=True)
-    st.markdown(f"<h1>{title}</h1>", unsafe_allow_html=True)
-    st.markdown(f'<div class="lede">{lede}</div>', unsafe_allow_html=True)
     st.markdown(
+        f'<div class="page-head">'
+        f'<div class="eyebrow">{eyebrow}</div>'
+        f"<h1>{title}</h1>"
+        f'<div class="lede">{lede}</div>'
         f'<div style="margin-top:0.7rem;">{badge("SUMO", "live")} '
         f'{badge("frozen model", "replay")} '
-        '<span class="small">live demo + recorded evidence</span></div>',
+        '<span class="small">live demo + recorded evidence</span></div>'
+        f"</div>",
         unsafe_allow_html=True,
     )
-
-
-def _navigation(view: str) -> None:
-    choice = st.segmented_control(
-        "Navigate",
-        options=list(VIEWS),
-        default=view,
-        format_func=lambda key: VIEW_LABELS[key],
-        label_visibility="collapsed",
-        key=f"nav_{view}",
-    )
-    if choice is not None and choice != view:
-        set_view(choice)
-        st.rerun()
 
 
 def _footer() -> None:
@@ -147,12 +151,11 @@ def main() -> None:
     ensure_state()
     view = get_view()
 
-    signal_col, header_col = st.columns([0.38, 0.62], gap="large")
-    with signal_col:
+    _header(view)
+    if SIGNAL_NAV_AVAILABLE:
         _signal(view)
-    with header_col:
-        _header(view)
-        _navigation(view)
+    else:
+        _fallback_nav(view)
 
     st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
 

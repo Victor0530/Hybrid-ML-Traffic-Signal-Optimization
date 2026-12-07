@@ -1,4 +1,9 @@
-"""Official held-out results and the paired comparison."""
+"""Official held-out results, the paired comparison and the RL selection trail.
+
+Results answers "what did the controllers do on the reserved held-out seeds?".
+Predictor quality on the frozen SL test split is a different question and lives
+in the Forecast view; the two evaluations are never pooled.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ import streamlit as st
 from demo.config import (
     CONTROLLER_ORDER,
     CONTROLLERS,
+    METRIC_DIRECTION,
     METRIC_LABELS,
     METRIC_UNITS,
     PAIRED_PATH,
@@ -16,13 +22,18 @@ from demo.config import (
     controller_color,
 )
 from demo.data import (
+    best_controllers,
     comparison_count,
     fmt_p,
     load_paired,
+    load_rl_selection,
     load_summary,
+    pair_lookup,
     paired_row,
+    rl_selection_paired_row,
+    rl_selection_scenario_value,
 )
-from demo.theme import badge
+from demo.theme import BEST_MARK, badge, html_table
 
 
 METRIC_CHOICES = {
@@ -32,22 +43,46 @@ METRIC_CHOICES = {
     "Throughput": "throughput_veh_per_h",
 }
 
+RL_LABELS = {
+    "dqn_s0": "DQN S0",
+    "dqn_s1": "DQN S1",
+    "double_dqn": "Double DQN (S1)",
+    "q_learning": "Tabular Q-Learning (S1)",
+    "fixed": "Fixed time",
+}
+RL_ORDER = ("dqn_s0", "dqn_s1", "double_dqn", "q_learning", "fixed")
+RL_ROLE = {
+    "dqn_s0": "Selected → RL-only",
+    "dqn_s1": "Validation-only",
+    "double_dqn": "Validation-only",
+    "q_learning": "Validation-only",
+    "fixed": "Reference",
+}
 
-def _summary_table(summary: pd.DataFrame) -> pd.DataFrame:
+
+def _summary_table(summary: pd.DataFrame) -> str:
+    """Official mean ± std table with the best value per metric marked."""
+    metrics = list(METRIC_CHOICES.values())
+    best = {metric: set(best_controllers(metric)) for metric in metrics}
+    headers = ["Controller"] + [
+        f"{METRIC_LABELS[metric]} ({METRIC_UNITS[metric]})" for metric in metrics
+    ]
     rows = []
-    for controller in CONTROLLER_ORDER:
+    marks: dict[tuple[int, int], str] = {}
+    classes: dict[tuple[int, int], str] = {}
+    for r, controller in enumerate(CONTROLLER_ORDER):
         row = summary.loc[summary["controller"].astype(str) == controller].iloc[0]
-        label = CONTROLLERS[controller].label
-        rows.append(
-            {
-                "Controller": label,
-                "Travel time (s)": f"{row['mean_travel_time_s_mean']:.1f} ± {row['mean_travel_time_s_std']:.1f}",
-                "Queue (veh)": f"{row['mean_queue_total_mean']:.2f} ± {row['mean_queue_total_std']:.2f}",
-                "Waiting (s)": f"{row['mean_waiting_total_mean']:.1f} ± {row['mean_waiting_total_std']:.1f}",
-                "Throughput (veh/h)": f"{row['throughput_veh_per_h_mean']:.0f} ± {row['throughput_veh_per_h_std']:.0f}",
-            }
-        )
-    return pd.DataFrame(rows)
+        cells = [CONTROLLERS[controller].label]
+        for c, metric in enumerate(metrics, start=1):
+            mean = float(row[f"{metric}_mean"])
+            std = float(row[f"{metric}_std"])
+            digits = 2 if metric == "mean_queue_total" else (0 if metric == "throughput_veh_per_h" else 1)
+            cells.append(f"{mean:.{digits}f} ± {std:.{digits}f}")
+            if controller in best[metric]:
+                marks[(r, c)] = BEST_MARK
+                classes[(r, c)] = "best"
+        rows.append(cells)
+    return html_table(headers, rows, numeric_from=1, marks=marks, classes=classes)
 
 
 def _bar_figure(summary: pd.DataFrame, metric: str) -> go.Figure:
@@ -97,31 +132,230 @@ def _bar_figure(summary: pd.DataFrame, metric: str) -> go.Figure:
         showlegend=False,
         yaxis_title=f"{METRIC_LABELS[metric]} ({METRIC_UNITS[metric]})".strip(),
         xaxis_title=None,
-        font={"color": "#E6EDF3"},
+        font={"color": "#E6EDF3", "size": 14},
         bargap=0.34,
+        uirevision="results-bar",
     )
     figure.update_yaxes(gridcolor="rgba(139,152,165,0.10)", zeroline=False)
     figure.update_xaxes(showgrid=False)
     return figure
 
 
-def _paired_table(paired: pd.DataFrame, metric: str) -> pd.DataFrame:
+def _all_pairs_table(paired: pd.DataFrame, metric: str) -> str:
     rows = paired.loc[
         (paired["scope"] == "all") & (paired["metric"] == metric)
     ].copy()
-    rows["Comparison"] = rows.apply(
-        lambda row: f"{CONTROLLERS[row['controller']].short_label} vs {CONTROLLERS[row['reference']].short_label}",
-        axis=1,
+    table_rows = []
+    for _, row in rows.iterrows():
+        table_rows.append(
+            [
+                f'{CONTROLLERS[row["controller"]].short_label} vs {CONTROLLERS[row["reference"]].short_label}',
+                f'{float(row["mean_diff"]):+.3f}',
+                f'[{float(row["ci_low"]):+.3f}, {float(row["ci_high"]):+.3f}]',
+                fmt_p(float(row["wilcoxon_p"])),
+                f'{int(row["a_better_cells"])}/{int(row["n_cells"])}',
+            ]
+        )
+    return html_table(
+        ["Comparison", "Effect", "95% CI", "p (Wilcoxon)", "Better cells"],
+        table_rows,
+        numeric_from=1,
     )
-    rows["Effect"] = rows["mean_diff"].map(lambda value: f"{value:+.3f}")
-    rows["95% CI"] = rows.apply(
-        lambda row: f"[{row['ci_low']:+.3f}, {row['ci_high']:+.3f}]", axis=1
+
+
+def _paired_selector(paired: pd.DataFrame) -> None:
+    st.markdown("### Paired comparison")
+    st.caption(
+        "Pick two controllers and a metric. Effects are A − B across the 20 "
+        "matched held-out cells; negative travel/queue/waiting favours A, "
+        "positive throughput favours A."
     )
-    rows["p (Wilcoxon)"] = rows["wilcoxon_p"].map(fmt_p)
-    rows["Better cells"] = rows.apply(
-        lambda row: f"{int(row['a_better_cells'])}/{int(row['n_cells'])}", axis=1
+    p1, p2, p3 = st.columns(3)
+    controller_a = p1.selectbox(
+        "Controller A",
+        options=CONTROLLER_ORDER,
+        index=CONTROLLER_ORDER.index("hybrid"),
+        format_func=lambda key: CONTROLLERS[key].label,
+        key="pair_a",
     )
-    return rows.loc[:, ["Comparison", "Effect", "95% CI", "p (Wilcoxon)", "Better cells"]]
+    controller_b = p2.selectbox(
+        "Controller B (reference)",
+        options=CONTROLLER_ORDER,
+        index=CONTROLLER_ORDER.index("rl_only"),
+        format_func=lambda key: CONTROLLERS[key].label,
+        key="pair_b",
+    )
+    metric_label = p3.selectbox(
+        "Metric",
+        options=list(METRIC_CHOICES),
+        index=0,
+        key="pair_metric",
+    )
+    metric = METRIC_CHOICES[metric_label]
+
+    if controller_a == controller_b:
+        st.info("Pick two different controllers to see a paired comparison.")
+    else:
+        pair = pair_lookup(controller_a, controller_b, metric)
+        if pair is None:
+            st.warning("No paired comparison is recorded for that pair.")
+        else:
+            unit = METRIC_UNITS[metric]
+            with st.container(key="paired_card"):
+                cols = st.columns(4)
+                cols[0].metric(
+                    "Effect (A − B)",
+                    f'{pair["mean_diff"]:+.3f} {unit}'.strip(),
+                )
+                cols[1].metric(
+                    "95% CI", f'[{pair["ci_low"]:+.3f}, {pair["ci_high"]:+.3f}]'
+                )
+                cols[2].metric("p (Wilcoxon)", fmt_p(pair["wilcoxon_p"]))
+                cols[3].metric(
+                    "Better cells (A)", f'{pair["better_cells"]}/{pair["n_cells"]}'
+                )
+            direction = METRIC_DIRECTION[metric]
+            diff = pair["mean_diff"]
+            a_better = (diff < 0 and direction == "lower") or (
+                diff > 0 and direction == "higher"
+            )
+            leader = controller_a if a_better else controller_b
+            if diff == 0:
+                verdict = "The two controllers are exactly level on this metric."
+            else:
+                verdict = (
+                    f'{CONTROLLERS[leader].label} leads on {METRIC_LABELS[metric].lower()} '
+                    f'({abs(diff):.3f} {unit} on average; '
+                    f'{CONTROLLERS[controller_a].short_label} is better in '
+                    f'{pair["better_cells"]}/{pair["n_cells"]} cells).'
+                )
+            st.caption(
+                f"{verdict} Confidence intervals use 10,000 paired bootstrap "
+                "resamples; Wilcoxon p-values are two-sided."
+            )
+
+    with st.expander("All six controller pairs (same metric)"):
+        st.markdown(
+            _all_pairs_table(paired, metric),
+            unsafe_allow_html=True,
+        )
+        threshold = 0.05 / comparison_count()
+        st.caption(
+            f"Stored directions from `final_paired.csv`. With six pairs, the "
+            f"Bonferroni threshold is 0.05 / 6 = {threshold:.4f}; only p-values "
+            "below it survive the multiple-comparison correction."
+        )
+
+
+def _rl_selection_section() -> None:
+    with st.expander("RL model selection — validation comparison (not held-out)"):
+        st.markdown(
+            "Before the held-out run, the RL family was chosen on a fixed "
+            "**validation** grid: 5 scenarios × seeds 42–45 (20 cells), each "
+            "configuration averaged over three training seeds. These are "
+            "development numbers, **not** the official held-out results above. "
+            "DQN S0 was selected and became the RL-only controller in the "
+            "[official held-out table](#official-results); every other row is "
+            "validation-only evidence, not a finalist."
+        )
+        selection = load_rl_selection().set_index("controller")
+        metrics = [
+            ("mean_queue_total", "Queue", 3, "lower"),
+            ("mean_waiting_total", "Waiting (s)", 1, "lower"),
+            ("mean_travel_time_s", "Travel (s)", 1, "lower"),
+            ("throughput_veh_per_h", "Throughput (veh/h)", 0, "higher"),
+            ("total_reward", "Reward", 1, "higher"),
+        ]
+        best: dict[str, float] = {}
+        for key, _, _, direction in metrics:
+            values = [float(selection.loc[c, key]) for c in RL_ORDER if c in selection.index]
+            best[key] = min(values) if direction == "lower" else max(values)
+        rows = []
+        marks: dict[tuple[int, int], str] = {}
+        classes: dict[tuple[int, int], str] = {}
+        for r, controller in enumerate(RL_ORDER):
+            if controller not in selection.index:
+                continue
+            record = selection.loc[controller]
+            cells = [RL_LABELS[controller]]
+            for c, (key, _, digits, _direction) in enumerate(metrics, start=1):
+                value = float(record[key])
+                cells.append(f"{value:,.{digits}f}")
+                if value == best[key]:
+                    marks[(r, c)] = BEST_MARK
+                    classes[(r, c)] = "best"
+            cells.append(RL_ROLE[controller])
+            rows.append(cells)
+            if controller == "dqn_s0":
+                classes[(r, len(metrics) + 1)] = "status-selected"
+        st.markdown(
+            html_table(
+                ["Controller"] + [label for _, label, _, _ in metrics] + ["Role"],
+                rows,
+                numeric_from=1,
+                text_columns=(len(metrics) + 1,),
+                marks=marks,
+                classes=classes,
+                scroll=True,
+            ),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "★ marks the best validation mean per metric (lower is better for "
+            "queue, waiting and travel; higher is better for throughput and "
+            "reward). Frozen from `results/rl/analysis/rl_validation/` via "
+            "`python -m demo.build_assets`; nothing is retrained here."
+        )
+
+        st.markdown("**Why DQN S0 was selected** (measured validation pairs, S0 − other):")
+        bullets = []
+        s0_s1 = rl_selection_paired_row("dqn_s0", "dqn_s1", "mean_queue_total")
+        s0_s1_travel = rl_selection_paired_row("dqn_s0", "dqn_s1", "mean_travel_time_s")
+        if s0_s1 is not None and s0_s1_travel is not None:
+            s0_uneven = rl_selection_scenario_value("dqn_s0", "uneven", "mean_queue_total")
+            s1_uneven = rl_selection_scenario_value("dqn_s1", "uneven", "mean_queue_total")
+            bullets.append(
+                f'- **Versus S1:** queue {float(s0_s1["mean_diff"]):+.3f} '
+                f'(95% CI [{float(s0_s1["ci_low"]):+.3f}, {float(s0_s1["ci_high"]):+.3f}], '
+                f'p = {fmt_p(float(s0_s1["wilcoxon_p"]))}) and travel '
+                f'{float(s0_s1_travel["mean_diff"]):+.3f} s. The gap concentrates on '
+                f"`uneven`: queue {s0_uneven:.3f} (S0) vs {s1_uneven:.3f} (S1)."
+            )
+        s0_ddqn = rl_selection_paired_row("dqn_s0", "double_dqn", "mean_queue_total")
+        if s0_ddqn is not None:
+            ddqn_queue = float(selection.loc["double_dqn", "mean_queue_total"])
+            s1_queue = float(selection.loc["dqn_s1", "mean_queue_total"])
+            ddqn_waiting = float(selection.loc["double_dqn", "mean_waiting_total"])
+            s1_waiting = float(selection.loc["dqn_s1", "mean_waiting_total"])
+            bullets.append(
+                f"- **Versus Double DQN:** queue {float(s0_ddqn['mean_diff']):+.3f} "
+                f"(p = {fmt_p(float(s0_ddqn['wilcoxon_p']))}). Double DQN was trained "
+                f"on S1 and landed level with DQN S1 (queue {ddqn_queue:.3f} vs "
+                f"{s1_queue:.3f}; waiting {ddqn_waiting:.1f} s vs {s1_waiting:.1f} s), "
+                "so the simpler DQN was kept."
+            )
+        s0_ql = rl_selection_paired_row("dqn_s0", "q_learning", "mean_queue_total")
+        s0_ql_waiting = rl_selection_paired_row("dqn_s0", "q_learning", "mean_waiting_total")
+        ql_fixed = rl_selection_paired_row("q_learning", "fixed", "mean_queue_total")
+        if s0_ql is not None and s0_ql_waiting is not None and ql_fixed is not None:
+            bullets.append(
+                f"- **Versus tabular Q-Learning:** queue {float(s0_ql['mean_diff']):+.3f} "
+                f"and waiting {float(s0_ql_waiting['mean_diff']):+.1f} s "
+                f"(both p = {fmt_p(float(s0_ql['wilcoxon_p']))}). Q-Learning did not "
+                f"beat fixed time overall (queue {float(ql_fixed['mean_diff']):+.3f}, "
+                f"p = {fmt_p(float(ql_fixed['wilcoxon_p']))}) and remained the weakest "
+                "trained controller."
+            )
+        s0_fixed_queue = rl_selection_paired_row("dqn_s0", "fixed", "mean_queue_total")
+        s0_fixed_waiting = rl_selection_paired_row("dqn_s0", "fixed", "mean_waiting_total")
+        if s0_fixed_queue is not None and s0_fixed_waiting is not None:
+            bullets.append(
+                "- **Overall:** S0 has the best validation mean on all five metrics "
+                f'and beats fixed time on queue in {int(s0_fixed_queue["a_better_cells"])}/'
+                f'{int(s0_fixed_queue["n_cells"])} cells and on waiting in '
+                f'{int(s0_fixed_waiting["a_better_cells"])}/{int(s0_fixed_waiting["n_cells"])} cells.'
+            )
+        st.markdown("\n".join(bullets))
 
 
 def render() -> None:
@@ -140,12 +374,23 @@ def render() -> None:
         "Seeds 6000–6003 were evaluated once; they are not demo seeds.</span>",
         unsafe_allow_html=True,
     )
+    st.markdown(
+        '<div class="note"><strong>Results vs Forecast:</strong> this page shows '
+        "controller outcomes on the reserved held-out seeds (6000–6003). The "
+        "Forecast page shows the quality of the SL predictor on its frozen test "
+        "split (seeds 42–45) — a different evaluation of a different artifact. "
+        "The two are never pooled.</div>",
+        unsafe_allow_html=True,
+    )
 
+    st.markdown('<div id="official-results"></div>', unsafe_allow_html=True)
     st.markdown("### Mean ± standard deviation")
-    st.dataframe(_summary_table(summary), hide_index=True, width="stretch")
+    st.markdown(_summary_table(summary), unsafe_allow_html=True)
     st.caption(
-        "Travel time is measured for completed vehicles. Queue and waiting are summed "
-        "over the four approaches at each decision step."
+        "★ marks the best value per metric: lower is better for travel time, "
+        "queue and waiting; higher is better for throughput. Travel time is "
+        "measured for completed vehicles; queue and waiting are summed over the "
+        "four approaches at each decision step."
     )
 
     st.markdown("### Compare one metric")
@@ -166,17 +411,7 @@ def render() -> None:
         "held-out cells. The dotted line is the fixed-time mean."
     )
 
-    st.markdown("### Paired comparison")
-    st.dataframe(
-        _paired_table(paired, metric),
-        hide_index=True,
-        width="stretch",
-    )
-    st.caption(
-        "Effects are controller minus reference; negative travel/queue/waiting is "
-        "better. Confidence intervals use 10,000 paired bootstrap resamples. "
-        "Wilcoxon p-values are two-sided."
-    )
+    _paired_selector(paired)
 
     adaptive = ("actuated", "rl_only", "hybrid")
     metric_ps = []
@@ -221,6 +456,8 @@ def render() -> None:
             "</div>",
             unsafe_allow_html=True,
         )
+
+    _rl_selection_section()
 
     st.markdown("### Download the frozen tables")
     left, right = st.columns(2)

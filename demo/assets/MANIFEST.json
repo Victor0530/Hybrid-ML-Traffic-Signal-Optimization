@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-06T09:30:11+00:00",
-  "source_commit": "60f321abb3c70db31c4247c9f0d49e320a874af5",
+  "created_at": "2026-12-06T13:21:05+00:00",
+  "source_commit": "efa369b6f09aca6b2c9466dddb81a2a9c3eb1e03",
   "demo_seeds": [
     9001,
     9002,
@@ -13,7 +13,19 @@
     6002,
     6003
   ],
-  "note": "Curated demo snapshots. Forecast predictions and official result tables are frozen; demo live/replay episodes are illustrative and are not held-out results.",
+  "note": "Curated demo snapshots. Forecast predictions and official result tables are frozen; demo live/replay episodes are illustrative and are not held-out results. Model-selection snapshots are frozen validation comparisons (SL: F4 validation split; RL: 20 validation cells, seeds 42-45); they are not official held-out results.",
+  "model_selection_sources": [
+    "results/sl/metrics/F4/summary.csv",
+    "results/sl/metrics_postfreeze/F4/summary.csv",
+    "results/sl/metrics/blend_summary.csv",
+    "results/sl/bootstrap/bootstrap_validation_F4_20261202T093944Z.json",
+    "results/rl/analysis/rl_validation/final_summary.csv",
+    "results/rl/analysis/rl_validation/final_paired.csv",
+    "results/rl/analysis/rl_validation/final_by_scenario.csv",
+    "results/rl/analysis/rl_validation/paired/dqn_s0_vs_s1",
+    "results/rl/analysis/rl_validation/paired/dqn_s0_vs_double",
+    "results/rl/analysis/rl_validation/paired/s0_vs_ql"
+  ],
   "files": [
     {
       "path": "checkpoints/hybrid/checkpoint.pt",
@@ -49,6 +61,26 @@
       "path": "forecast/test_predictions.csv",
       "bytes": 301547,
       "sha256": "74783f3f861e23fb847bf2c5e377add8ae596a309ca425d3377d06ef925a8082"
+    },
+    {
+      "path": "model_selection/rl_validation.csv",
+      "bytes": 904,
+      "sha256": "0540b5fefd0eb05e8c1f459c5b6445591082c523a9b6bd666792d788246c987d"
+    },
+    {
+      "path": "model_selection/rl_validation_by_scenario.csv",
+      "bytes": 3531,
+      "sha256": "ac5a428ebdd5f2ca8a8f65165cc95def2925828fefc9e3d2675014101d959042"
+    },
+    {
+      "path": "model_selection/rl_validation_paired.csv",
+      "bytes": 6410,
+      "sha256": "5449b5f4b84434c144f6e5c00ab912fda6be518248372c2e1a96d0fa8ccc6316"
+    },
+    {
+      "path": "model_selection/sl_validation.csv",
+      "bytes": 1958,
+      "sha256": "2dd1f8ffc6bafba0d617b212a76ab1decaa62ce9c043074205497ee853c7f1b8"
     },
     {
       "path": "replays/actuated_medium_9001_300.json.gz",

@@ -1,22 +1,46 @@
-"""Live SUMO run and replay view."""
+"""Live SUMO run and replay view.
+
+Architecture (steady, no per-frame element replacement):
+
+- One episode runs at a time in a worker thread; it only appends slim frames
+  to a plain job dict and never calls Streamlit APIs.
+- A ``st.fragment(run_every=1.0)`` pushes the latest frame to the intersection
+  player component about once per second. The component keeps one persistent
+  iframe and interpolates vehicle motion client-side, so nothing flashes and
+  no extra WebGL contexts are created while the 3D signal is on screen.
+- Live runs and replays share one completion path: the same final metric
+  cards and the same "This session" table.
+"""
 
 from __future__ import annotations
 
+import threading
 import time
+import uuid
 from typing import Any
 
-import pandas as pd
 import streamlit as st
 
-from demo.components.intersection import build_intersection_figure, phase_label
+from demo.components.intersection import (
+    build_intersection_figure,
+    lanes_payload,
+    phase_label,
+    slim_frame,
+)
+from demo.components.intersection_view import (
+    INTERSECTION_VIEW_AVAILABLE,
+    PLAYER_HEIGHT,
+    intersection_view,
+)
 from demo.config import (
     CONTROLLERS,
     CONTROLLER_ORDER,
     DURATIONS,
     DEMO_SEEDS,
+    REPLAY_COVERAGE_NOTE,
     SCENARIOS,
 )
-from demo.data import load_replay, replay_available
+from demo.data import load_replay, replay_available, replay_missing_reason
 from demo.runner import DemoRunner
 from demo.state import (
     add_run,
@@ -25,165 +49,257 @@ from demo.state import (
     recent_runs,
     store_last_replay,
 )
-from demo.theme import badge
+from demo.theme import badge, html_table
+
+JOB_KEY = "demo_job"
+# Server -> browser updates are capped at ~1 Hz; the player interpolates
+# between frames so motion stays smooth without element churn.
+LIVE_UPDATE_SECONDS = 1.0
+# Replay pacing: simulated seconds per wall second (300 s plays in ~15 s).
+REPLAY_SPEED = 20.0
+# TraCI's default connection is process-global: one live episode at a time.
+_RUN_LOCK = threading.Lock()
 
 
 def _controller_label(key: str) -> str:
     return CONTROLLERS[key].label
 
 
-def _run_live(
-    controller: str,
-    scenario: str,
-    seed: int,
-    duration: int,
-) -> None:
-    spec = CONTROLLERS[controller]
-    if not spec.available():
-        st.error(
-            f"{spec.label} needs `demo/assets/checkpoints/`. "
-            "Run `python -m demo.build_assets` or use a replay."
-        )
-        return
+def _current_job() -> dict[str, Any] | None:
+    job = st.session_state.get(JOB_KEY)
+    return job if isinstance(job, dict) else None
 
-    progress = st.progress(0.0, text="Starting SUMO…")
-    chart_slot = st.empty()
-    metric_slots = [st.empty() for _ in range(4)]
-    phase_slot = st.empty()
-    frames: list[dict[str, Any]] = []
-    last_paint = 0.0
 
-    def on_frame(frame: dict[str, Any]) -> None:
-        nonlocal last_paint
-        frames.append(frame)
-        now = time.monotonic()
-        if now - last_paint < 0.45:
-            return
-        last_paint = now
-        progress.progress(
-            min(float(frame.get("t", 0.0)) / max(duration, 1), 1.0),
-            text=f"SUMO t={float(frame.get('t', 0.0)):.0f}s / {duration}s",
-        )
-        chart_slot.plotly_chart(
-            build_intersection_figure(frame),
-            width="stretch",
-            config={"displayModeBar": False},
-        )
-        queues = frame.get("queues") or [0, 0, 0, 0]
-        waiting = frame.get("waiting") or [0, 0, 0, 0]
-        arrived = float(frame.get("arrived_total", 0))
-        simulation_time = max(float(frame.get("t", 1.0)), 1.0)
-        metric_slots[0].metric("Queue now", f"{sum(queues):.0f} veh")
-        metric_slots[1].metric("Waiting now", f"{sum(waiting):.0f} s")
-        metric_slots[2].metric(
-            "Throughput so far",
-            f"{arrived / simulation_time * 3600.0:.0f} veh/h",
-        )
-        metric_slots[3].metric("Clock", f"{simulation_time:.0f} s")
-        phase_slot.markdown(
-            f'<span class="small">{badge("live", "live")} '
-            f"{phase_label(int(frame.get('phase', 0)))} · "
-            f"{len(frame.get('vehicles') or [])} vehicles on the network</span>",
-            unsafe_allow_html=True,
-        )
-        time.sleep(0.01)
+def _spawn_worker(target: Any) -> None:
+    """Start the episode worker (tests replace this with an inline call)."""
+    threading.Thread(target=target, daemon=True).start()
 
-    runner = DemoRunner(
-        controller=controller,
-        scenario=scenario,
-        seed=seed,
-        duration=duration,
-    )
+
+def _pace(seconds: float) -> None:
+    """Replay pacing sleep (tests replace this with a no-op)."""
+    time.sleep(seconds)
+
+
+def _live_worker(job: dict[str, Any]) -> None:
+    """Run one SUMO episode; only mutate the plain job dict, never st.*."""
     try:
-        summary = runner.run(on_frame)
-    except Exception as exc:  # noqa: BLE001 - show the failure in the UI
-        progress.empty()
-        st.error(f"Live run failed: {exc}")
-        st.info("A recorded replay is still available below, without SUMO.")
-        return
+        with _RUN_LOCK:
+            runner = DemoRunner(
+                controller=job["controller"],
+                scenario=job["scenario"],
+                seed=job["seed"],
+                duration=job["duration"],
+            )
+            summary = runner.run(lambda frame: job["frames"].append(slim_frame(frame)))
+        job["summary"] = summary
+        job["status"] = "done"
+    except Exception as exc:  # noqa: BLE001 - surfaced in the UI
+        job["error"] = str(exc)
+        job["status"] = "failed"
 
-    progress.progress(1.0, text="Episode complete")
-    add_run(summary)
-    store_last_replay(
-        {
-            "controller": controller,
-            "label": spec.label,
-            "scenario": scenario,
-            "seed": seed,
-            "duration": duration,
-            "frames": frames,
-            "summary": summary,
-            "source": "live",
-        }
-    )
-    st.success(
-        f"{spec.label} finished: {float(summary['mean_travel_time_s']):.1f} s mean travel, "
-        f"{float(summary['mean_queue_total']):.2f} mean queue."
-    )
+
+def _replay_worker(job: dict[str, Any]) -> None:
+    """Walk a recorded frame sequence at REPLAY_SPEED; same job contract."""
+    try:
+        delay = 1.0 / REPLAY_SPEED
+        for frame in job["_payload_frames"]:
+            job["frames"].append(slim_frame(frame))
+            _pace(delay)
+        job["summary"] = dict(job["_payload_summary"])
+        job["status"] = "done"
+    except Exception as exc:  # noqa: BLE001 - surfaced in the UI
+        job["error"] = str(exc)
+        job["status"] = "failed"
+
+
+def _start_live(controller: str, scenario: str, seed: int, duration: int) -> None:
+    spec = CONTROLLERS[controller]
+    job: dict[str, Any] = {
+        "kind": "live",
+        "id": uuid.uuid4().hex,
+        "controller": controller,
+        "label": spec.label,
+        "scenario": scenario,
+        "seed": seed,
+        "duration": duration,
+        "status": "running",
+        "frames": [],
+        "summary": None,
+        "error": None,
+        "finalized": False,
+    }
+    st.session_state[JOB_KEY] = job
+    _spawn_worker(lambda: _live_worker(job))
     st.rerun()
 
 
-def _play_payload(payload: dict[str, Any]) -> None:
-    frames = list(payload.get("frames") or [])
-    if not frames:
-        st.warning("This replay has no frames.")
-        return
-    summary = dict(payload.get("summary") or {})
-    controller = str(payload.get("controller", "unknown"))
-    label = str(payload.get("label", CONTROLLERS.get(controller, CONTROLLERS["fixed"]).label))
-    scenario = str(payload.get("scenario", "medium"))
-    seed = int(payload.get("seed", 9001))
-    duration = int(payload.get("duration", 300))
+def _start_replay(payload: dict[str, Any]) -> None:
+    controller = str(payload.get("controller", "fixed"))
+    spec = CONTROLLERS.get(controller, CONTROLLERS["fixed"])
+    job: dict[str, Any] = {
+        "kind": "replay",
+        "id": uuid.uuid4().hex,
+        "controller": controller,
+        "label": str(payload.get("label", spec.label)),
+        "scenario": str(payload.get("scenario", "medium")),
+        "seed": int(payload.get("seed", 9001)),
+        "duration": int(payload.get("duration", 300)),
+        "status": "running",
+        "frames": [],
+        "summary": None,
+        "error": None,
+        "finalized": False,
+        "_payload_frames": list(payload.get("frames") or []),
+        "_payload_summary": dict(payload.get("summary") or {}),
+    }
+    st.session_state[JOB_KEY] = job
+    _spawn_worker(lambda: _replay_worker(job))
+    st.rerun()
 
+
+def _finalize_job(job: dict[str, Any]) -> None:
+    """One shared completion step for live runs and replays (main thread)."""
+    if job.get("finalized"):
+        return
+    summary = dict(job.get("summary") or {})
+    if job.get("status") != "done" or not summary:
+        # Failed or empty episodes are shown as errors, never stored as a
+        # replay or added to the session comparison.
+        job["finalized"] = True
+        return
+    # A replay is a replay, even when its payload originated from a live run.
+    source = "replay" if job["kind"] == "replay" else "live"
+    summary["source"] = source
+    add_run(summary)
+    store_last_replay(
+        {
+            "controller": job["controller"],
+            "label": job["label"],
+            "scenario": job["scenario"],
+            "seed": job["seed"],
+            "duration": job["duration"],
+            "frames": job["frames"],
+            "summary": job.get("summary"),
+            "source": source,
+        }
+    )
+    job["finalized"] = True
+
+
+def _job_caption(job: dict[str, Any]) -> str:
+    return (
+        f'{job["label"]} · {job["scenario"]} · seed {job["seed"]} · '
+        f'{job["duration"]} s'
+    )
+
+
+def _render_player_fallback(
+    job: dict[str, Any], frame: dict[str, Any] | None, *, still: bool
+) -> None:
+    """Plotly path used only when the player component build is missing.
+
+    Updates still arrive at ~1 Hz from the fragment; the fixed-height
+    container and stable uirevision keep the layout from reflowing.
+    """
+    kind = "replay" if job["kind"] == "replay" else "live"
     st.markdown(
-        f'{badge("replay", "replay")} <span class="small">{label} · {scenario} · '
-        f"seed {seed} · {duration}s. Replay is a saved recording; it does not "
-        "launch SUMO.</span>",
+        f'{badge(kind, kind)} <span class="small">{_job_caption(job)}</span>',
         unsafe_allow_html=True,
     )
-    progress = st.progress(0.0)
-    chart_slot = st.empty()
-    metric_slots = [st.empty() for _ in range(4)]
-    phase_slot = st.empty()
-
-    for index, frame in enumerate(frames):
-        if index % 2 == 0 or index == len(frames) - 1:
-            chart_slot.plotly_chart(
-                build_intersection_figure(frame),
-                width="stretch",
-                config={"displayModeBar": False},
-            )
-            queues = frame.get("queues") or [0, 0, 0, 0]
-            waiting = frame.get("waiting") or [0, 0, 0, 0]
-            metric_slots[0].metric("Queue", f"{sum(queues):.0f} veh")
-            metric_slots[1].metric("Waiting", f"{sum(waiting):.0f} s")
-            metric_slots[2].metric(
-                "Clock", f"{float(frame.get('t', 0)):.0f} s"
-            )
-            metric_slots[3].metric(
-                "Vehicles", f"{len(frame.get('vehicles') or [])}"
-            )
-            phase_slot.markdown(
-                f'<span class="small">{phase_label(int(frame.get("phase", 0)))} · '
-                f"{len(frame.get('vehicles') or [])} on the network</span>",
-                unsafe_allow_html=True,
-            )
-        progress.progress(
-            min((index + 1) / len(frames), 1.0),
-            text=f"Replay {index + 1}/{len(frames)}",
+    with st.container(height=480):
+        st.plotly_chart(
+            build_intersection_figure(frame, height=450),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="live_fallback_chart",
         )
-        time.sleep(0.025)
+    if still:
+        return
+    queues = (frame or {}).get("queues") or [0, 0, 0, 0]
+    waiting = (frame or {}).get("waiting") or [0, 0, 0, 0]
+    arrived = float((frame or {}).get("arrived_total", 0))
+    clock = max(float((frame or {}).get("t", 0.0)), 0.0)
+    cols = st.columns(4)
+    cols[0].metric("Queue now", f"{sum(queues):.0f} veh")
+    cols[1].metric("Waiting now", f"{sum(waiting):.0f} s")
+    cols[2].metric(
+        "Throughput so far", f"{arrived / max(clock, 1.0) * 3600.0:.0f} veh/h"
+    )
+    cols[3].metric("Clock", f"{clock:.0f} s")
+    vehicles = (frame or {}).get("vehicles") or []
+    st.markdown(
+        f'<span class="small">{phase_label(int((frame or {}).get("phase", 0)))} · '
+        f"{len(vehicles)} vehicles on the network</span>",
+        unsafe_allow_html=True,
+    )
 
-    progress.progress(1.0, text="Replay complete")
-    if summary:
-        cols = st.columns(4)
-        cols[0].metric("Travel time", f"{float(summary.get('mean_travel_time_s', 0)):.1f} s")
-        cols[1].metric("Queue", f"{float(summary.get('mean_queue_total', 0)):.2f} veh")
-        cols[2].metric("Waiting", f"{float(summary.get('mean_waiting_total', 0)):.1f} s")
-        cols[3].metric(
-            "Throughput",
-            f"{float(summary.get('throughput_veh_per_h', 0)):.0f} veh/h",
+
+def _render_player(
+    job: dict[str, Any], frame: dict[str, Any] | None, *, still: bool = False
+) -> None:
+    if INTERSECTION_VIEW_AVAILABLE:
+        lanes, lanes_key = lanes_payload()
+        intersection_view(
+            lanes,
+            lanes_key,
+            mode="still" if still else "live",
+            frame=frame,
+            job_id=job["id"],
+            badge="replay" if job["kind"] == "replay" else "live",
+            caption=_job_caption(job),
+            duration=job["duration"],
+            height=PLAYER_HEIGHT,
+            key="intersection_player",
         )
+    else:
+        _render_player_fallback(job, frame, still=still)
+
+
+def _final_summary(summary: dict[str, Any]) -> None:
+    """The single final-run card path shared by live runs and replays."""
+    cols = st.columns(4)
+    cols[0].metric(
+        "Travel time", f"{float(summary.get('mean_travel_time_s') or 0):.1f} s"
+    )
+    cols[1].metric("Queue", f"{float(summary.get('mean_queue_total') or 0):.2f} veh")
+    cols[2].metric(
+        "Waiting", f"{float(summary.get('mean_waiting_total') or 0):.1f} s"
+    )
+    cols[3].metric(
+        "Throughput", f"{float(summary.get('throughput_veh_per_h') or 0):.0f} veh/h"
+    )
+
+
+def _render_final_stage(job: dict[str, Any]) -> None:
+    if job["status"] == "failed":
+        st.error(f'Live run failed: {job.get("error")}')
+        st.info(
+            "A recorded replay is still available without SUMO: pick a recorded "
+            "combination and press Replay selected."
+        )
+        return
+    frame = job["frames"][-1] if job["frames"] else None
+    _render_player(job, frame, still=True)
+    summary = job.get("summary") or {}
+    _final_summary(summary)
+    source = "recorded replay" if job["kind"] == "replay" else "live episode"
+    st.success(
+        f'{job["label"]} finished ({source}): '
+        f'{float(summary.get("mean_travel_time_s") or 0):.1f} s mean travel, '
+        f'{float(summary.get("mean_queue_total") or 0):.2f} mean queue.'
+    )
+
+
+def _running_stage() -> None:
+    """Fragment body: runs about once per second while an episode is active."""
+    job = _current_job()
+    if job is None:
+        return
+    if job["status"] != "running":
+        # Full app rerun: the main script finalizes and renders the final stage.
+        st.rerun()
+    frame = job["frames"][-1] if job["frames"] else None
+    _render_player(job, frame)
 
 
 def _comparison_table() -> None:
@@ -191,34 +307,58 @@ def _comparison_table() -> None:
     st.markdown("### This session")
     if not runs:
         st.caption(
-            "No runs yet. Run a controller below, then run fixed time with the same "
+            "No runs yet. Run a controller, then run fixed time with the same "
             "scenario, seed and duration to see the delta."
         )
         return
     rows = []
     for run in runs:
         rows.append(
-            {
-                "Controller": CONTROLLERS[str(run["controller"])].short_label,
-                "Scenario": run["scenario"],
-                "Seed": run["seed"],
-                "Duration": f"{run['duration']} s",
-                "Travel (s)": round(float(run["mean_travel_time_s"]), 2),
-                "Queue": round(float(run["mean_queue_total"]), 2),
-                "Waiting (s)": round(float(run["mean_waiting_total"]), 1),
-                "Throughput": round(float(run["throughput_veh_per_h"]), 0),
-                "Source": run.get("source", "live"),
-            }
+            [
+                CONTROLLERS[str(run["controller"])].short_label,
+                run["scenario"],
+                run["seed"],
+                f'{run["duration"]} s',
+                f'{float(run["mean_travel_time_s"]):.2f}',
+                f'{float(run["mean_queue_total"]):.2f}',
+                f'{float(run["mean_waiting_total"]):.1f}',
+                f'{float(run["throughput_veh_per_h"]):.0f}',
+                run.get("source", "live"),
+            ]
         )
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.markdown(
+        html_table(
+            [
+                "Controller",
+                "Scenario",
+                "Seed",
+                "Duration",
+                "Travel (s)",
+                "Queue",
+                "Waiting (s)",
+                "Throughput",
+                "Source",
+            ],
+            rows,
+            numeric_from=4,
+            text_columns=(8,),
+        ),
+        unsafe_allow_html=True,
+    )
 
     fixed = next((run for run in runs if run["controller"] == "fixed"), None)
     current = next((run for run in reversed(runs) if run["controller"] != "fixed"), None)
-    if fixed and current and fixed["scenario"] == current["scenario"] and fixed["seed"] == current["seed"]:
+    if (
+        fixed
+        and current
+        and fixed["scenario"] == current["scenario"]
+        and fixed["seed"] == current["seed"]
+        and fixed["duration"] == current["duration"]
+    ):
         travel_delta = float(current["mean_travel_time_s"]) - float(fixed["mean_travel_time_s"])
         queue_delta = float(current["mean_queue_total"]) - float(fixed["mean_queue_total"])
         st.markdown(
-            f"**{CONTROLLERS[str(current['controller'])].short_label} vs fixed on this episode:** "
+            f'**{CONTROLLERS[str(current["controller"])].short_label} vs fixed on this episode:** '
             f"travel {travel_delta:+.2f} s, queue {queue_delta:+.2f} vehicles. "
             "One demo episode is illustrative; the official 20-cell comparison is in Results."
         )
@@ -237,107 +377,169 @@ def render() -> None:
         unsafe_allow_html=True,
     )
 
-    left, right = st.columns([1.0, 1.2])
-    with left:
-        controller = st.selectbox(
+    job = _current_job()
+    running = job is not None and job["status"] == "running"
+    if job is not None and not running:
+        # Finalize before the widgets render so "Replay last" and the session
+        # table reflect the episode that just finished.
+        _finalize_job(job)
+
+    with st.container(key="live_selectors"):
+        c1, c2, c3, c4 = st.columns(4)
+        controller = c1.selectbox(
             "Controller",
             options=CONTROLLER_ORDER,
             index=CONTROLLER_ORDER.index("hybrid"),
             format_func=_controller_label,
             key="live_controller",
         )
-        scenario = st.selectbox(
+        scenario = c2.selectbox(
             "Scenario",
             options=SCENARIOS,
             index=SCENARIOS.index("medium"),
             key="live_scenario",
         )
-        seed = st.selectbox(
+        seed = c3.selectbox(
             "Demo seed",
             options=DEMO_SEEDS,
             key="live_seed",
         )
-        duration = st.selectbox(
+        duration = c4.selectbox(
             "Duration",
             options=DURATIONS,
             index=DURATIONS.index(300),
             format_func=lambda value: f"{value} s",
             key="live_duration",
         )
-    with right:
-        selected = CONTROLLERS[controller]
-        readiness = "ready" if selected.available() else "checkpoint missing"
-        st.markdown(
-            '<div class="panel">'
-            f"<h4>{selected.label}</h4>"
-            f'<div class="small">{selected.description}</div>'
-            f'<div class="small" style="margin-top:0.5rem;">State: '
-            f"{selected.state or '—'} · {readiness}</div>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        if scenario != "medium" and controller in {"rl_only", "hybrid"}:
+
+    selected = CONTROLLERS[controller]
+    readiness = "ready" if selected.available() else "checkpoint missing"
+    st.markdown(
+        f'<div class="small"><strong>{selected.label}</strong> — '
+        f"{selected.description} State: {selected.state or '—'} · {readiness}.</div>",
+        unsafe_allow_html=True,
+    )
+
+    warning_slot = st.empty()
+    if scenario != "medium" and controller in {"rl_only", "hybrid"}:
+        with warning_slot:
             st.warning(
                 "RL-only and hybrid were trained on the medium scenario. "
                 "This run is off-distribution and is not evidence of generalisation."
             )
 
-    actions = st.columns([1.1, 1.1, 0.9, 2.2])
-    with actions[0]:
-        run_clicked = st.button(
+    replay_ok = replay_available(controller, scenario, seed, duration)
+    last = last_replay()
+    with st.container(key="live_actions"):
+        a1, a2, a3, a4 = st.columns(4)
+        run_clicked = a1.button(
             "Run live",
             type="primary",
             width="stretch",
-            disabled=not CONTROLLERS[controller].available(),
+            disabled=running or not selected.available(),
             key="run_live",
+            help="Run one fresh SUMO episode with the selected combination.",
         )
-    with actions[1]:
-        replay_clicked = st.button(
-            "Replay demo",
+        replay_clicked = a2.button(
+            "Replay selected",
             width="stretch",
-            disabled=not replay_available(controller, scenario, seed, duration),
-            key="replay_demo",
+            disabled=running or not replay_ok,
+            key="replay_selected",
+            help=(
+                "Play the saved recording of exactly this combination, without "
+                "SUMO."
+                if replay_ok
+                else replay_missing_reason(controller, scenario, seed, duration)
+            ),
         )
-    with actions[2]:
-        last_clicked = st.button(
+        last_clicked = a3.button(
             "Replay last",
             width="stretch",
-            disabled=last_replay() is None,
+            disabled=running or last is None,
             key="replay_last",
+            help=(
+                "Replay the most recent finished episode (live or recorded), "
+                "regardless of the selectors above."
+                if last is not None
+                else "Nothing to replay yet — finish a live run or a replay first."
+            ),
         )
-    with actions[3]:
-        if st.button("Clear session", width="stretch", key="clear_session"):
-            clear_runs()
-            st.rerun()
-
-    if not CONTROLLERS[controller].available():
-        st.info(
-            "Live mode needs the curated checkpoints under `demo/assets/checkpoints/`. "
-            "Run `python -m demo.build_assets` locally, or use a recorded replay."
+        clear_clicked = a4.button(
+            "Clear session",
+            width="stretch",
+            disabled=running,
+            key="clear_session",
+            help="Forget this session's runs and the last replay.",
         )
 
+    if replay_ok:
+        st.caption(
+            "Replay selected plays the recording for this exact combination. "
+            f"{REPLAY_COVERAGE_NOTE}"
+        )
+    else:
+        st.caption(replay_missing_reason(controller, scenario, seed, duration))
+
+    readiness_slot = st.empty()
+    if not selected.available():
+        with readiness_slot:
+            st.info(
+                "Live mode needs the curated checkpoints under `demo/assets/checkpoints/`. "
+                "Run `python -m demo.build_assets` locally, or use a recorded replay."
+            )
+
+    status_slot = st.empty()
+    if running:
+        with status_slot:
+            st.caption(
+                f'Episode running: {_job_caption(job)} — controls unlock when it '
+                "finishes. The picture below updates about once per second."
+            )
+
+    if clear_clicked:
+        clear_runs()
+        st.session_state.pop(JOB_KEY, None)
+        st.rerun()
     if run_clicked:
-        _run_live(controller, scenario, seed, duration)
+        _start_live(controller, scenario, seed, duration)
     elif replay_clicked:
         payload = load_replay(controller, scenario, seed, duration)
         if payload is None:
             st.warning("No replay file exists for that controller/scenario/seed/duration.")
         else:
-            _play_payload(payload)
+            _start_replay(payload)
     elif last_clicked:
         payload = last_replay()
         if payload is not None:
-            _play_payload(payload)
+            _start_replay(payload)
+
+    job = _current_job()
+    if running:
+        st.fragment(run_every=LIVE_UPDATE_SECONDS)(_running_stage)()
+    elif job is not None:
+        _finalize_job(job)
+        _render_final_stage(job)
 
     _comparison_table()
 
     with st.expander("What the live view is showing"):
         st.markdown(
-            "- **Left:** the SUMO lane geometry, with vehicles coloured by approach.\n"
-            "- **Right:** queue, waiting, throughput-so-far and the simulation clock, "
-            "sampled from the same per-second signal environment used in evaluation.\n"
-            "- **Final metrics:** computed by the project's shared "
-            "`aggregate_traffic_metrics` definition when the episode terminates.\n"
+            "- **Top row:** controller, scenario, demo seed and duration. The line "
+            "under it describes the selected controller; the buttons run a fresh "
+            "episode, replay the selected combination, replay the last finished "
+            "episode, or clear the session.\n"
+            "- **Below the buttons:** the intersection, drawn from SUMO lane "
+            "geometry with vehicles coloured by approach, plus queue-now, "
+            "waiting-now, throughput-so-far and simulation-clock cards. Server "
+            "updates arrive about once per second; the player interpolates "
+            "between them so motion stays steady.\n"
+            "- **When the episode finishes:** the same player freezes on the last "
+            "frame and the final travel/queue/waiting/throughput cards appear, "
+            "computed by the project's shared `aggregate_traffic_metrics` "
+            "definition. Live runs and replays use this one completion path.\n"
+            "- **This session:** the last two finished episodes (live or replay) "
+            "and the delta versus fixed time on the same scenario, seed and "
+            "duration.\n"
             "- **A replay** is a saved frame sequence, not a fresh SUMO run. "
             "The demo ships replays because cloud containers may not have SUMO."
         )

@@ -1,0 +1,21 @@
+{
+  "name": "intersection-view-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Steady 2.5D intersection player for the Adaptive Signal Lab Streamlit demo (2D canvas, no WebGL, no CDN).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "verify": "node scripts/verify-intersection.mjs"
+  },
+  "dependencies": {
+    "streamlit-component-lib": "2.0.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8"
+  }
+}

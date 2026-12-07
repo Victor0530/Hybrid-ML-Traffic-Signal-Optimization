@@ -247,15 +247,29 @@ function makePlaqueTexture(): THREE.CanvasTexture {
 
 function rigFor(compact: boolean, aspect: number): CamRig {
   const safeAspect = Math.max(aspect, 0.35);
-  if (!compact) {
-    // whole diorama with breathing room; camera above the top lens so the
-    // visors read as hoods, not as openings
-    const dist = Math.max(4.5 / (2 * HALF_TAN), 4.9 / (2 * HALF_TAN * safeAspect));
-    return { tx: 0.34, ty: 1.5, dist, azim: 0.4, elev: 0.26 };
+  if (compact) {
+    // head + pole; plinth falls out of frame (legacy compact mode)
+    const dist = Math.max(3.45 / (2 * HALF_TAN), 3.1 / (2 * HALF_TAN * safeAspect));
+    return { tx: 0.42, ty: 1.92, dist, azim: 0.36, elev: 0.24 };
   }
-  // head + pole; plinth falls out of frame
-  const dist = Math.max(3.45 / (2 * HALF_TAN), 3.1 / (2 * HALF_TAN * safeAspect));
-  return { tx: 0.42, ty: 1.92, dist, azim: 0.36, elev: 0.24 };
+  // Full diorama at the persistent 580 px frame. The extra margin keeps the
+  // near edge of the plinth inside the frame; the taller frame still makes the
+  // signal much larger than the old 400 px overview.
+  const fullDist = Math.max(5.0 / (2 * HALF_TAN), 5.2 / (2 * HALF_TAN * safeAspect));
+  const full = { tx: 0.32, ty: 1.55, dist: fullDist, azim: 0.4, elev: 0.26 };
+  if (safeAspect >= 0.95) return full;
+  // Narrow (mobile) frames: fitting the full plinth width would shrink the
+  // head to a stamp. Blend toward a head+pole framing instead; the plinth
+  // edges may bleed out of frame, but the signal itself never crops.
+  const k = Math.min(Math.max((0.95 - safeAspect) / 0.6, 0), 1);
+  const narrowDist = Math.max(3.3 / (2 * HALF_TAN), 2.4 / (2 * HALF_TAN * safeAspect));
+  return {
+    tx: full.tx + (0.42 - full.tx) * k,
+    ty: full.ty + (1.95 - full.ty) * k,
+    dist: full.dist + (narrowDist - full.dist) * k,
+    azim: full.azim + (0.36 - full.azim) * k,
+    elev: full.elev + (0.24 - full.elev) * k,
+  };
 }
 
 /* ---- Scene --------------------------------------------------------------- */
@@ -621,9 +635,11 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   canvas.addEventListener("click", onClick);
 
   /* ---- Animation ---- */
-  const clock = new THREE.Clock();
+  let lastPaint = performance.now();
+  let elapsed = 0;
   let raf = 0;
   let running = false;
+  let inView = true;
 
   function lensTargets(lens: LensRig, t: number): { e: number; c: number; g: number } {
     if (active === "overview") {
@@ -763,15 +779,18 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
 
   function frame(): void {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    update(dt, clock.elapsedTime);
+    const now = performance.now();
+    const dt = Math.min((now - lastPaint) / 1000, 0.05);
+    lastPaint = now;
+    elapsed += dt;
+    update(dt, elapsed);
     renderer.render(scene, camera);
   }
 
   function start(): void {
-    if (running || disposed || document.hidden) return;
+    if (running || disposed || document.hidden || !inView) return;
     running = true;
-    clock.getDelta(); // flush the paused interval
+    lastPaint = performance.now(); // flush the paused interval
     raf = requestAnimationFrame(frame);
   }
 
@@ -786,14 +805,26 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   }
   document.addEventListener("visibilitychange", onVisibility);
 
+  // Pause the render loop while the signal is scrolled out of view (e.g. the
+  // user is watching the live intersection below). Keeps the main thread and
+  // GPU free during live runs without tearing down the WebGL context.
+  const viewObserver = new IntersectionObserver((entries) => {
+    inView = entries.some((entry) => entry.isIntersecting);
+    if (inView) start();
+    else stop();
+  });
+  viewObserver.observe(host);
+
   function onContextLost(e: Event): void {
     e.preventDefault();
+    console.warn("[signal_nav] WebGL context lost; showing in-frame fallback");
     stop();
     document.body.classList.add("no-scene");
     const fb = document.getElementById("fallback");
     if (fb) fb.hidden = false;
   }
   function onContextRestored(): void {
+    console.info("[signal_nav] WebGL context restored");
     document.body.classList.remove("no-scene");
     const fb = document.getElementById("fallback");
     if (fb) fb.hidden = true;
@@ -846,6 +877,7 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
       disposed = true;
       stop();
       ro.disconnect();
+      viewObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerleave", onPointerLeave);

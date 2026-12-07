@@ -14,13 +14,23 @@ RESULTS_DIR = ASSETS_DIR / "results"
 FORECAST_DIR = ASSETS_DIR / "forecast"
 REPLAY_DIR = ASSETS_DIR / "replays"
 CHECKPOINT_DIR = ASSETS_DIR / "checkpoints"
+MODEL_SELECTION_DIR = ASSETS_DIR / "model_selection"
 
 SUMMARY_PATH = RESULTS_DIR / "final_summary.csv"
 PAIRED_PATH = RESULTS_DIR / "final_paired.csv"
 FORECAST_PREDICTIONS_PATH = FORECAST_DIR / "test_predictions.csv"
 FORECAST_FEATURES_PATH = FORECAST_DIR / "test_features_sample.csv"
 FORECAST_METRICS_PATH = FORECAST_DIR / "model_metrics.json"
+SL_SELECTION_PATH = MODEL_SELECTION_DIR / "sl_validation.csv"
+RL_SELECTION_PATH = MODEL_SELECTION_DIR / "rl_validation.csv"
+RL_SELECTION_PAIRED_PATH = MODEL_SELECTION_DIR / "rl_validation_paired.csv"
+RL_SELECTION_BY_SCENARIO_PATH = MODEL_SELECTION_DIR / "rl_validation_by_scenario.csv"
 MANIFEST_PATH = ASSETS_DIR / "MANIFEST.json"
+
+# One persistent 3D signal, identical on every view (DESIGN follow-up: the
+# signal is centred under the title and never compacts between views).
+SIGNAL_HEIGHT = 580
+SIGNAL_COMPACT = False
 
 SUMO_CONFIG = PROJECT_ROOT / "sumo" / "network" / "intersection.sumocfg"
 NETWORK_PATH = PROJECT_ROOT / "sumo" / "network" / "intersection.net.xml"
@@ -187,6 +197,23 @@ METRIC_UNITS = {
     "total_reward": "",
 }
 
+# Which direction is "better" for each metric; used to mark the best cell in
+# the official summary table and to orient paired comparisons.
+METRIC_DIRECTION = {
+    "mean_travel_time_s": "lower",
+    "mean_queue_total": "lower",
+    "mean_waiting_total": "lower",
+    "throughput_veh_per_h": "higher",
+    "total_reward": "higher",
+}
+
+# Recorded replay coverage (see demo/record_replays.py and assets/MANIFEST.json):
+# every controller on medium at 300 s for seeds 9001-9004, plus 600 s on 9001.
+REPLAY_COVERAGE_NOTE = (
+    "Recordings cover the medium scenario: 300 s for all four controllers on "
+    "seeds 9001–9004, and 600 s on seed 9001."
+)
+
 
 def controller_color(key: str) -> str:
     return COLORS.get(key, COLORS["muted"])
@@ -198,6 +225,14 @@ def results_ready() -> bool:
 
 def forecast_ready() -> bool:
     return FORECAST_PREDICTIONS_PATH.is_file() and FORECAST_FEATURES_PATH.is_file()
+
+
+def model_selection_ready() -> bool:
+    return (
+        SL_SELECTION_PATH.is_file()
+        and RL_SELECTION_PATH.is_file()
+        and RL_SELECTION_PAIRED_PATH.is_file()
+    )
 
 
 def live_ready() -> bool:

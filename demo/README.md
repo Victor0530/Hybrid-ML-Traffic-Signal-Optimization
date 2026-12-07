@@ -6,13 +6,17 @@ The Streamlit demonstration app. It has four views:
 - **Live run** — run fixed, actuated, RL-only or hybrid on a fresh demo seed and
   watch the intersection update from SUMO lane geometry.
 - **Forecast** — inspect a frozen XGBoost/F4 300 s-ahead prediction and the exact
-  feature row the hybrid controller receives.
-- **Results** — the official held-out table, paired bootstrap intervals and the
-  negative hybrid result.
+  feature row the hybrid controller receives, plus a collapsible validation-only
+  table of every SL candidate.
+- **Results** — the official held-out table, paired bootstrap intervals, the
+  negative hybrid result, best-value highlighting and a collapsible RL
+  model-selection comparison.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
-Forecast, red → Results, pole → Overview. A native segmented control is always
-available as the keyboard/accessibility fallback.
+Forecast, red → Results, pole → Overview. It is centred under the title at the
+same height on every view. Keyboard shortcuts `1` / `2` / `3` / `0` mirror the
+lenses and pole. If the component cannot load, small text links appear in its
+place; there is no permanent duplicate navigation bar.
 
 ## Run locally
 
@@ -36,6 +40,7 @@ demo/assets/
   MANIFEST.json
   results/          # final_summary.csv, final_paired.csv
   forecast/         # test predictions, feature sample, model card
+  model_selection/  # frozen SL/RL validation-only selection snapshots
   replays/          # gzipped 300 s / 600 s recordings
   checkpoints/      # selected RL-only, hybrid and XGBoost artifacts (~1.2 MB)
 ```
@@ -47,8 +52,12 @@ from the frozen final artifacts with:
 python -m demo.build_assets
 ```
 
-This copies the official tables and selected checkpoints and derives the
-forecast page's test predictions. It does not retrain or reselect a model.
+This copies the official tables and selected checkpoints, derives the forecast
+page's test predictions, and snapshots the validation-only model-selection
+tables. It does not retrain or reselect a model. Use
+`python -m demo.build_assets --selection-only` to refresh only the
+`model_selection/` snapshots and the manifest while leaving every other frozen
+asset byte-identical.
 
 ## Recorded replays
 
@@ -58,9 +67,14 @@ Replays let the app demonstrate a run where SUMO or checkpoints are unavailable:
 python -m demo.record_replays
 ```
 
-The default command records all four controllers on the four demo seeds at 300 s. Add
-`--durations 600` or limit `--controllers`/`--seeds` for a smaller bundle. The
-recordings are gzipped JSON and are regenerated only from the selected agents.
+The default command records all four controllers on the four demo seeds at 300 s.
+Add `--durations 600` or limit `--controllers`/`--seeds` for a smaller bundle.
+The current committed coverage is the `medium` scenario only: 300 s for all four
+controllers on seeds 9001–9004, plus 600 s on seed 9001. “Replay selected”
+therefore needs an exact recorded combination; “Replay last” always replays the
+most recently finished episode (live or recorded). The button help and caption
+name the coverage rather than disabling silently. The recordings are gzipped
+JSON and are regenerated only from the selected agents.
 
 ## Demo seed policy
 
@@ -74,8 +88,12 @@ are illustrative and are never pooled with the official held-out table.
 python -m pytest demo/tests -q
 ```
 
-The tests cover frozen asset loading, seed guards, session-state comparison,
-and the Streamlit views. They do not need SUMO.
+53 demo tests cover frozen asset loading/checksums, seed guards, session-state
+comparison, the shared live/replay completion path, replay availability copy,
+the equal-height signal and navigation fallback, the intersection player frame
+helpers, and the four Streamlit views. They do not need SUMO. `pytest -q` from
+the repository root collects 293 hermetic tests and deselects 9 integration
+tests.
 
 ## Cloud notes
 

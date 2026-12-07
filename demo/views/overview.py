@@ -50,34 +50,46 @@ def render() -> None:
     )
 
     st.markdown("### What you can inspect")
-    left, middle, right = st.columns(3)
-    with left:
-        st.markdown(
-            '<div class="panel"><span class="badge badge-live">Live</span>'
-            "<h4>Watch a controller</h4>"
-            '<div class="small">Run fixed, actuated, RL-only or hybrid on a fresh '
-            "demo seed. The intersection is drawn from SUMO lane geometry and "
-            "updates as vehicles move.</div></div>",
-            unsafe_allow_html=True,
-        )
-    with middle:
-        st.markdown(
-            '<div class="panel"><span class="badge badge-replay">Forecast</span>'
-            "<h4>Inspect the SL input</h4>"
-            '<div class="small">Compare one frozen 300 s-ahead XGBoost/F4 '
-            "prediction with the measured count and inspect the feature row the "
-            "hybrid controller receives.</div></div>",
-            unsafe_allow_html=True,
-        )
-    with right:
-        st.markdown(
-            '<div class="panel"><span class="badge badge-replay">Results</span>'
-            "<h4>Read the evidence</h4>"
-            '<div class="small">The official held-out table, paired bootstrap '
-            "intervals and the negative result are shown exactly as recorded in "
-            "the final evaluation.</div></div>",
-            unsafe_allow_html=True,
-        )
+    # Three equal-height cards; the flex CSS in the theme pushes every CTA to
+    # the bottom of its card so no card ends shorter than its siblings.
+    with st.container(key="overview_cards"):
+        left, middle, right = st.columns(3)
+        with left:
+            st.markdown(
+                '<div class="panel"><span class="badge badge-live">Live</span>'
+                "<h4>Watch a controller</h4>"
+                '<div class="small">Run fixed, actuated, RL-only or hybrid on a fresh '
+                "demo seed. The intersection is drawn from SUMO lane geometry and "
+                "updates as vehicles move.</div></div>",
+                unsafe_allow_html=True,
+            )
+            if st.button("Watch a live run →", type="primary", width="stretch", key="overview_cta_live"):
+                set_view("live")
+                st.rerun()
+        with middle:
+            st.markdown(
+                '<div class="panel"><span class="badge badge-replay">Forecast</span>'
+                "<h4>Inspect the SL input</h4>"
+                '<div class="small">Compare one frozen 300 s-ahead XGBoost/F4 '
+                "prediction with the measured count and inspect the feature row the "
+                "hybrid controller receives.</div></div>",
+                unsafe_allow_html=True,
+            )
+            if st.button("Inspect a forecast →", width="stretch", key="overview_cta_forecast"):
+                set_view("forecast")
+                st.rerun()
+        with right:
+            st.markdown(
+                '<div class="panel"><span class="badge badge-replay">Results</span>'
+                "<h4>Read the evidence</h4>"
+                '<div class="small">The official held-out table, paired bootstrap '
+                "intervals and the negative result are shown exactly as recorded in "
+                "the final evaluation.</div></div>",
+                unsafe_allow_html=True,
+            )
+            if st.button("Open final results →", width="stretch", key="overview_cta_results"):
+                set_view("results")
+                st.rerun()
 
     st.markdown("### System shape")
     st.markdown(
@@ -97,25 +109,10 @@ def render() -> None:
     st.markdown(
         '<div class="note">The 3D signal is the navigation: click the green, amber '
         "or red lens to move between Live run, Forecast and Results. Click the "
-        "pole to return here. The segmented control below the signal is the "
-        "keyboard and accessibility fallback.</div>",
+        "pole to return here. Keyboard shortcuts 1 / 2 / 3 / 0 do the same. If the "
+        "3D signal cannot load, small text links appear in its place.</div>",
         unsafe_allow_html=True,
     )
-
-    st.markdown("### Start here")
-    cols = st.columns(3)
-    with cols[0]:
-        if st.button("Watch a live run →", type="primary", width="stretch"):
-            set_view("live")
-            st.rerun()
-    with cols[1]:
-        if st.button("Inspect a forecast →", width="stretch"):
-            set_view("forecast")
-            st.rerun()
-    with cols[2]:
-        if st.button("Open final results →", width="stretch"):
-            set_view("results")
-            st.rerun()
 
     st.markdown(
         '<div class="small" style="margin-top:1.2rem;">'
