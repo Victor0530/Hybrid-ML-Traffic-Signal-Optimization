@@ -1,6 +1,6 @@
 # S0P + DDQN Hybrid Pivot Plan
 
-**Status:** planning only. No implementation, training, or evaluation has started.
+**Pilot status:** complete — the hard gate failed; the final implementation plan is in §11. This file is retained as the pilot record and will move to `docs/hybrid_state_redesign.md` during the final pass.
 
 **Branch:** `pivot/s0p-ddqn-hybrid`, created from clean `main` at `a5c6477`.
 
@@ -582,3 +582,162 @@ If the gate fails on Wednesday, the current submission is already intact.
 If the pivot fails, the only deliverable from this branch is the S0P
 implementation and a documented negative/limitation result; the current final
 submission remains unchanged.
+
+---
+
+## 11. Final implementation plan (gate failed)
+
+The pilot gate failed: S0P DQN was numerically best but statistically tied with
+DQN S0. S0P DQN did significantly beat the old S1P/S2 hybrid on queue, travel,
+throughput and reward, so the state redesign corrected the old hybrid deficit.
+It did not prove that the hybrid is superior to RL-only.
+
+The final claim is therefore:
+
+> Replacing the time-in-phase feature with SL predictions removed the old
+> hybrid's penalty and made the hybrid competitive with RL-only, but the
+> difference from RL-only is not statistically significant.
+
+DDQN is validation-only. The final controllers are fixed, actuated, DQN S0
+RL-only and S0P DQN hybrid.
+
+### 11.1 Final artifacts
+
+- New hybrid: `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042/`
+  copied from Worker A. Include `checkpoint.pt` and `predictor.joblib`.
+- RL-only stays `models/rl/final_rl_only` (DQN S0, seed 1042).
+- Fresh holdout: seeds `7000–7003`, scenarios `low medium high uneven changing`.
+- Old `6000–6003` final outputs move to
+  `results/final_before_state_redesign/`.
+- New official outputs go to `results/final/`.
+
+### 11.2 Naming
+
+Do not use `pivot` in public files, folders, variables or UI.
+
+| Avoid | Use |
+|---|---|
+| `PIVOT.md` | `docs/hybrid_state_redesign.md` |
+| `results/rl/state_pilot` | `results/rl/state_comparison` |
+| `results/final` (old) | `results/final_before_state_redesign` |
+| `hybrid_dqn_s0p` (final config label) | `hybrid_dqn_s0_predictions` |
+| UI `S0P` | `S0 + predictions` |
+
+Keep serialized state keys `S0`, `S1`, `S0P`, `S1P` for checkpoint
+compatibility. Add display labels; do not rename keys inside existing
+checkpoints. `S0P` means S0 plus four predictions and excludes
+`time_in_phase`.
+
+### 11.3 Code and configuration
+
+1. Copy the Worker A checkpoint into the path above.
+2. Archive the old `results/final/` outputs before running anything new.
+3. Update `configs/final.yaml`:
+   - hybrid agent `hybrid_dqn_s0_predictions`
+   - state `S0P`
+   - checkpoint path above
+   - seeds `7000–7003`
+   - RL-only stays DQN S0
+4. Update `configs/rl_agents.yaml`, `src/reinforcement/agents.py`,
+   `experiments/full_pipeline.py` and `experiments/run_final_evaluation.py`
+   where they name the selected hybrid or final seeds.
+5. Update final-config and pipeline tests.
+6. Keep `S2` as a legacy input alias for the old checkpoint. New saves write
+   `S1P`.
+7. No retraining.
+
+### 11.4 Fresh final evaluation
+
+Run the four final controllers on 20 fresh cells each:
+
+```powershell
+python -m experiments.run_final_evaluation --config configs/final.yaml
+```
+
+Verify:
+
+- exactly 20 cells per controller;
+- no `6000–6003`;
+- hybrid checkpoint is S0P seed 1042;
+- predictor hash matches the frozen XGBoost/F4 predictor;
+- `final_summary.csv` and `final_paired.csv` are rebuilt in `results/final/`.
+
+### 11.5 Reports and documentation
+
+- `docs/assignment_report.md`
+  - final table uses the new S0P holdout;
+  - abstract/conclusion: hybrid is competitive/tied with RL-only, not proven
+    superior;
+  - state-design section explains S1P failure and S0P redesign;
+  - DDQN validation-only and DQN-over-DDQN reason;
+  - old `6000–6003` S1P/S2 result in a short appendix;
+  - limitation: second confirmatory holdout, not pre-registered.
+- `docs/final_report.md`
+  - full state ablation and DDQN comparison;
+  - old and new holdout tables, clearly labelled;
+  - reproduction commands and exact checkpoint paths.
+- `docs/reproduction.md`
+  - new checkpoint, fresh seeds, final-evaluation command;
+  - no retraining required for this result;
+  - no `6000–6003` rerun.
+- `README.md`
+  - final model list and headline;
+  - one short note that the original S1P/S2 hybrid was replaced after the
+    state-design check;
+  - no “pivot” wording.
+- `docs/hybrid_state_redesign.md`
+  - rename and trim this file;
+  - keep design rationale, validation evidence and DDQN rejection;
+  - remove worker handoff/commands from the final repository.
+- `demo/README.md`
+  - new hybrid checkpoint, replays and official results.
+
+### 11.6 Demo and UI
+
+- `demo/config.py`: label `Hybrid DQN — S0 + predictions`; new checkpoint path.
+- `demo/build_assets.py`: copy the new checkpoint and predictor; snapshot new
+  final results; archive old snapshots under
+  `demo/assets/results/before_state_redesign/`; regenerate the manifest.
+- `demo/assets/model_selection/rl_validation.csv`: mark `s0p_dqn` as the selected
+  hybrid, `dqn_s0` as selected RL-only, old `s1p_dqn` as previous/validation-only,
+  and DDQN variants validation-only.
+- `demo/views/results.py`: new official table; small “Why the hybrid changed”
+  note for the old S1P/S2 result; updated negative-result wording and downloads.
+- `demo/views/overview.py`: update KPIs and the negative-result panel.
+- `demo/views/live.py`: new hybrid checkpoint/label; regenerate hybrid replays
+  for demo seeds `9001–9004` at 300 s and 600 s on seed 9001.
+- `demo/views/forecast.py`: SL content unchanged; remove stale hybrid wording.
+- Update `demo/tests` for the new label, official table, old-result note,
+  checkpoint path and model-selection statuses.
+
+### 11.7 Verification
+
+- `pytest -q`
+- `pytest -q -m integration`
+- `pytest demo/tests -q`
+- `python -m demo.build_assets`
+- Manifest: zero hash/size errors.
+- Markdown links and UTF-8 clean.
+- No new `6000–6003` run.
+- Exactly four final controllers.
+- Browser smoke: Overview, Live, Forecast, Results, old-result note, new hybrid
+  replay.
+
+### 11.8 Timeline
+
+| When | Work |
+|---|---|
+| Tuesday | Archive old results, copy checkpoint, update config/tests, launch fresh evaluation |
+| Wednesday | Aggregate new results, update demo assets/replays, draft docs |
+| Thursday | Reports, README, reproduction guide, UI, full verification; freeze |
+| Friday | Final QA, PDF/submission checks; submit by 11:00 pm |
+
+### 11.9 Acceptance
+
+- New S0P DQN holdout is the only official final table.
+- Old S1P/S2 holdout is a clearly labelled appendix.
+- DDQN is validation-only.
+- No retraining and no use of `6000–6003`.
+- Public naming is descriptive; `pivot` is not used for files, folders or UI.
+- If the fresh holdout is a tie or a loss, report it honestly. Do not run a
+  third holdout.
