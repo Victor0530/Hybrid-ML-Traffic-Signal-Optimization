@@ -36,6 +36,7 @@ from demo.config import (
     MODEL_SELECTION_DIR,
     PAIRED_PATH,
     PROJECT_ROOT,
+    RESULTS_DIR,
     RL_SELECTION_PAIRED_PATH,
     RL_SELECTION_PATH,
     RL_SELECTION_BY_SCENARIO_PATH,
@@ -45,6 +46,7 @@ from demo.config import (
 from src.supervised.predictor import Predictor
 
 SOURCE_RESULTS = PROJECT_ROOT / "results" / "final"
+SOURCE_ARCHIVED_RESULTS = PROJECT_ROOT / "results" / "final_before_state_redesign"
 SOURCE_TEST = PROJECT_ROOT / "data" / "processed" / "splits" / "test.csv"
 SOURCE_XGBOOST = PROJECT_ROOT / "models" / "sl" / "F4" / "xgboost" / "predictor.joblib"
 SOURCE_RL_ONLY = PROJECT_ROOT / "models" / "rl" / "final_rl_only" / "checkpoint.pt"
@@ -53,8 +55,11 @@ SOURCE_HYBRID = (
     / "models"
     / "rl"
     / "hybrid"
-    / "hybrid_dqn"
+    / "hybrid_dqn_s0_predictions"
     / "medium_seed1042"
+)
+SOURCE_S0P_EVAL = (
+    PROJECT_ROOT / "results" / "rl" / "state_pilot" / "eval" / "hybrid_dqn_s0p"
 )
 
 # Model-selection snapshots are copied from frozen validation outputs only.
@@ -91,6 +96,14 @@ RL_EXTENDED_DIRS = {
     "reinforce": PROJECT_ROOT / "results" / "rl" / "reinforce",
     "longest_queue_first": PROJECT_ROOT / "results" / "rl" / "longest_queue_first",
     "hybrid_s2": PROJECT_ROOT / "results" / "rl" / "hybrid_eval" / "hybrid_dqn",
+    "s0p_dqn": SOURCE_S0P_EVAL,
+}
+# Selection roles for the extra validation rows.  Only the S0P hybrid is the
+# currently selected hybrid; the legacy S1P (formerly S2) row is retained as
+# the previous hybrid's measured validation evidence.
+RL_EXTENDED_STATUS = {
+    "s0p_dqn": "selected_hybrid",
+    "hybrid_s2": "previous_hybrid",
 }
 RL_METRIC_KEYS = (
     "mean_queue_total",
@@ -135,17 +148,48 @@ def _metrics(actual: np.ndarray, prediction: np.ndarray) -> dict[str, Any]:
 
 
 def _copy_results() -> None:
+    _archive_old_results()
     _copy(SOURCE_RESULTS / "final_summary.csv", SUMMARY_PATH)
     _copy(SOURCE_RESULTS / "final_paired.csv", PAIRED_PATH)
 
 
+def _archive_old_results() -> None:
+    """Preserve the pre-redesign result snapshot before copying the new one."""
+    archive_dir = RESULTS_DIR / "before_state_redesign"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    current = {
+        "final_summary.csv": SUMMARY_PATH,
+        "final_paired.csv": PAIRED_PATH,
+    }
+    for name, asset_path in current.items():
+        destination = archive_dir / name
+        if destination.is_file():
+            continue
+        archived_source = SOURCE_ARCHIVED_RESULTS / name
+        new_source = SOURCE_RESULTS / name
+        if archived_source.is_file():
+            source = archived_source
+        elif asset_path.is_file() and not _same_bytes(asset_path, new_source):
+            # No repository archive is available, but the current demo snapshot
+            # is not the new result, so it is safe to archive it.
+            source = asset_path
+        else:
+            raise FileNotFoundError(
+                "Cannot preserve the pre-redesign demo results: no "
+                f"{archived_source} and no distinct {asset_path}"
+            )
+        shutil.copy2(source, destination)
+
+
+def _same_bytes(left: Path, right: Path) -> bool:
+    return left.is_file() and right.is_file() and _sha256(left) == _sha256(right)
+
+
 def _copy_checkpoints() -> None:
     _copy(SOURCE_RL_ONLY, CHECKPOINT_DIR / "rl_only" / "checkpoint.pt")
-    _copy(SOURCE_HYBRID / "checkpoint.pt", CHECKPOINT_DIR / "hybrid" / "checkpoint.pt")
-    _copy(
-        SOURCE_HYBRID / "predictor.joblib",
-        CHECKPOINT_DIR / "hybrid" / "predictor.joblib",
-    )
+    target = CHECKPOINT_DIR / "hybrid_s0_predictions"
+    _copy(SOURCE_HYBRID / "checkpoint.pt", target / "checkpoint.pt")
+    _copy(SOURCE_HYBRID / "predictor.joblib", target / "predictor.joblib")
     _copy(SOURCE_XGBOOST, CHECKPOINT_DIR / "sl" / "xgboost" / "predictor.joblib")
 
 
@@ -281,7 +325,7 @@ def _build_sl_selection() -> pd.DataFrame:
 
 def _eval_metric_means(directory: Path) -> dict[str, float]:
     """Average one metric mean across all stored 20-cell evaluation files."""
-    paths = sorted(directory.glob("eval_*.json"))
+    paths = sorted(directory.rglob("eval_*.json"))
     if not paths:
         raise FileNotFoundError(f"No eval_*.json under {directory}")
     values: dict[str, list[float]] = {key: [] for key in RL_METRIC_KEYS}
@@ -298,7 +342,7 @@ def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     summary_source = SOURCE_RL_VALIDATION / "final_summary.csv"
     summary = pd.read_csv(summary_source)
     status = {
-        "dqn_s0": "selected",
+        "dqn_s0": "selected_rl_only",
         "fixed": "reference",
         "q_learning": "validation_only",
         "dqn_s1": "validation_only",
@@ -329,7 +373,7 @@ def _build_rl_selection() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                 "mean_travel_time_s": means["mean_travel_time_s"],
                 "throughput_veh_per_h": means["throughput_veh_per_h"],
                 "total_reward": means["total_reward"],
-                "status": "final_hybrid" if controller == "hybrid_s2" else "validation_only",
+                "status": RL_EXTENDED_STATUS.get(controller, "validation_only"),
                 "source": directory.relative_to(PROJECT_ROOT).as_posix(),
             }
         )
@@ -444,13 +488,18 @@ def _write_manifest() -> None:
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source_commit": _source_commit(),
         "demo_seeds": list(DEMO_SEEDS),
-        "reserved_seeds": [6000, 6001, 6002, 6003],
+        "reserved_seeds": [6000, 6001, 6002, 6003, 7000, 7001, 7002, 7003],
+        "official_held_out_seeds": [7000, 7001, 7002, 7003],
+        "archived_result_snapshot": "results/before_state_redesign",
         "note": (
             "Curated demo snapshots. Forecast predictions and official result "
             "tables are frozen; demo live/replay episodes are illustrative and "
-            "are not held-out results. Model-selection snapshots are frozen "
-            "validation comparisons (SL: F4 validation split; RL: 20 validation "
-            "cells, seeds 42-45); they are not official held-out results."
+            "are not held-out results. The official result uses held-out seeds "
+            "7000-7003; the earlier 6000-6003 S1P/S2 snapshot is archived under "
+            "results/before_state_redesign as pre-redesign evidence only. "
+            "Model-selection snapshots are frozen validation comparisons (SL: F4 "
+            "validation split; RL: 20 validation cells, seeds 42-45); they are "
+            "not official held-out results."
         ),
         "model_selection_sources": [
             SOURCE_SL_METRICS.relative_to(PROJECT_ROOT).as_posix(),

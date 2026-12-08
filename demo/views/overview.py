@@ -12,39 +12,40 @@ from demo.theme import kpi
 def render() -> None:
     summary = load_summary()
     fixed_queue = float(summary.loc[summary["controller"] == "fixed", "mean_queue_total_mean"].iloc[0])
-    rl_queue = float(summary.loc[summary["controller"] == "rl_only", "mean_queue_total_mean"].iloc[0])
-    rl_waiting = float(
-        summary.loc[summary["controller"] == "rl_only", "mean_waiting_total_mean"].iloc[0]
+    hybrid_queue = float(summary.loc[summary["controller"] == "hybrid", "mean_queue_total_mean"].iloc[0])
+    hybrid_waiting = float(
+        summary.loc[summary["controller"] == "hybrid", "mean_waiting_total_mean"].iloc[0]
     )
     fixed_waiting = float(
         summary.loc[summary["controller"] == "fixed", "mean_waiting_total_mean"].iloc[0]
     )
-    rl_travel = float(
-        summary.loc[summary["controller"] == "rl_only", "mean_travel_time_s_mean"].iloc[0]
+    hybrid_travel = float(
+        summary.loc[summary["controller"] == "hybrid", "mean_travel_time_s_mean"].iloc[0]
     )
     fixed_travel = float(
         summary.loc[summary["controller"] == "fixed", "mean_travel_time_s_mean"].iloc[0]
     )
 
-    queue_delta = (rl_queue / fixed_queue - 1.0) * 100.0
-    waiting_delta = (rl_waiting / fixed_waiting - 1.0) * 100.0
-    travel_delta = (rl_travel / fixed_travel - 1.0) * 100.0
+    queue_delta = (hybrid_queue / fixed_queue - 1.0) * 100.0
+    waiting_delta = (hybrid_waiting / fixed_waiting - 1.0) * 100.0
+    travel_delta = (hybrid_travel / fixed_travel - 1.0) * 100.0
 
     st.markdown(
         f'<div class="kpi-grid">'
-        f'{kpi(f"{queue_delta:+.1f}%", "RL-only queue vs fixed time", "lower is better")}'
-        f'{kpi(f"{waiting_delta:+.1f}%", "RL-only waiting vs fixed time", "lower is better")}'
-        f'{kpi(f"{travel_delta:+.1f}%", "RL-only travel time vs fixed", "lower is better")}'
+        f'{kpi(f"{queue_delta:+.1f}%", "S0P hybrid queue vs fixed time", "lower is better")}'
+        f'{kpi(f"{waiting_delta:+.1f}%", "S0P hybrid waiting vs fixed time", "lower is better")}'
+        f'{kpi(f"{travel_delta:+.1f}%", "S0P hybrid travel time vs fixed", "lower is better")}'
         f"</div>",
         unsafe_allow_html=True,
     )
 
     st.markdown(
-        '<div class="negative">'
-        "<strong>The hybrid did not beat RL-only.</strong> "
-        "All three adaptive controllers significantly beat fixed time, but they are "
-        "statistically tied overall. RL-only is numerically best; the four SL "
-        "predictions did not translate into a clear hybrid advantage."
+        '<div class="note">'
+        "<strong>The S0P hybrid is numerically ahead of RL-only, but not "
+        "robustly.</strong> It leads on queue, waiting and travel while trailing "
+        "slightly on throughput; no hybrid-vs-RL-only comparison survives the "
+        "six-pair Bonferroni correction, so the two are statistically tied. All "
+        "three adaptive controllers beat fixed time significantly."
         "</div>",
         unsafe_allow_html=True,
     )
@@ -100,7 +101,7 @@ def render() -> None:
         '<span class="arch-arrow">→</span>'
         '<span class="arch-node">XGBoost / F4</span>'
         '<span class="arch-arrow">→</span>'
-        '<span class="arch-node">DQN S0 / S2</span>'
+        '<span class="arch-node">DQN S0 / S0P</span>'
         '<span class="arch-arrow">→</span>'
         '<span class="arch-node">green phase</span>'
         "</div>",
@@ -117,7 +118,7 @@ def render() -> None:
     st.markdown(
         '<div class="small" style="margin-top:1.2rem;">'
         "Official numbers come from the held-out evaluation "
-        "(seeds 6000–6003). Live demo runs use fresh seeds 9001–9004 and are "
+        "(seeds 7000–7003). Live demo runs use fresh seeds 9001–9004 and are "
         "illustrative only; they are never pooled with the official table.</div>",
         unsafe_allow_html=True,
     )

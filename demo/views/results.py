@@ -44,7 +44,9 @@ METRIC_CHOICES = {
 }
 
 RL_LABELS = {
-    "dqn_s0": "DQN S0",
+    "dqn_s0": "S0 DQN RL-only",
+    "s0p_dqn": "S0P DQN hybrid",
+    "hybrid_s2": "S1P DQN hybrid (previous)",
     "dqn_s1": "DQN S1",
     "double_dqn_s0": "Double DQN S0",
     "double_dqn": "Double DQN S1",
@@ -53,11 +55,12 @@ RL_LABELS = {
     "sarsa": "SARSA S1",
     "reinforce": "REINFORCE S1",
     "longest_queue_first": "Longest-queue-first",
-    "hybrid_s2": "Hybrid DQN S2",
     "fixed": "Fixed time",
 }
 RL_ORDER = (
     "dqn_s0",
+    "s0p_dqn",
+    "hybrid_s2",
     "dqn_s1",
     "double_dqn_s0",
     "double_dqn",
@@ -66,11 +69,12 @@ RL_ORDER = (
     "sarsa",
     "reinforce",
     "longest_queue_first",
-    "hybrid_s2",
     "fixed",
 )
 RL_ROLE = {
     "dqn_s0": "Selected → RL-only",
+    "s0p_dqn": "Selected → hybrid",
+    "hybrid_s2": "Previous hybrid (archived)",
     "dqn_s1": "Validation-only",
     "double_dqn_s0": "Validation-only",
     "double_dqn": "Validation-only",
@@ -79,7 +83,6 @@ RL_ROLE = {
     "sarsa": "Validation-only",
     "reinforce": "Validation-only",
     "longest_queue_first": "Validation-only",
-    "hybrid_s2": "Final hybrid",
     "fixed": "Reference",
 }
 
@@ -279,10 +282,12 @@ def _rl_selection_section() -> None:
             "learned configuration is averaged over three training seeds; "
             "fixed-time and longest-queue-first have one 20-cell evaluation. "
             "These are development numbers, **not** the official held-out results "
-            "above. DQN S0 was selected and became the RL-only controller in the "
-            "[official held-out table](#official-results); the additional learned, "
-            "tabular and heuristic rows are validation comparisons, not finalists, "
-            "and Hybrid S2 is the final hybrid configuration."
+            "above; see the [official held-out table](#official-results). DQN S0 "
+            "was selected as the RL-only controller, and the S0P "
+            "DQN (S0 plus four predictions) is the final hybrid. The legacy S1P "
+            "(formerly S2) hybrid is kept as previous-hybrid evidence; the "
+            "Double DQN rows are validation-only comparisons and were not "
+            "substituted for either selected controller."
         )
         selection = load_rl_selection().set_index("controller")
         metrics = [
@@ -312,8 +317,10 @@ def _rl_selection_section() -> None:
                     classes[(r, c)] = "best"
             cells.append(RL_ROLE[controller])
             rows.append(cells)
-            if controller == "dqn_s0":
+            if controller in {"dqn_s0", "s0p_dqn"}:
                 classes[(r, len(metrics) + 1)] = "status-selected"
+            elif controller == "hybrid_s2":
+                classes[(r, len(metrics) + 1)] = "status-muted"
         st.markdown(
             html_table(
                 ["Controller"] + [label for _, label, _, _ in metrics] + ["Role"],
@@ -333,6 +340,24 @@ def _rl_selection_section() -> None:
             "stored per-agent evaluation files via `python -m demo.build_assets`; "
             "nothing is retrained here."
         )
+
+        hybrid_copy = (
+            "**Why the hybrid is S0P** (measured validation means over the same "
+            "20 cells): S0P records queue "
+            f'{float(selection.loc["s0p_dqn", "mean_queue_total"]):.3f}, waiting '
+            f'{float(selection.loc["s0p_dqn", "mean_waiting_total"]):.1f} s and travel '
+            f'{float(selection.loc["s0p_dqn", "mean_travel_time_s"]):.1f} s. '
+            "The legacy S1P hybrid records "
+            f'{float(selection.loc["hybrid_s2", "mean_queue_total"]):.3f}, '
+            f'{float(selection.loc["hybrid_s2", "mean_waiting_total"]):.1f} s and '
+            f'{float(selection.loc["hybrid_s2", "mean_travel_time_s"]):.1f} s; '
+            "RL-only S0 records "
+            f'{float(selection.loc["dqn_s0", "mean_queue_total"]):.3f}, '
+            f'{float(selection.loc["dqn_s0", "mean_waiting_total"]):.1f} s and '
+            f'{float(selection.loc["dqn_s0", "mean_travel_time_s"]):.1f} s. '
+            "These validation differences are not the official held-out result."
+        )
+        st.markdown(hybrid_copy)
 
         st.markdown("**Why DQN S0 was selected** (measured validation pairs, S0 − other):")
         bullets = []
@@ -359,8 +384,9 @@ def _rl_selection_section() -> None:
             bullets.append(
                 f"- **Versus Double DQN:** Double DQN S0 is numerically slightly "
                 f"lower on queue ({ddqn_s0_queue:.3f} vs {s0_queue:.3f}) and waiting "
-                f"({ddqn_s0_waiting:.1f} s vs {s0_waiting:.1f} s), but the gain is "
-                "small and does not justify replacing the simpler DQN S0. Double "
+                f"({ddqn_s0_waiting:.1f} s vs {s0_waiting:.1f} s) than DQN S0, but "
+                "the gain is small and does not justify replacing the selected "
+                "simpler RL-only controller. Double "
                 f"DQN S1 is level with DQN S1 (queue {ddqn_s1_queue:.3f} vs "
                 f"{s1_queue:.3f}); the S0−S1 queue difference is "
                 f"{float(s0_ddqn['mean_diff']):+.3f} "
@@ -409,15 +435,16 @@ def _rl_selection_section() -> None:
         s0_fixed_waiting = rl_selection_paired_row("dqn_s0", "fixed", "mean_waiting_total")
         if s0_fixed_queue is not None and s0_fixed_waiting is not None:
             bullets.append(
-                "- **Overall:** DQN S0 remains the selected RL-only controller. "
-                "It beats fixed time on queue in "
+                "- **Overall:** DQN S0 remains the selected RL-only controller, "
+                "and S0P is the selected hybrid. DQN S0 beats fixed time on queue "
+                "in "
                 f'{int(s0_fixed_queue["a_better_cells"])}/'
                 f'{int(s0_fixed_queue["n_cells"])} cells and on waiting in '
                 f'{int(s0_fixed_waiting["a_better_cells"])}/'
                 f'{int(s0_fixed_waiting["n_cells"])} cells. Double DQN S0 is a '
                 "small numerical improvement but was not substituted for the "
-                "selected DQN S0; the additional rows are validation-only and do "
-                "not change the official held-out result."
+                "selected RL-only controller; the Double DQN rows are "
+                "validation-only and do not change the official held-out result."
             )
         st.markdown("\n".join(bullets))
 
@@ -435,12 +462,13 @@ def render() -> None:
     st.markdown(
         f"{badge('official held-out', 'replay')} "
         '<span class="small">5 scenarios × 4 reserved seeds = 20 cells per controller. '
-        "Seeds 6000–6003 were evaluated once; they are not demo seeds.</span>",
+        "Seeds 7000–7003 were evaluated once; they are not demo seeds. The earlier "
+        "6000–6003 S1P/S2 snapshot is archived pre-redesign evidence only.</span>",
         unsafe_allow_html=True,
     )
     st.markdown(
         '<div class="note"><strong>Results vs Forecast:</strong> this page shows '
-        "controller outcomes on the reserved held-out seeds (6000–6003). The "
+        "controller outcomes on the reserved held-out seeds (7000–7003). The "
         "Forecast page shows the quality of the SL predictor on its frozen test "
         "split (seeds 42–45) — a different evaluation of a different artifact. "
         "The two are never pooled.</div>",
@@ -452,9 +480,11 @@ def render() -> None:
     st.markdown(_summary_table(summary), unsafe_allow_html=True)
     st.caption(
         "★ marks the best value per metric: lower is better for travel time, "
-        "queue and waiting; higher is better for throughput. Travel time is "
-        "measured for completed vehicles; queue and waiting are summed over the "
-        "four approaches at each decision step."
+        "queue and waiting; higher is better for throughput. The S0P DQN hybrid "
+        "is numerically best on queue, waiting and travel; the S0 DQN RL-only "
+        "controller is best on throughput. Travel time is measured for completed "
+        "vehicles; queue and waiting are summed over the four approaches at each "
+        "decision step."
     )
 
     st.markdown("### Compare one metric")
@@ -496,30 +526,60 @@ def render() -> None:
             unsafe_allow_html=True,
         )
 
-    st.markdown("### The negative result")
+    st.markdown("### Hybrid vs RL-only")
     travel = paired_row("hybrid", "rl_only", "mean_travel_time_s")
     queue = paired_row("hybrid", "rl_only", "mean_queue_total")
     waiting = paired_row("hybrid", "rl_only", "mean_waiting_total")
+    throughput = paired_row("hybrid", "rl_only", "throughput_veh_per_h")
+    reward = paired_row("hybrid", "rl_only", "total_reward")
     threshold = 0.05 / comparison_count()
-    if travel is not None and queue is not None and waiting is not None:
+    if (
+        travel is not None
+        and queue is not None
+        and waiting is not None
+        and throughput is not None
+        and reward is not None
+    ):
         st.markdown(
-            '<div class="negative">'
-            "<strong>Hybrid vs RL-only is statistically tied overall.</strong><br>"
-            f"Travel time: {float(travel['mean_diff']):+.3f} s "
+            '<div class="note">'
+            "<strong>S0P hybrid is numerically ahead, not a robust win.</strong><br>"
+            f"Queue: {float(queue['mean_diff']):+.3f} vehicles "
+            f"(95% CI {float(queue['ci_low']):+.3f} to {float(queue['ci_high']):+.3f}), "
+            f"p = {fmt_p(float(queue['wilcoxon_p']))}, "
+            f"{int(queue['a_better_cells'])}/{int(queue['n_cells'])} cells. "
+            f"Waiting: {float(waiting['mean_diff']):+.3f} s "
+            f"(95% CI {float(waiting['ci_low']):+.3f} to {float(waiting['ci_high']):+.3f}), "
+            f"p = {fmt_p(float(waiting['wilcoxon_p']))}, "
+            f"{int(waiting['a_better_cells'])}/{int(waiting['n_cells'])} cells. "
+            f"Travel: {float(travel['mean_diff']):+.3f} s "
             f"(95% CI {float(travel['ci_low']):+.3f} to {float(travel['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(travel['wilcoxon_p']))}. "
-            f"Queue: {float(queue['mean_diff']):+.3f} vehicles, "
-            f"p = {fmt_p(float(queue['wilcoxon_p']))}. "
-            f"Waiting: {float(waiting['mean_diff']):+.3f} s, "
-            f"p = {fmt_p(float(waiting['wilcoxon_p']))}.<br><br>"
+            f"p = {fmt_p(float(travel['wilcoxon_p']))}, "
+            f"{int(travel['a_better_cells'])}/{int(travel['n_cells'])} cells. "
+            f"Throughput: {float(throughput['mean_diff']):+.3f} veh/h "
+            f"(95% CI {float(throughput['ci_low']):+.3f} to {float(throughput['ci_high']):+.3f}), "
+            f"p = {fmt_p(float(throughput['wilcoxon_p']))}. "
+            f"Reward: {float(reward['mean_diff']):+.3f} "
+            f"(95% CI {float(reward['ci_low']):+.3f} to {float(reward['ci_high']):+.3f}), "
+            f"p = {fmt_p(float(reward['wilcoxon_p']))}.<br><br>"
             f"With six controller pairs, the Bonferroni threshold is "
-            f"0.05 / 6 = {threshold:.4f}. The travel-time result is not robust "
-            "to that correction, and the queue and waiting comparisons are not "
-            "significant. The extra SL forecasts did not produce a clear control "
-            "advantage."
+            f"0.05 / 6 = {threshold:.4f}. None of the hybrid-vs-RL-only "
+            "comparisons survives that correction, so the gain is nominal: the "
+            "hybrid is statistically tied with RL-only, not a demonstrated win."
             "</div>",
             unsafe_allow_html=True,
         )
+
+    st.markdown("### Why the hybrid changed")
+    st.markdown(
+        '<div class="note">The earlier S1P (formerly S2) hybrid, evaluated on the '
+        "archived 6000–6003 run, recorded queue 17.388, waiting 360.124 s and "
+        "travel 120.546 s. The final S0P hybrid uses S0 plus the four forecasts "
+        "and records queue 15.218, waiting 320.238 s and travel 114.626 s on the "
+        "new 7000–7003 held-out run. The old snapshot is kept under "
+        "<code>results/before_state_redesign/</code> as pre-redesign evidence only "
+        "and is not part of the official table.</div>",
+        unsafe_allow_html=True,
+    )
 
     _rl_selection_section()
 

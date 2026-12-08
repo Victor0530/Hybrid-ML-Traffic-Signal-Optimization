@@ -8,9 +8,10 @@ The Streamlit demonstration app. It has four views:
 - **Forecast** — inspect a frozen XGBoost/F4 300 s-ahead prediction and the exact
   feature row the hybrid controller receives, plus a collapsible validation-only
   table of the SL validation comparison, including the additional k-NN/MLP checks.
-- **Results** — the official held-out table, paired bootstrap intervals, the
-  negative hybrid result, best-value highlighting and a collapsible RL
-  model-selection comparison, including SARSA, REINFORCE and longest-queue-first.
+- **Results** — the official held-out table, paired bootstrap intervals, the S0P
+  hybrid's nominal-but-not-robust lead over RL-only, best-value highlighting and a
+  collapsible RL model-selection comparison, including SARSA, REINFORCE and
+  longest-queue-first.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
 Forecast, red → Results, pole → Overview. It is centred under the title at the
@@ -38,11 +39,11 @@ Forecast, Results and recorded replays are self-contained.
 ```text
 demo/assets/
   MANIFEST.json
-  results/          # final_summary.csv, final_paired.csv
+  results/          # final_summary.csv, final_paired.csv, archived pre-redesign snapshot
   forecast/         # test predictions, feature sample, model card
   model_selection/  # frozen SL/RL validation comparison snapshots
   replays/          # gzipped 300 s / 600 s recordings
-  checkpoints/      # selected RL-only, hybrid and XGBoost artifacts (~1.2 MB)
+  checkpoints/      # selected RL-only, S0P hybrid and XGBoost artifacts (~1.9 MB)
 ```
 
 `models/`, `results/` and `data/` remain gitignored. `demo/assets/` is generated
@@ -51,6 +52,13 @@ from the frozen final artifacts with:
 ```powershell
 python -m demo.build_assets
 ```
+
+The final hybrid is the **S0P DQN hybrid** (`hybrid_dqn_s0_predictions`, state
+`S0P`). Its checkpoint and predictor are copied to
+`checkpoints/hybrid_s0_predictions/`; the previous `checkpoints/hybrid/` folder is
+retained alongside it. The official tables come from `results/final/` (held-out
+seeds 7000–7003), while the earlier 6000–6003 snapshot is kept under
+`results/before_state_redesign/` as pre-redesign evidence.
 
 This copies the official tables and selected checkpoints, derives the forecast
 page's test predictions, and snapshots the validation-only model-selection
@@ -78,9 +86,16 @@ JSON and are regenerated only from the selected agents.
 
 ## Demo seed policy
 
-Live and replay episodes use **9001–9004** only. The reserved held-out seeds
-**6000–6003** are rejected in code and are never used by the demo. Demo episodes
-are illustrative and are never pooled with the official held-out table.
+Live and replay episodes use **9001–9004** only. Both held-out sets are in
+`RESERVED_SEEDS` and are rejected in code:
+
+- **7000–7003** — the current official held-out evaluation.
+- **6000–6003** — the archived pre-redesign snapshot seeds.
+
+The 6000–6003 S1P/S2 result is archived under
+`demo/assets/results/before_state_redesign/` as pre-redesign evidence and is not
+part of the current official table. Demo episodes are illustrative and are never
+pooled with the official held-out table.
 
 ## Tests
 
@@ -88,11 +103,11 @@ are illustrative and are never pooled with the official held-out table.
 python -m pytest demo/tests -q
 ```
 
-53 demo tests cover frozen asset loading/checksums, seed guards, session-state
+67 demo tests cover frozen asset loading/checksums, seed guards, session-state
 comparison, the shared live/replay completion path, replay availability copy,
 the equal-height signal and navigation fallback, the intersection player frame
 helpers, and the four Streamlit views. They do not need SUMO. `pytest -q` from
-the repository root collects 293 hermetic tests and deselects 9 integration
+the repository root collects 320 hermetic tests and deselects 9 integration
 tests.
 
 ## Cloud notes

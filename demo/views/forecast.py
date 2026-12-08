@@ -318,7 +318,7 @@ def render() -> None:
         "selected model was ever scored on the test split; the other candidates’ "
         "validation numbers are in the collapsible table below. And not a "
         "controller evaluation: no signal acts on these predictions here. "
-        "Controller outcomes on the reserved held-out seeds (6000–6003) are in "
+        "Controller outcomes on the reserved held-out seeds (7000–7003) are in "
         "Results.</div></div>"
         "</div>",
         unsafe_allow_html=True,
@@ -433,7 +433,7 @@ def render() -> None:
 
     st.markdown(
         '<div class="note"><strong>How the hybrid uses this:</strong> the four '
-        "predicted approach counts become the last four values of the S2 state. "
+        "predicted approach counts become the last four values of the S0P state. "
         "RL-only uses S0 and never sees the forecast. If the forecast is noisy, "
         "the hybrid inherits that noise at every decision.</div>",
         unsafe_allow_html=True,

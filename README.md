@@ -7,11 +7,12 @@ A simulation-based machine learning project that investigates whether combining 
 > **Primary environment:** Eclipse SUMO  
 > **Main implementation language:** Python
 
-**Final result:** all three adaptive controllers beat fixed time, but they are
-statistically tied overall. The RL-only S0 controller was numerically best
-(queue −29.4%, waiting −29.1%), the actuated controller was close behind
-(−26.6%, −26.4%), and the hybrid S2 controller (−25.4%, −26.1%) did not improve
-on RL-only.
+**Final result:** all three adaptive controllers beat fixed time. The redesigned
+S0P DQN hybrid is numerically best on queue, waiting and travel; the S0 DQN
+RL-only controller is 0.8 veh/h higher on throughput. The hybrid's advantage
+over RL-only is small and does not survive correction for multiple comparisons,
+so the defensible claim is “competitive and numerically ahead”, not “proven
+better”.
 
 ---
 
@@ -124,13 +125,15 @@ In this project:
 
 - **Agent:** the traffic signal controller.
 - **Environment:** the SUMO simulation, wrapped with a `reset`/`step` interface.
-- **State:** per-approach counts, queues and mean speeds, plus signal phase; S1 adds time in phase, and the hybrid S2 state adds four SL predictions.
+- **State:** per-approach counts, queues and mean speeds, plus signal phase (S0); S1 adds time in phase; S0P adds four SL predictions to S0 without time in phase; S1P is S1 plus predictions (the old S2 vector). The final hybrid uses S0P.
 - **Action:** one of the two through-green phases (`{0, 4}`). The environment inserts the appropriate yellow and protected-left clearance phases, so the agent cannot violate signal safety.
 - **Reward:** `reward = -(1.0 * total_queue + 0.1 * total_waiting_time)` at each 15 s decision; both components are logged separately. A negative return is a cost convention, not an error.
 
-Algorithms compared: tabular Q-Learning (S0/S1), SARSA, DQN (S0/S1), Double DQN (S0/S1), REINFORCE and longest-queue-first. All learned agents were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds; longest-queue-first is a deterministic heuristic. These are validation comparisons, and DQN S0 was selected as the RL-only controller.
+Algorithms compared: tabular Q-Learning (S0/S1), SARSA, DQN (S0/S1), Double DQN (S0/S1), REINFORCE and longest-queue-first. All learned agents were trained **without SL predictions** on the `medium` scenario for 200 episodes × 3,600 s across three seeds; longest-queue-first is a deterministic heuristic. These are validation comparisons, and **DQN S0** was selected as the RL-only controller.
 
-The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning S1 did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0; Double DQN S1 was indistinguishable from DQN S1, while Double DQN S0 was slightly better numerically (queue 15.637 vs 15.888) but did not justify replacing the simpler selected DQN S0.
+The state-representation ablation compared S0 (counts, queues, speeds, phase) with S1 (S0 plus time in phase). S0 performed better, and **DQN S0 seed 1042** was selected. On the Poisson validation grid it reduced queue by 29.2% and waiting by 27.3% versus fixed time. Q-Learning S1 did not beat fixed time overall (queue −8.0%, waiting +10.9%) and was significantly worse than DQN S0; Double DQN S1 was indistinguishable from DQN S1. Double DQN S0 was slightly better numerically (queue 15.637 vs 15.888) but did not justify replacing the simpler selected DQN S0.
+
+The hybrid state was then redesigned. **S0P** adds the four predictions directly to S0 and omits the raw time-in-phase scalar. On validation, S0P DQN reached 15.479 queue, 326.573 s waiting and 115.423 s travel, better than S0 DQN (15.888 / 341.745 / 116.165), but the paired difference was not statistically significant. S0P Double DQN was worse than S0P DQN on queue and travel, so DQN was retained. The old S1P (S2) design remains documented as validation evidence and as a pre-redesign holdout result.
 
 RL evaluation also reports learning-curve stability and seed variance, phase-switch chatter, wasted green time, minor-approach starvation, recovery time and perturbation sensitivity. See the RL sections of [`docs/final_report.md`](docs/final_report.md).
 
@@ -142,13 +145,13 @@ The hybrid workflow is:
 
 1. SUMO provides current traffic observations.
 2. The frozen SL model predicts future traffic volume for the four approaches.
-3. The four predictions are appended to the S1 state to form S2.
+3. The four predictions are appended to the S0 state to form S0P; no raw time-in-phase scalar is added.
 4. The hybrid RL agent uses current and predicted traffic information to select a signal action.
 5. SUMO executes the action and returns updated observations and reward.
 
-**Important:** the hybrid agent was trained from scratch on the expanded S2 state; the RL-only checkpoint was not reused unchanged. The predictor exposes a runtime contract (F4 feature order, 300 s horizon, 5 s sampling) and the hybrid refuses to start if a saved predictor does not match it.
+**Important:** the hybrid agent was trained from scratch on S0P; the RL-only checkpoint was not reused unchanged. The predictor exposes a runtime contract (F4 feature order, 300 s horizon, 5 s sampling) and the hybrid refuses to start if a saved predictor does not match it. The older S1P (S2) vector is retained as a legacy alias for old checkpoints and validation evidence.
 
-The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the held-out test it beat fixed time (queue −25.4%, waiting −26.1%) but did not improve on RL-only S0, and was statistically tied with actuated. See the hybrid section of [`docs/final_report.md`](docs/final_report.md).
+The hybrid controller uses only model-generated predictions; future ground-truth counts are never supplied as input. On the fresh held-out seeds `7000–7003` it beat fixed time (queue −31.1%, waiting −30.3%) and was numerically best on queue, waiting and travel. Its advantage over RL-only is small and not robust after multiple-comparison correction. See the hybrid-state note [`docs/hybrid_state_redesign.md`](docs/hybrid_state_redesign.md) and the final results in [`docs/final_report.md`](docs/final_report.md).
 
 ## 5. Role of SUMO
 
@@ -205,23 +208,25 @@ The system was tested on the five configured traffic conditions:
 - Uneven demand (north 800, south/east 250, west 600 veh/h).
 - Changing demand (400 → 800 at 1,800 s → 400 at 2,700 s).
 
-The final comparison used the same network, demand files, 3,600 s duration and reserved test seeds `6000–6003` for every controller — 20 matched cells per controller:
+The final comparison used the same network, demand files, 3,600 s duration and fresh held-out seeds `7000–7003` for every controller — 20 matched cells per controller:
 
 | Controller | Purpose |
 |---|---|
 | Fixed-time | Traditional 90 s signal programme. |
 | Actuated | Rule-based adaptive control (10 s min green, 45 s max, queue gap-out). |
-| Optimised RL-only | DQN S0, using current observations only. |
-| Hybrid SL + RL | DQN S2, using observations plus frozen XGBoost/F4 predictions. |
+| S0 DQN RL-only | DQN S0, using current observations only. |
+| S0P DQN hybrid | DQN S0P, using current observations plus frozen XGBoost/F4 predictions, without time in phase. |
 
 Held-out results (mean over the 20 matched cells):
 
 | Controller | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
-| Fixed-time | 23.325 | 487.512 | 132.892 | 1,975.2 |
-| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
-| Hybrid SL + RL | 17.388 | 360.124 | 120.546 | 1,994.0 |
-| RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
+| Fixed-time | 22.101 | 459.197 | 129.633 | 1,975.9 |
+| Actuated | 17.402 | 365.688 | 120.212 | 1,995.6 |
+| S0 DQN RL-only | 15.731 | 329.565 | 115.786 | **1,998.4** |
+| S0P DQN hybrid | **15.218** | **320.238** | **114.626** | 1,997.6 |
+
+All three adaptive controllers beat fixed time strongly. The hybrid is numerically best on queue, waiting and travel; RL-only is 0.8 veh/h higher on throughput. Paired hybrid − RL-only differences are queue −0.513 (95% CI [−0.956, −0.114], p=0.0395), waiting −9.327 s (CI [−18.186, −0.261], p=0.0569), travel −1.160 s (CI [−2.360, −0.199], p=0.0448), and throughput −0.800 (CI [−2.950, +1.300], p=0.5123). Queue, travel and reward are nominally significant but do not survive Bonferroni correction across six adaptive comparisons; the result is a small numerical advantage, not a proven win.
 
 ### Evaluation metrics
 
@@ -317,9 +322,10 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── record_replays.py     # gzipped no-SUMO replay recordings
 │   └── assets/               # committed curated demo inputs
 │
-├── tests/                    # 302 tests (293 hermetic + 9 integration)
+├── tests/                    # 329 tests (320 hermetic + 9 integration)
 └── docs/
     ├── final_report.md       # technical report / long-form analysis
+    ├── hybrid_state_redesign.md  # S0P state comparison and DDQN decision
     ├── reproduction.md       # setup, data preparation, training and evaluation
     └── figures/              # architecture, workflow and result figures
 ```
@@ -415,8 +421,8 @@ It has four views:
   row the hybrid controller receives, with a collapsible validation-only SL
   candidate table.
 - **Results** — the official held-out table, paired bootstrap intervals, the
-  negative hybrid result, best-value highlighting and a collapsible RL
-  model-selection table.
+  redesigned hybrid result and the archived pre-redesign note, best-value
+  highlighting and a collapsible RL model-selection table.
 - **Overview** — the project question and navigation.
 
 The 3D traffic signal is the navigation: green → Live run, amber → Forecast,
@@ -425,9 +431,9 @@ fixed size on every view; keyboard shortcuts `1` / `2` / `3` / `0` mirror the
 lenses and pole. If the custom component is unavailable, small text links
 appear in its place instead of a permanent second navigation bar.
 
-Live and replay episodes use seeds **9001–9004** only; the reserved held-out
-seeds **6000–6003** are rejected in code. Demo runs are illustrative and are
-never pooled with the official results. The committed [`demo/assets/`](demo/assets/)
+Live and replay episodes use seeds **9001–9004** only; the final held-out seeds
+**7000–7003** and the archived pre-redesign seeds **6000–6003** are rejected in
+code. Demo runs are illustrative and are never pooled with the official results. The committed [`demo/assets/`](demo/assets/)
 contains the small frozen result tables, forecast predictions, selected
 checkpoints and gzipped replays, so the Results/Forecast/replay paths work on a
 clean clone without retraining. See [`demo/README.md`](demo/README.md) for the
@@ -455,17 +461,17 @@ The work proceeded through environment setup, traffic-data generation, supervise
 The final evaluation pipeline enforces the following:
 
 - **Chronological splits.** SL data are split by simulation time with a 300 s embargo; no future observations leak into training.
-- **Untouched test data.** The SL test split was evaluated once for the selected model; the final controllers used reserved seeds `6000–6003` once after model freeze.
+- **Untouched test data.** The SL test split was evaluated once for the selected model. The final controllers used fresh seeds `7000–7003`; the earlier `6000–6003` S1P result is archived as pre-redesign evidence and is not mixed with the new table.
 - **Target alignment.** `tests/test_preprocessing.py` asserts that a t=300 s row targets t=600 s.
 - **RL-only isolation.** RL-only agents were trained and evaluated without SL predictions.
-- **Hybrid state.** The hybrid agent was trained from scratch with frozen SL predictions in its state; future ground truth is never supplied.
+- **Hybrid state.** The final hybrid was trained from scratch on S0P: current traffic plus four frozen SL predictions, without the raw time-in-phase scalar. Future ground truth is never supplied.
 - **Signal safety.** The environment exposes only through-green actions and inserts yellow and protected-left clearance phases; minimum/maximum green and maximum red are enforced.
 - **Matched comparison.** All controllers used the same network, demand files, duration and seeds.
 - **Recorded runs.** Configurations, seeds, git HEAD and model checkpoints are saved with each run (`results/**/metadata`, `final_evaluation_metadata.json`).
-- **Honest reporting.** All tables and figures come from saved outputs; the hybrid did not outperform RL-only and this is reported.
+- **Honest reporting.** All tables and figures come from saved outputs. The redesigned S0P hybrid is numerically ahead of RL-only but does not survive multiple-comparison correction; the earlier S1P hybrid was worse and is retained as pre-redesign evidence.
 - **Missing-data audit.** Poisson demand produced 465 empty-approach samples (0.81% of raw rows; 231 of 38,400 modelling rows). They are kept, flagged with `no_vehicles`, and median-imputed inside each train-fitted pipeline; duplicate keys and sensor-dropout rows are zero, and only warm-up/target-undefined rows were dropped.
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
-- **Ablations.** Both the SL F0–F4 ablation and the RL S0/S1/S2 state ablation were run.
+- **Ablations.** The SL F0–F4 ablation and the RL S0/S1/S0P/S1P state comparison were run. The final hybrid uses S0P.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
 - **Reproducible artefacts.** `python -m experiments.full_pipeline` runs data preparation, selected model training, the final evaluation and the test suites in a resumable order; `--dry-run` prints the plan and `--skip-training` reuses existing models. `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
 

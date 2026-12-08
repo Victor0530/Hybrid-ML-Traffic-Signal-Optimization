@@ -109,6 +109,9 @@ def test_overview_renders_three_equal_cards_with_ctas():
     text = _markdown_text(app)
     for title in ("Watch a controller", "Inspect the SL input", "Read the evidence"):
         assert title in text
+    assert "numerically ahead of RL-only" in text
+    assert "7000–7003" in text
+    assert "DQN S0 / S0P" in text
 
 
 # ---- Live run ----------------------------------------------------------------
@@ -121,6 +124,9 @@ def test_live_view_one_row_of_four_selectors_and_large_actions():
     button_labels = [button.label for button in app.button]
     for expected in ("Run live", "Replay selected", "Replay last", "Clear session"):
         assert expected in button_labels
+    text = _markdown_text(app)
+    assert "7000–7003" in text
+    assert "S0P DQN hybrid" in text
 
 
 def test_replay_selected_availability_and_disabled_reason():
@@ -231,6 +237,16 @@ def test_replay_last_replays_the_finished_episode(inline_worker):
     assert app.metric[0].value == "101.5 s"
 
 
+def test_replay_uses_the_current_controller_label(inline_worker):
+    app = _app("live")
+    app.selectbox(key="live_controller").set_value("rl_only").run()
+    app.button(key="replay_selected").click().run()
+    assert not app.exception
+    messages = [item.value for item in app.success]
+    assert any("S0 DQN RL-only finished" in message for message in messages)
+    assert not any("RL only finished" in message for message in messages)
+
+
 def test_live_view_explanation_matches_the_layout():
     app = _app("live")
     text = _markdown_text(app)
@@ -284,10 +300,14 @@ def test_results_summary_marks_the_best_values():
     assert "(best value)" in text
     assert "lower is better for travel time" in captions
     assert "higher is better for throughput" in captions
+    assert "S0P DQN hybrid" in text
+    assert "S0 DQN RL-only" in text
     from demo.data import best_controllers
 
-    assert best_controllers("mean_travel_time_s") == ["rl_only"]
-    assert best_controllers("throughput_veh_per_h") == ["actuated"]
+    assert best_controllers("mean_travel_time_s") == ["hybrid"]
+    assert best_controllers("mean_queue_total") == ["hybrid"]
+    assert best_controllers("mean_waiting_total") == ["hybrid"]
+    assert best_controllers("throughput_veh_per_h") == ["rl_only"]
 
 
 def test_results_pair_selector_defaults_to_hybrid_vs_rl_only_travel():
@@ -296,9 +316,9 @@ def test_results_pair_selector_defaults_to_hybrid_vs_rl_only_travel():
     assert app.selectbox(key="pair_b").value == "rl_only"
     assert app.selectbox(key="pair_metric").value == "Travel time"
     values = {metric.label: metric.value for metric in app.metric}
-    assert values["Effect (A − B)"] == "+3.327 s"
-    assert values["p (Wilcoxon)"] == "0.0385"
-    assert values["Better cells (A)"] == "5/20"
+    assert values["Effect (A − B)"] == "-1.160 s"
+    assert values["p (Wilcoxon)"] == "0.0448"
+    assert values["Better cells (A)"] == "11/20"
     assert any("All six controller pairs" in expander.label for expander in app.expander)
 
 
@@ -308,16 +328,29 @@ def test_results_pair_selector_reverses_the_direction():
     app.selectbox(key="pair_b").set_value("hybrid").run()
     assert not app.exception
     values = {metric.label: metric.value for metric in app.metric}
-    assert values["Effect (A − B)"] == "-3.327 s"
-    assert values["Better cells (A)"] == "15/20"
-    assert values["p (Wilcoxon)"] == "0.0385"
+    assert values["Effect (A − B)"] == "+1.160 s"
+    assert values["Better cells (A)"] == "9/20"
+    assert values["p (Wilcoxon)"] == "0.0448"
+
+
+def test_results_names_the_nominal_gain_and_archived_old_result():
+    app = _app("results")
+    text = _markdown_text(app)
+    assert "numerically ahead, not a robust win" in text
+    assert "Bonferroni" in text
+    assert "Why the hybrid changed" in text
+    assert "17.388" in text and "360.124" in text and "120.546" in text
+    assert "15.218" in text and "320.238" in text and "114.626" in text
+    assert "results/before_state_redesign/" in text
 
 
 def test_results_rl_selection_section():
     app = _app("results")
     text = _markdown_text(app)
     assert any("RL model selection" in expander.label for expander in app.expander)
-    assert "DQN S0" in text
+    assert "S0 DQN RL-only" in text
+    assert "S0P DQN hybrid" in text
+    assert "S1P DQN hybrid (previous)" in text
     assert "DQN S1" in text
     assert "Double DQN S0" in text
     assert "Double DQN S1" in text
@@ -326,12 +359,22 @@ def test_results_rl_selection_section():
     assert "SARSA S1" in text
     assert "REINFORCE S1" in text
     assert "Longest-queue-first" in text
-    assert "Hybrid DQN S2" in text
     assert "Selected → RL-only" in text
+    assert "Selected → hybrid" in text
+    assert "Previous hybrid (archived)" in text
     assert "Validation-only" in text
     assert "not** the official held-out results" in text
     assert "#official-results" in text
     assert "Why DQN S0 was selected" in text
+    assert "Why the hybrid is S0P" in text
+
+
+def test_forecast_explains_the_s0p_state():
+    app = _app("forecast")
+    text = _markdown_text(app)
+    assert "S0P state" in text
+    assert "7000–7003" in text
+    assert "S2" not in text
 
 
 def test_results_and_forecast_explain_their_difference():

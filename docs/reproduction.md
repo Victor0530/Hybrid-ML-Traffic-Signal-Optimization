@@ -75,7 +75,7 @@ The stages are:
 | `data` | Runs `prepare_data` with `--skip-tests` |
 | `train-sl` | Trains XGBoost/F4 and saves the selected predictor |
 | `train-rl` | Trains DQN S0 seed 1042, or installs an existing checkpoint, at `models/rl/final_rl_only` |
-| `train-hybrid` | Trains hybrid S2 seed 1042 using the selected predictor |
+| `train-hybrid` | Trains S0P DQN hybrid seed 1042 using the selected predictor |
 | `final` | Runs the final held-out evaluation and aggregation with `--skip-tests` |
 | `verify` | Runs the hermetic and integration test suites and checks the final outputs |
 
@@ -143,7 +143,7 @@ A clean run should report:
 ```text
 Rows: 38,400 | runs: 20 | missing cells: 0
 ...
-293 passed, 9 deselected
+320 passed, 9 deselected
 ```
 
 The 20 simulations are the slow part. Later runs skip valid existing CSVs and
@@ -179,7 +179,7 @@ these exact paths:
 
 - `models/sl/F4/xgboost/predictor.joblib`
 - `models/rl/final_rl_only`
-- `models/rl/hybrid/hybrid_dqn/medium_seed1042`
+- `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`
 
 The commands below reproduce them.
 
@@ -231,27 +231,28 @@ Remove-Item -Recurse -Force models\rl\final_rl_only -ErrorAction SilentlyContinu
 Copy-Item -Recurse models\rl\dqn\medium_seed1042 models\rl\final_rl_only
 ```
 
-### 3.3 Selected hybrid policy — S2, seed 1042
+### 3.3 Selected hybrid policy — S0P DQN, seed 1042
 
 The hybrid needs the selected supervised predictor from §3.1. It appends the
-four SL predictions to the S1 state to form S2 and keeps the predictor frozen.
+four SL predictions to the S0 state to form S0P and keeps the predictor frozen.
+It does not include the raw time-in-phase scalar.
 
 ```powershell
 python -m src.reinforcement.train `
-  --agent hybrid_dqn `
+  --agent hybrid_dqn_s0_predictions `
   --scenario medium `
   --seed 1042 `
   --episodes 200 `
   --duration 3600 `
-  --output-dir results\rl\hybrid `
+  --output-dir results\rl\hybrid_s0_predictions `
   --save-dir models\rl\hybrid
 ```
 
 This writes the path the final configuration expects:
 
 ```text
-models/rl/hybrid/hybrid_dqn/medium_seed1042/checkpoint.pt
-models/rl/hybrid/hybrid_dqn/medium_seed1042/predictor.joblib
+models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042/checkpoint.pt
+models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042/predictor.joblib
 ```
 
 The predictor copy makes the checkpoint self-contained and lets the hybrid
@@ -265,9 +266,9 @@ Approximate wall-clock times on the development workstation:
 | Artifact | Time |
 |---|---:|
 | Selected DQN S0, seed 1042 | about 25 minutes |
-| Selected hybrid S2, seed 1042 | about 2 hours 12 minutes |
-| Both selected models | about 2 hours 37 minutes |
-| Full three-seed DQN and hybrid families | over 6 hours |
+| Selected S0P DQN hybrid, seed 1042 | about 1 hour 29 minutes |
+| Both selected models | about 1 hour 54 minutes |
+| Full three-seed DQN and S0P hybrid families | over 6 hours |
 
 Individual training commands restart from scratch when re-run. The
 `experiments.full_pipeline` wrapper is resumable at the artifact level: it skips
@@ -320,8 +321,10 @@ The stages are:
 | `aggregate` | Builds the summary, per-scenario, per-cell and paired tables and the figures |
 | `tests` | Runs the default test suite |
 
-The reserved seeds are `6000–6003` in `configs/final.yaml`. They are never used
-for tuning or model selection. The supervised test split is also evaluated
+The final seeds are `7000–7003` in `configs/final.yaml`. They are never used
+for tuning or model selection. The earlier `6000–6003` S1P result is archived
+under `results/final_before_state_redesign/` and must not be pooled with the
+new table. The supervised test split is also evaluated
 exactly once: if its metrics file already exists, the stage is skipped, and
 `--overwrite` refuses to rerun it rather than silently violating the test-once
 contract.
@@ -345,14 +348,15 @@ The reported per-cell means over 5 scenarios × 4 held-out seeds are:
 
 | Controller | Queue (veh) | Waiting (s) | Travel time (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
-| Fixed | 23.325 | 487.512 | 132.892 | 1,975.2 |
-| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
-| RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
-| Hybrid | 17.388 | 360.124 | 120.546 | 1,994.0 |
+| Fixed | 22.101 | 459.197 | 129.633 | 1,975.9 |
+| Actuated | 17.402 | 365.688 | 120.212 | 1,995.6 |
+| S0 DQN RL-only | 15.731 | 329.565 | 115.786 | 1,998.4 |
+| S0P DQN hybrid | 15.218 | 320.238 | 114.626 | 1,997.6 |
 
-All three adaptive controllers improve substantially on fixed time. The
-adaptive controllers are statistically tied overall; RL-only is numerically
-best. See `docs/final_report.md` and `results/final/final_paired.csv` for the
+All three adaptive controllers improve substantially on fixed time. The S0P
+hybrid is numerically best on queue, waiting and travel; RL-only is 0.8 veh/h
+higher on throughput. The hybrid's advantage over RL-only is small and does not
+survive Bonferroni correction. See `docs/final_report.md` and `results/final/final_paired.csv` for the
 paired bootstrap and Wilcoxon results.
 
 ---
@@ -368,7 +372,7 @@ python -m pytest -q
 Expected result:
 
 ```text
-293 passed, 9 deselected
+320 passed, 9 deselected
 ```
 
 The default suite does not need SUMO, generated routes or trained models. The
@@ -381,7 +385,7 @@ python -m pytest -q -m integration
 Expected result when the canonical seed-42 routes and data exist:
 
 ```text
-9 passed, 293 deselected
+9 passed, 320 deselected
 ```
 
 The integration tests skip cleanly when their generated prerequisites are
@@ -426,7 +430,7 @@ reproducible with the commands above and are excluded by `.gitignore`.
 | `Missing SUMO network file` | Run from the repository root; the network lives in `sumo/network/`. |
 | `Missing SL predictor` | Run the XGBoost/F4 training command in §3.1. |
 | `Missing rl_only checkpoint` | Train DQN S0 seed 1042 and install it as `models/rl/final_rl_only` (§3.2). |
-| `Missing hybrid checkpoint` | Run the hybrid S2 seed-1042 training command (§3.3). |
+| `Missing hybrid checkpoint` | Run the S0P DQN seed-1042 training command (§3.3). |
 | `configuration changed`, `route changed` or `network changed` | The code or network changed since the raw run was collected. Use `--overwrite` only if you intend to recollect. |
 | Integration tests are skipped | Generate the canonical seed-42 data with `python -m experiments.prepare_data`, or run only the default suite. |
 | Port already in use or TraCI connection error | Another SUMO run is using the default port. Run one simulation process at a time. |
@@ -436,8 +440,9 @@ reproducible with the commands above and are excluded by `.gitignore`.
 
 ## 8. Reproducibility notes
 
-- The final seeds `6000–6003` were used once. Do not rerun them to choose a
-  model or tune a parameter.
+- The final seeds `7000–7003` were used once. Do not rerun them to choose a
+  model or tune a parameter. The earlier `6000–6003` S1P result is retained as
+  pre-redesign evidence, not as a second final table.
 - The supervised test split is guarded by the evaluation pipeline and is not
   used for model selection.
 - The 20 data runs use seeds `42–45`; they are development and validation data,

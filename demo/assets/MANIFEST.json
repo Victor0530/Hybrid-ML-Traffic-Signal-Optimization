@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-07T07:47:34+00:00",
-  "source_commit": "1b360c6fe8f372085e0c91bbba6f286c239555be",
+  "created_at": "2026-12-08T04:23:24+00:00",
+  "source_commit": "c9011d1244cd2dd3bcd64b93972a2cabfd44f671",
   "demo_seeds": [
     9001,
     9002,
@@ -11,9 +11,20 @@
     6000,
     6001,
     6002,
-    6003
+    6003,
+    7000,
+    7001,
+    7002,
+    7003
   ],
-  "note": "Curated demo snapshots. Forecast predictions and official result tables are frozen; demo live/replay episodes are illustrative and are not held-out results. Model-selection snapshots are frozen validation comparisons (SL: F4 validation split; RL: 20 validation cells, seeds 42-45); they are not official held-out results.",
+  "official_held_out_seeds": [
+    7000,
+    7001,
+    7002,
+    7003
+  ],
+  "archived_result_snapshot": "results/before_state_redesign",
+  "note": "Curated demo snapshots. Forecast predictions and official result tables are frozen; demo live/replay episodes are illustrative and are not held-out results. The official result uses held-out seeds 7000-7003; the earlier 6000-6003 S1P/S2 snapshot is archived under results/before_state_redesign as pre-redesign evidence only. Model-selection snapshots are frozen validation comparisons (SL: F4 validation split; RL: 20 validation cells, seeds 42-45); they are not official held-out results.",
   "model_selection_sources": [
     "results/sl/metrics/F4/summary.csv",
     "results/sl/metrics_postfreeze/F4/summary.csv",
@@ -28,6 +39,7 @@
     "results/rl/reinforce",
     "results/rl/longest_queue_first",
     "results/rl/hybrid_eval/hybrid_dqn",
+    "results/rl/state_pilot/eval/hybrid_dqn_s0p",
     "results/rl/analysis/rl_validation/paired/dqn_s0_vs_s1",
     "results/rl/analysis/rl_validation/paired/dqn_s0_vs_double",
     "results/rl/analysis/rl_validation/paired/s0_vs_ql"
@@ -40,6 +52,16 @@
     },
     {
       "path": "checkpoints/hybrid/predictor.joblib",
+      "bytes": 321841,
+      "sha256": "ae93b24cd556d8f5054c3eaff3ca0641f67512412295262d7344c64735af1f19"
+    },
+    {
+      "path": "checkpoints/hybrid_s0_predictions/checkpoint.pt",
+      "bytes": 347957,
+      "sha256": "7729e612a2d4ddfe4c17020d9be72ec8455aae93783c19a97457b72e7102ca5e"
+    },
+    {
+      "path": "checkpoints/hybrid_s0_predictions/predictor.joblib",
       "bytes": 321841,
       "sha256": "ae93b24cd556d8f5054c3eaff3ca0641f67512412295262d7344c64735af1f19"
     },
@@ -70,8 +92,8 @@
     },
     {
       "path": "model_selection/rl_validation.csv",
-      "bytes": 1793,
-      "sha256": "d860cf87b5bdde400bb15c2057dacbdc17d0826aa07ebf8bff81cedc042f08a4"
+      "bytes": 1967,
+      "sha256": "3f2a985ac1ba5f4318ea307c915c275b5e9b03896dd31980a910780d82944825"
     },
     {
       "path": "model_selection/rl_validation_by_scenario.csv",
@@ -140,28 +162,28 @@
     },
     {
       "path": "replays/hybrid_medium_9001_300.json.gz",
-      "bytes": 371074,
-      "sha256": "c480a2b9df13d5b5bd6944430ae749531a5152bb5cafa9c9a50be30db8b56a34"
+      "bytes": 371064,
+      "sha256": "552c02d6a159e28234d933ca591257c7b6d70ffa511c23a8b6780f7082dfea09"
     },
     {
       "path": "replays/hybrid_medium_9001_600.json.gz",
-      "bytes": 851763,
-      "sha256": "61c84512104149ff32ff6f7b4a1e055e1d6034c36e46a9243c26bc908002529a"
+      "bytes": 851753,
+      "sha256": "614c21804c33a7a8006af78698a64be3f820787e4a53d7e63fa1b594fe3bc642"
     },
     {
       "path": "replays/hybrid_medium_9002_300.json.gz",
-      "bytes": 369408,
-      "sha256": "a93329271160866d3a9912b0140d08e4c189508f684fd9e97a4918f3564b8aea"
+      "bytes": 369400,
+      "sha256": "7e57ce005a8d768bd7a45b3a15198d12136ea977ac940cc2e50bc723644d408a"
     },
     {
       "path": "replays/hybrid_medium_9003_300.json.gz",
-      "bytes": 418260,
-      "sha256": "2b3f4b8dd59fe6226bcbddc7fd95e8324bde6b02c8eca1538b0151c163116ad5"
+      "bytes": 415800,
+      "sha256": "038d41768248df6c2417f6f4bef488e87c561be00e1ab927e9dcaac2212ecc78"
     },
     {
       "path": "replays/hybrid_medium_9004_300.json.gz",
-      "bytes": 348074,
-      "sha256": "d2e6c814512154d4bc88c42c651428422e3fb36eeed7b8905be550019a97bd50"
+      "bytes": 348065,
+      "sha256": "0afecae4185d0a8a4d10ea9c9fcd7dcce96f37f5b8908ec7de0a4c24cf9f3098"
     },
     {
       "path": "replays/rl_only_medium_9001_300.json.gz",
@@ -189,14 +211,24 @@
       "sha256": "f1c9e98df0b335c742d3be0a1428514b5ceeb88d00c8df5a1e036d684d3df74f"
     },
     {
-      "path": "results/final_paired.csv",
+      "path": "results/before_state_redesign/final_paired.csv",
       "bytes": 23102,
       "sha256": "6a934d2122c80c2adc716935333898c0194712c9cd41acd4d5d24d085efc4ad4"
     },
     {
-      "path": "results/final_summary.csv",
+      "path": "results/before_state_redesign/final_summary.csv",
       "bytes": 925,
       "sha256": "71e6e62f001a3af3c65a45bb183366385280515392e2df1094e737de63dd9560"
+    },
+    {
+      "path": "results/final_paired.csv",
+      "bytes": 22982,
+      "sha256": "d4a116f15e437c1b45fbc30c58270d7b1af7038130484ff2e872f7bcd3295fab"
+    },
+    {
+      "path": "results/final_summary.csv",
+      "bytes": 937,
+      "sha256": "c54c2e84570d9622c37a2e2609b72b0c2ccbb42a96a20b9eb89fa7e88bff0964"
     }
   ]
 }

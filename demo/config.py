@@ -36,7 +36,9 @@ SUMO_CONFIG = PROJECT_ROOT / "sumo" / "network" / "intersection.sumocfg"
 NETWORK_PATH = PROJECT_ROOT / "sumo" / "network" / "intersection.net.xml"
 
 DEMO_SEEDS = (9001, 9002, 9003, 9004)
-RESERVED_SEEDS = (6000, 6001, 6002, 6003)
+# The official held-out evaluation now uses 7000–7003.  Seeds 6000–6003 belong
+# to the archived pre-redesign result and must also never be used by the demo.
+RESERVED_SEEDS = (6000, 6001, 6002, 6003, 7000, 7001, 7002, 7003)
 SCENARIOS = ("low", "medium", "high", "uneven", "changing")
 DURATIONS = (300, 600)
 DEFAULT_SEED = 9001
@@ -155,29 +157,36 @@ CONTROLLERS: dict[str, ControllerSpec] = {
     ),
     "rl_only": ControllerSpec(
         key="rl_only",
-        label="RL only",
-        short_label="RL only",
+        label="S0 DQN RL-only",
+        short_label="S0 RL-only",
         agent="dqn",
         state="S0",
         checkpoint_rel=Path("checkpoints") / "rl_only",
         fallback_rel=Path("models") / "rl" / "final_rl_only",
-        description="DQN S0 over current counts, queues, speeds and phase.",
+        description="DQN over S0: current counts, queues, speeds and phase.",
     ),
     "hybrid": ControllerSpec(
         key="hybrid",
-        label="Hybrid SL + RL",
-        short_label="Hybrid",
-        agent="hybrid_dqn",
-        state="S2",
-        checkpoint_rel=Path("checkpoints") / "hybrid",
+        label="S0P DQN hybrid",
+        short_label="S0P hybrid",
+        agent="hybrid_dqn_s0_predictions",
+        state="S0P",
+        checkpoint_rel=Path("checkpoints") / "hybrid_s0_predictions",
         fallback_rel=Path("models")
         / "rl"
         / "hybrid"
-        / "hybrid_dqn"
+        / "hybrid_dqn_s0_predictions"
         / "medium_seed1042",
-        predictor_rel=Path("checkpoints") / "sl" / "xgboost" / "predictor.joblib",
-        fallback_predictor_rel=Path("models") / "sl" / "F4" / "xgboost" / "predictor.joblib",
-        description="DQN S2 with four 300 s-ahead XGBoost/F4 forecasts.",
+        predictor_rel=Path("checkpoints")
+        / "hybrid_s0_predictions"
+        / "predictor.joblib",
+        fallback_predictor_rel=Path("models")
+        / "rl"
+        / "hybrid"
+        / "hybrid_dqn_s0_predictions"
+        / "medium_seed1042"
+        / "predictor.joblib",
+        description="DQN over S0 plus four 300 s-ahead XGBoost/F4 predictions.",
     ),
 }
 CONTROLLER_ORDER = tuple(CONTROLLERS)
