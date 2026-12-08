@@ -91,5 +91,7 @@ register_agent(DQNAgent.name, DQNAgent)
 register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
 register_agent(HybridDQNAgent.name, HybridDQNAgent)
 register_agent(HybridS0PDQNAgent.name, HybridS0PDQNAgent)
+# Public name of the final selected hybrid; same S0P DQN class as hybrid_dqn_s0p.
+register_agent("hybrid_dqn_s0_predictions", HybridS0PDQNAgent)
 register_agent(HybridS0PDoubleDQNAgent.name, HybridS0PDoubleDQNAgent)
 register_agent(HybridS1PDoubleDQNAgent.name, HybridS1PDoubleDQNAgent)

@@ -110,6 +110,23 @@ hybrid_dqn_s0p:
   min_hold: 30
   max_red: 120
 
+# Final selected hybrid under its public name. Same recipe as hybrid_dqn_s0p;
+# only the registered alias differs, so checkpoints keep the serialized S0P
+# state and load through the S0P DQN class.
+hybrid_dqn_s0_predictions:
+  state: S0P
+  predictor_path: models/sl/F4/xgboost/predictor.joblib
+  hidden_sizes: [128, 128]
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.98
+  batch_size: 64
+  replay_size: 10000
+  target_update_steps: 500
+  allowed_phases: [0, 4]
+  min_hold: 30
+  max_red: 120
+
 hybrid_double_dqn_s0p:
   state: S0P
   predictor_path: models/sl/F4/xgboost/predictor.joblib

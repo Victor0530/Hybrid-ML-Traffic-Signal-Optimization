@@ -20,7 +20,7 @@ from experiments.run_final_evaluation import (
 def _config(tmp_path: Path) -> dict:
     return {
         "scenarios": ["medium"],
-        "seeds": [6000],
+        "seeds": [7000],
         "duration": 3600,
         "reference": "fixed",
         "supervised": {
@@ -42,9 +42,9 @@ def _config(tmp_path: Path) -> dict:
                 "output_dir": str(tmp_path / "rl_only"),
             },
             "hybrid": {
-                "agent": "hybrid_dqn",
+                "agent": "hybrid_dqn_s0_predictions",
                 "checkpoint": str(tmp_path / "hybrid"),
-                "state": "S2",
+                "state": "S0P",
                 "output_dir": str(tmp_path / "hybrid"),
             },
         },
@@ -58,7 +58,7 @@ def _config(tmp_path: Path) -> dict:
 def test_load_config_requires_final_mapping(tmp_path: Path) -> None:
     path = tmp_path / "final.yaml"
     path.write_text(yaml.safe_dump({"final": _config(tmp_path)}), encoding="utf-8")
-    assert load_config(path)["seeds"] == [6000]
+    assert load_config(path)["seeds"] == [7000]
 
     path.write_text(yaml.safe_dump({"wrong": {}}), encoding="utf-8")
     with pytest.raises(ValueError, match="top-level 'final'"):
@@ -105,11 +105,19 @@ def test_final_config_matches_the_delivered_contract() -> None:
         config["supervised"]["predictor"]
         == "models/sl/F4/xgboost/predictor.joblib"
     )
-    assert config["seeds"] == [6000, 6001, 6002, 6003]
+    assert config["seeds"] == [7000, 7001, 7002, 7003]
+    assert (
+        config["controllers"]["hybrid"]["agent"]
+        == "hybrid_dqn_s0_predictions"
+    )
+    assert config["controllers"]["hybrid"]["state"] == "S0P"
     assert (
         config["controllers"]["hybrid"]["checkpoint"]
-        == "models/rl/hybrid/hybrid_dqn/medium_seed1042"
+        == "models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042"
     )
+    assert config["controllers"]["rl_only"]["agent"] == "dqn"
+    assert config["controllers"]["rl_only"]["state"] == "S0"
+    assert config["controllers"]["rl_only"]["checkpoint"] == "models/rl/final_rl_only"
     assert "final-actuated" in STAGES
 
 

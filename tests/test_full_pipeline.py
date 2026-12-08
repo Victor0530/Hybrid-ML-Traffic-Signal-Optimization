@@ -27,7 +27,12 @@ def _paths(tmp_path: Path) -> ArtifactPaths:
         predictor=tmp_path / "models" / "sl" / "F4" / "xgboost" / "predictor.joblib",
         rl_source=tmp_path / "models" / "rl" / "dqn" / "medium_seed1042",
         rl_final=tmp_path / "models" / "rl" / "final_rl_only",
-        hybrid=tmp_path / "models" / "rl" / "hybrid" / "hybrid_dqn" / "medium_seed1042",
+        hybrid=tmp_path
+        / "models"
+        / "rl"
+        / "hybrid"
+        / "hybrid_dqn_s0_predictions"
+        / "medium_seed1042",
         final_output=tmp_path / "results" / "final",
     )
 
@@ -46,7 +51,7 @@ def _config(tmp_path: Path) -> dict:
     return {
         "final": {
             "scenarios": ["medium"],
-            "seeds": [6000],
+            "seeds": [7000],
             "duration": 3600,
             "reference": "fixed",
             "supervised": {
@@ -65,9 +70,9 @@ def _config(tmp_path: Path) -> dict:
                     "output_dir": str(tmp_path / "rl_only"),
                 },
                 "hybrid": {
-                    "agent": "hybrid_dqn",
+                    "agent": "hybrid_dqn_s0_predictions",
                     "checkpoint": str(tmp_path / "hybrid"),
-                    "state": "S2",
+                    "state": "S0P",
                     "output_dir": str(tmp_path / "hybrid"),
                 },
             },
@@ -208,8 +213,8 @@ def test_hybrid_stage_requires_the_predictor_before_training(tmp_path: Path) -> 
     actions = plan_stage("train-hybrid", parse_args([]), tmp_path, paths)
     assert [action.kind for action in actions] == ["require_predictor", "command"]
     command = actions[1].command
-    assert "hybrid_dqn" in command
-    assert "--state" in command and "S2" in command
+    assert "hybrid_dqn_s0_predictions" in command
+    assert "--state" in command and "S0P" in command
 
 
 def test_skip_training_validates_the_artifacts_it_needs(tmp_path: Path) -> None:
