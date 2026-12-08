@@ -10,7 +10,7 @@
 # Usage:
 #   python -m src.reinforcement.train --agent <registered_agent> --scenario medium
 #
-# Registered agents: q_learning, dqn, double_dqn, hybrid_dqn and the pivot
+# Registered agents: q_learning, dqn, double_dqn, hybrid_dqn and the
 # hybrid variants. Add a top-level block named after your registered agent (see
 # src/reinforcement/agents.py) and put its hyper-parameters there; the harness
 # merges this file over configs/rl.yaml.
@@ -93,7 +93,7 @@ hybrid_dqn:
   min_hold: 30
   max_red: 120
 
-# Pivot variants: S0P removes the raw time-in-phase scalar from the policy
+# Hybrid variants: S0P removes the raw time-in-phase scalar from the policy
 # input while keeping the four SL predictions. Identical recipe to hybrid_dqn
 # so only the state and/or target rule changes.
 hybrid_dqn_s0p:

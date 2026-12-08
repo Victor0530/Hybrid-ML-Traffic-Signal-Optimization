@@ -8,8 +8,8 @@ The Streamlit demonstration app. It has four views:
 - **Forecast** — inspect a frozen XGBoost/F4 300 s-ahead prediction and the exact
   feature row the hybrid controller receives, plus a collapsible validation-only
   table of the SL validation comparison, including the additional k-NN/MLP checks.
-- **Results** — the official held-out table, paired bootstrap intervals, the S0P
-  hybrid's nominal-but-not-robust lead over RL-only, best-value highlighting and a
+- **Results** — the official held-out table, paired bootstrap intervals, the hybrid
+  DQN's (S0 + predictions) nominal-but-not-robust lead over RL-only, best-value highlighting and a
   collapsible RL model-selection comparison, including SARSA, REINFORCE and
   longest-queue-first.
 
@@ -43,7 +43,7 @@ demo/assets/
   forecast/         # test predictions, feature sample, model card
   model_selection/  # frozen SL/RL validation comparison snapshots
   replays/          # gzipped 300 s / 600 s recordings
-  checkpoints/      # selected RL-only, S0P hybrid and XGBoost artifacts (~1.9 MB)
+  checkpoints/      # selected RL-only, hybrid DQN and XGBoost artifacts (~1.9 MB)
 ```
 
 `models/`, `results/` and `data/` remain gitignored. `demo/assets/` is generated
@@ -53,8 +53,8 @@ from the frozen final artifacts with:
 python -m demo.build_assets
 ```
 
-The final hybrid is the **S0P DQN hybrid** (`hybrid_dqn_s0_predictions`, state
-`S0P`). Its checkpoint and predictor are copied to
+The final hybrid is the **Hybrid DQN — S0 + predictions**
+(`hybrid_dqn_s0_predictions`; serialized state key `S0P`). Its checkpoint and predictor are copied to
 `checkpoints/hybrid_s0_predictions/`; the previous `checkpoints/hybrid/` folder is
 retained alongside it. The official tables come from `results/final/` (held-out
 seeds 7000–7003), while the earlier 6000–6003 snapshot is kept under

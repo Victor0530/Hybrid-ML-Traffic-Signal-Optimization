@@ -139,6 +139,6 @@ driven by `configs/final.yaml`; the final controller set is fixed, actuated,
 S0 DQN RL-only and S0P DQN hybrid. The old result is archived under
 `results/final_before_state_redesign/`.
 
-The state-comparison artifacts remain under `results/rl/state_pilot/` and the
+The state-comparison artifacts remain under `results/rl/state_comparison/` and the
 selected checkpoint directories. They are development evidence, not official
 held-out results.

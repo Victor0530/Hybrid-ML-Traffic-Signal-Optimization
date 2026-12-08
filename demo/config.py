@@ -167,8 +167,8 @@ CONTROLLERS: dict[str, ControllerSpec] = {
     ),
     "hybrid": ControllerSpec(
         key="hybrid",
-        label="S0P DQN hybrid",
-        short_label="S0P hybrid",
+        label="Hybrid DQN — S0 + predictions",
+        short_label="S0 + predictions",
         agent="hybrid_dqn_s0_predictions",
         state="S0P",
         checkpoint_rel=Path("checkpoints") / "hybrid_s0_predictions",

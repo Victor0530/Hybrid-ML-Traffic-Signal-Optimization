@@ -111,7 +111,7 @@ def test_overview_renders_three_equal_cards_with_ctas():
         assert title in text
     assert "numerically ahead of RL-only" in text
     assert "7000–7003" in text
-    assert "DQN S0 / S0P" in text
+    assert "DQN S0 / S0 + predictions" in text
 
 
 # ---- Live run ----------------------------------------------------------------
@@ -126,7 +126,7 @@ def test_live_view_one_row_of_four_selectors_and_large_actions():
         assert expected in button_labels
     text = _markdown_text(app)
     assert "7000–7003" in text
-    assert "S0P DQN hybrid" in text
+    assert "Hybrid DQN — S0 + predictions" in text
 
 
 def test_replay_selected_availability_and_disabled_reason():
@@ -300,7 +300,7 @@ def test_results_summary_marks_the_best_values():
     assert "(best value)" in text
     assert "lower is better for travel time" in captions
     assert "higher is better for throughput" in captions
-    assert "S0P DQN hybrid" in text
+    assert "Hybrid DQN — S0 + predictions" in text
     assert "S0 DQN RL-only" in text
     from demo.data import best_controllers
 
@@ -349,7 +349,7 @@ def test_results_rl_selection_section():
     text = _markdown_text(app)
     assert any("RL model selection" in expander.label for expander in app.expander)
     assert "S0 DQN RL-only" in text
-    assert "S0P DQN hybrid" in text
+    assert "Hybrid DQN — S0 + predictions" in text
     assert "S1P DQN hybrid (previous)" in text
     assert "DQN S1" in text
     assert "Double DQN S0" in text
@@ -366,13 +366,13 @@ def test_results_rl_selection_section():
     assert "not** the official held-out results" in text
     assert "#official-results" in text
     assert "Why DQN S0 was selected" in text
-    assert "Why the hybrid is S0P" in text
+    assert "Why the final hybrid uses S0 + predictions" in text
 
 
 def test_forecast_explains_the_s0p_state():
     app = _app("forecast")
     text = _markdown_text(app)
-    assert "S0P state" in text
+    assert "S0 + predictions input" in text
     assert "7000–7003" in text
     assert "S2" not in text
 

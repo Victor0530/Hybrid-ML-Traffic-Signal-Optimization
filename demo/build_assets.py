@@ -59,7 +59,7 @@ SOURCE_HYBRID = (
     / "medium_seed1042"
 )
 SOURCE_S0P_EVAL = (
-    PROJECT_ROOT / "results" / "rl" / "state_pilot" / "eval" / "hybrid_dqn_s0p"
+    PROJECT_ROOT / "results" / "rl" / "state_comparison" / "eval" / "hybrid_dqn_s0p"
 )
 
 # Model-selection snapshots are copied from frozen validation outputs only.

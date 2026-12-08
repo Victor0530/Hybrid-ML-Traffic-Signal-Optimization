@@ -45,7 +45,7 @@ METRIC_CHOICES = {
 
 RL_LABELS = {
     "dqn_s0": "S0 DQN RL-only",
-    "s0p_dqn": "S0P DQN hybrid",
+    "s0p_dqn": "Hybrid DQN — S0 + predictions",
     "hybrid_s2": "S1P DQN hybrid (previous)",
     "dqn_s1": "DQN S1",
     "double_dqn_s0": "Double DQN S0",
@@ -283,8 +283,8 @@ def _rl_selection_section() -> None:
             "fixed-time and longest-queue-first have one 20-cell evaluation. "
             "These are development numbers, **not** the official held-out results "
             "above; see the [official held-out table](#official-results). DQN S0 "
-            "was selected as the RL-only controller, and the S0P "
-            "DQN (S0 plus four predictions) is the final hybrid. The legacy S1P "
+            "was selected as the RL-only controller, and the hybrid DQN "
+            "(S0 + predictions) is the final hybrid. The legacy S1P "
             "(formerly S2) hybrid is kept as previous-hybrid evidence; the "
             "Double DQN rows are validation-only comparisons and were not "
             "substituted for either selected controller."
@@ -342,8 +342,8 @@ def _rl_selection_section() -> None:
         )
 
         hybrid_copy = (
-            "**Why the hybrid is S0P** (measured validation means over the same "
-            "20 cells): S0P records queue "
+            "**Why the final hybrid uses S0 + predictions** (measured validation "
+            "means over the same 20 cells): the S0 + predictions input records queue "
             f'{float(selection.loc["s0p_dqn", "mean_queue_total"]):.3f}, waiting '
             f'{float(selection.loc["s0p_dqn", "mean_waiting_total"]):.1f} s and travel '
             f'{float(selection.loc["s0p_dqn", "mean_travel_time_s"]):.1f} s. '
@@ -436,7 +436,7 @@ def _rl_selection_section() -> None:
         if s0_fixed_queue is not None and s0_fixed_waiting is not None:
             bullets.append(
                 "- **Overall:** DQN S0 remains the selected RL-only controller, "
-                "and S0P is the selected hybrid. DQN S0 beats fixed time on queue "
+                "and the hybrid (S0 + predictions) is selected. DQN S0 beats fixed time on queue "
                 "in "
                 f'{int(s0_fixed_queue["a_better_cells"])}/'
                 f'{int(s0_fixed_queue["n_cells"])} cells and on waiting in '
@@ -480,8 +480,8 @@ def render() -> None:
     st.markdown(_summary_table(summary), unsafe_allow_html=True)
     st.caption(
         "★ marks the best value per metric: lower is better for travel time, "
-        "queue and waiting; higher is better for throughput. The S0P DQN hybrid "
-        "is numerically best on queue, waiting and travel; the S0 DQN RL-only "
+        "queue and waiting; higher is better for throughput. The hybrid DQN "
+        "(S0 + predictions) is numerically best on queue, waiting and travel; the S0 DQN RL-only "
         "controller is best on throughput. Travel time is measured for completed "
         "vehicles; queue and waiting are summed over the four approaches at each "
         "decision step."
@@ -542,7 +542,7 @@ def render() -> None:
     ):
         st.markdown(
             '<div class="note">'
-            "<strong>S0P hybrid is numerically ahead, not a robust win.</strong><br>"
+            "<strong>The hybrid is numerically ahead, not a robust win.</strong><br>"
             f"Queue: {float(queue['mean_diff']):+.3f} vehicles "
             f"(95% CI {float(queue['ci_low']):+.3f} to {float(queue['ci_high']):+.3f}), "
             f"p = {fmt_p(float(queue['wilcoxon_p']))}, "
@@ -564,7 +564,7 @@ def render() -> None:
             f"With six controller pairs, the Bonferroni threshold is "
             f"0.05 / 6 = {threshold:.4f}. None of the hybrid-vs-RL-only "
             "comparisons survives that correction, so the gain is nominal: the "
-            "hybrid is statistically tied with RL-only, not a demonstrated win."
+            "hybrid is not robustly separated from RL-only, not a demonstrated win."
             "</div>",
             unsafe_allow_html=True,
         )
@@ -573,7 +573,7 @@ def render() -> None:
     st.markdown(
         '<div class="note">The earlier S1P (formerly S2) hybrid, evaluated on the '
         "archived 6000–6003 run, recorded queue 17.388, waiting 360.124 s and "
-        "travel 120.546 s. The final S0P hybrid uses S0 plus the four forecasts "
+        "travel 120.546 s. The final hybrid uses S0 plus the four forecasts "
         "and records queue 15.218, waiting 320.238 s and travel 114.626 s on the "
         "new 7000–7003 held-out run. The old snapshot is kept under "
         "<code>results/before_state_redesign/</code> as pre-redesign evidence only "

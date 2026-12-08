@@ -423,7 +423,7 @@ def render() -> None:
     readiness = "ready" if selected.available() else "checkpoint missing"
     st.markdown(
         f'<div class="small"><strong>{selected.label}</strong> — '
-        f"{selected.description} State: {selected.state or '—'} · {readiness}.</div>",
+        f"{selected.description} {readiness.capitalize()}.</div>",
         unsafe_allow_html=True,
     )
 

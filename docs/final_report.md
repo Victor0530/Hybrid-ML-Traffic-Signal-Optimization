@@ -496,6 +496,24 @@ Wilcoxon p of 0.0569. The defensible conclusion is a small numerical advantage,
 not a proven win. The old S1P result was worse than RL-only; S0P removed that
 deficit.
 
+### Archived pre-redesign holdout (6000–6003)
+
+The earlier S1P (S2) hybrid was evaluated once on seeds `6000–6003` (20 matched
+cells per controller). These results are archived under
+`results/final_before_state_redesign/` as pre-redesign evidence. They are not
+pooled with the final `7000–7003` cells and are not part of the final claim.
+
+| Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| Fixed time | 23.325 | 487.512 | 132.892 | 1,975.2 |
+| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
+| S0 DQN RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
+| S1P (S2) DQN hybrid | 17.388 | 360.124 | 120.546 | 1,994.0 |
+
+The old hybrid trails the S0 DQN RL-only controller on queue, waiting and travel
+time. The S0P redesign removes that deficit; the fresh `7000–7003` table above is
+the confirmatory result.
+
 ## 11. Discussion
 
 The final evidence supports a qualified answer to the research question. RL

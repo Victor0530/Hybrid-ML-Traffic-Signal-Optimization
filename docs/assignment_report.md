@@ -943,9 +943,9 @@ The aggregate table hides important differences between scenarios. The per-scena
 
 The ranking depends on the scenario. **Low:** actuated is clearly best (queue 3.840, waiting 43.841 s); the learned controllers beat fixed-time but not gap-out. **Medium:** the S0P hybrid is best on both queue and waiting (15.349/290.594), with RL-only close and actuated slightly worse than fixed-time on queue. **High:** the hybrid is best on both metrics (25.384/564.516), and the scenario is near capacity. **Uneven:** RL-only has the lower queue (14.177), but the hybrid has the lower waiting (309.611); both are far ahead of fixed-time and actuated. **Changing:** actuated wins (15.613/333.956); the hybrid is second and RL-only third. No controller wins every scenario. The aggregate hybrid advantage reflects a broad improvement across medium, high and uneven, while actuated remains strongest on low and changing. This argues for context-aware or portfolio control rather than a universal winner.
 
-![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.](figures/final_by_scenario.png)
+![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated is strongest on low and changing, the hybrid wins medium and high, and uneven is split between RL-only (queue) and hybrid (waiting).](figures/final_by_scenario.png)
 
-*Figure 7.2 — Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.*
+*Figure 7.2 — Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated is strongest on low and changing, the hybrid wins medium and high, and uneven is split between RL-only (queue) and hybrid (waiting).*
 
 ## 7.5 Learning behaviour and safety
 
@@ -1218,6 +1218,19 @@ The main final artifacts are:
 # Appendix B — Additional tables
 
 The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/`; RL and hybrid validation summaries are in `results/rl/analysis/rl_hybrid_validation/final_summary.csv`. The technical report and the saved outputs are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
+
+## B.1 Archived pre-redesign holdout (6000–6003)
+
+The earlier S1P (S2) hybrid was evaluated once on the first post-SIM-1 holdout, seeds `6000–6003` (20 matched cells per controller). These values are retained as pre-redesign evidence only. They are not pooled with the final `7000–7003` cells and are not the basis of the final claim.
+
+| Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| Fixed time | 23.325 | 487.512 | 132.892 | 1,975.2 |
+| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
+| S0 DQN RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
+| S1P (S2) DQN hybrid | 17.388 | 360.124 | 120.546 | 1,994.0 |
+
+The archived table is reproduced from `results/final_before_state_redesign/final_summary.csv`. The old hybrid trails the S0 DQN RL-only controller on queue, waiting and travel time; the S0P redesign removes that deficit.
 
 # Appendix C — Group contract and task allocation
 

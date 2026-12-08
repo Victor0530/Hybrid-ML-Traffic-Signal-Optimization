@@ -61,7 +61,7 @@ HEADERS = {
         "Official evaluation",
         "The held-out result",
         "Controller outcomes on the reserved held-out seeds: all three adaptive "
-        "controllers beat fixed time, and the S0P hybrid is numerically ahead of "
+        "controllers beat fixed time, and the hybrid (S0 + predictions) is numerically ahead of "
         "RL-only on queue, waiting and travel without a robust statistical win. "
         "Predictor quality on the frozen SL test split is a separate question, "
         "answered in Forecast.",

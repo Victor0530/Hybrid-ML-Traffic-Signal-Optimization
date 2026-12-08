@@ -433,7 +433,7 @@ def render() -> None:
 
     st.markdown(
         '<div class="note"><strong>How the hybrid uses this:</strong> the four '
-        "predicted approach counts become the last four values of the S0P state. "
+        "predicted approach counts become the last four values of the S0 + predictions input. "
         "RL-only uses S0 and never sees the forecast. If the forecast is noisy, "
         "the hybrid inherits that noise at every decision.</div>",
         unsafe_allow_html=True,

@@ -223,7 +223,7 @@ def test_replay_coverage_matrix():
 
 def test_replay_missing_reason_names_the_combination():
     reason = replay_missing_reason("hybrid", "medium", 9002, 600)
-    assert "S0P DQN hybrid" in reason
+    assert "Hybrid DQN — S0 + predictions" in reason
     assert "9002" in reason and "600" in reason
     assert "9001–9004" in reason
 
@@ -231,7 +231,7 @@ def test_replay_missing_reason_names_the_combination():
 def test_default_combination_has_a_replay_with_frames_and_summary():
     payload = load_replay("hybrid", "medium", 9001, 300)
     assert payload is not None
-    assert payload["label"] == "S0P DQN hybrid"
+    assert payload["label"] == "Hybrid DQN — S0 + predictions"
     assert len(payload["frames"]) == 300
     assert payload["summary"]["mean_travel_time_s"] > 0
     assert payload["seed"] == 9001
