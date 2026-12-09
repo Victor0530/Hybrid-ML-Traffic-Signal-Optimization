@@ -55,8 +55,8 @@ the commit history.
 | Data generation | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
 | Supervised learning | 15–28 Nov | Frozen split, EDA, candidate models, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
 | RL-only control | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, 3 × 2 factorial with Q-Learning, DQN S0 seed 1042 selected |
-| Hybrid control | 29 Nov | Frozen XGBoost/F4 predictions in S0P, three-seed hybrid training, state redesign, recovery and perturbation analysis |
-| Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
+| Hybrid control | 29 Nov – 8 Dec | Frozen XGBoost/F4 predictions, S1P diagnosis, S0P redesign and training, validation; pre-redesign diagnostics retained as context |
+| Final evaluation | 8–9 Dec | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
 
 The work was reviewed before integration; the review issues that were found
 were fixed before the final run.
@@ -322,11 +322,12 @@ comes from `uneven`, but S0 also leads on the other four scenarios combined
 predictions; it is numerically best, but the S0P − S0 difference is not
 significant (travel −0.742 s, 95% CI [−2.453, +0.567], p=0.812).
 
-Learning curves converge around episode 60 for queue and episode 100–117 for
-waiting/reward. S0 has a slightly better final training level and tighter
-cross-seed variance than S1. Behaviour diagnostics show both policies switch
-about once per 45 s; S0 cuts the uneven north starvation from 2,531 s (fixed)
-to 439.5 s, while S1 only reaches 1,022.5 s.
+The regenerated learning curves converge around episodes 58–73 for queue and
+107–126 for waiting/reward across S0, S1 and S0P. These are training-log curves,
+not validation scores, and were not used to select the final controller. The
+older behaviour diagnostics were run on the pre-redesign S1P models; they are
+not evidence about S0P, and no new S0P perturbation or recovery analysis was
+run.
 
 ### Tabular Q-Learning comparison
 
@@ -377,11 +378,10 @@ p=0.452). S0P does significantly beat old S1P on queue, travel, throughput and
 reward; waiting is nominal only. Predictions therefore help remove the old
 penalty, but do not establish a robust advantage over S0.
 
-For the old S1P hybrid, the earlier `changing` holdout recovered more slowly
-than RL-only S0: mean recovery time 510.0 s (465, 705, 675 and 195 s across the
-four seeds) versus 412.5 s (405, 480, 540 and 225 s). All runs recovered, with
-no censoring. This recovery analysis predates S0P and is not a new result for
-the redesigned hybrid.
+A recovery analysis was run for the old S1P hybrid on the earlier `changing`
+holdout. It predates S0P and the transition-label correction, so its timings are
+retained only as pre-redesign context and are not used as evidence about the
+final hybrid. No separate S0P recovery analysis was run.
 
 The old S1P perturbation test explains the original failure: phase and
 time-in-phase swaps changed the greedy action 35.5% and 31.9% of the time,
@@ -409,6 +409,20 @@ The final controllers are:
 S0P is the S0 vector plus four 300 s-ahead XGBoost/F4 predictions, with no raw
 time-in-phase scalar. S1P is the old S2 vector (S1 plus predictions) and is
 retained only as a legacy alias and validation comparison.
+
+The final RL-only checkpoint was trained before the 5 December max-green
+transition-label correction, while the S0P hybrid was trained after it. The
+evaluation remains valid because it measures the executed SUMO policy, not
+stored TD labels, but the comparison is not a perfectly controlled state-only
+ablation; the limitations section records this difference.
+
+The pilot gate was pre-specified: S0P had to beat S0 significantly on travel
+time. It did not (travel −0.742 s, 95% CI [−2.453, +0.567], p=0.812). The
+original plan therefore said to keep S0P as a limitation or future-work note.
+The secondary comparison against the old S1P hybrid was significant on queue,
+travel, throughput and reward, so S0P was retained as a competitive hybrid and
+evaluated once on the fresh `7000–7003` seeds. This is a documented deviation
+from the stop rule, not a claim that the gate passed.
 
 The actuated 10 s minimum and 45 s maximum green are nominal bounds on the
 15 s decision grid: an observed green can reach roughly 18 s or 48 s before
@@ -490,6 +504,7 @@ differences favour A. All pairs are in `results/final/final_paired.csv`.
 | Hybrid − RL-only | Waiting | −9.327 | [−18.186, −0.261] | 0.0569 | 13/20 |
 | Hybrid − RL-only | Travel | −1.160 | [−2.360, −0.199] | 0.0448 | 11/20 |
 | Hybrid − RL-only | Throughput | −0.800 | [−2.950, +1.300] | 0.5123 | 7/20 |
+| Hybrid − RL-only | Reward | +347.055 | [+69.931, +634.546] | 0.0395 | 13/20 |
 
 The hybrid is better than actuated on queue and travel after Bonferroni
 correction; waiting is nominal only. The hybrid is numerically better than
@@ -559,6 +574,18 @@ chosen after the old S1P hybrid underperformed on validation and on the earlier
 `6000–6003` holdout. The final `7000–7003` evaluation was run once after the
 redesign, but it was not pre-registered. It should be read as confirmation of a
 design correction, not as an independent first test. No further holdout was run.
+
+**The pilot gate did not pass.** The pre-specified success threshold required a
+significant S0P advantage over S0 on travel time; the observed difference was
+−0.742 s (95% CI [−2.453, +0.567], p=0.812). The original stop rule said to keep
+S0P as a limitation or future-work note. The fresh holdout was run after a
+documented deviation based on the significant improvement over the old S1P
+hybrid, so the final comparison is not a clean pre-registered confirmation.
+
+**The final controllers differ by more than the state vector.** The RL-only
+checkpoint predates the 5 December max-green transition-label correction; the
+S0P hybrid was trained after it. The comparison remains a valid evaluation of
+the executed policies, but it is not a perfectly controlled state-only ablation.
 
 **Some training artefacts were not retained.** The original Q-Learning sweep
 checkpoints are absent, although the selected configuration is documented in
@@ -657,7 +684,7 @@ the commands above.
 7. Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., & Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30, 3146–3154.
 8. López, P. A., Wiessner, E., Behrisch, M., Bieker-Walz, L., Erdmann, J., Flötteröd, Y.-P., et al. (2018). Microscopic traffic simulation using SUMO. *2018 21st International Conference on Intelligent Transportation Systems (ITSC)*, 2575–2582. <https://doi.org/10.1109/ITSC.2018.8569938>
 9. Mnih, V., Kavukcuoglu, K., Silver, D., Rusu, A. A., Veness, J., Bellemare, M. G., et al. (2015). Human-level control through deep reinforcement learning. *Nature*, 518(7540), 529–533. <https://doi.org/10.1038/nature14236>
-10. Papageorgiou, M., Kiakaki, C., Dinopoulou, V., Kotsialos, A., & Wang, Y. (2003). Review of road traffic control strategies. *Proceedings of the IEEE*, 91(12), 2043–2067. <https://doi.org/10.1109/JPROC.2003.819610>
+10. Papageorgiou, M., Diakaki, C., Dinopoulou, V., Kotsialos, A., & Wang, Y. (2003). Review of road traffic control strategies. *Proceedings of the IEEE*, 91(12), 2043–2067. <https://doi.org/10.1109/JPROC.2003.819610>
 11. Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., et al. (2019). PyTorch: An imperative style, high-performance deep learning library. *Advances in Neural Information Processing Systems*, 32, 8024–8035.
 12. Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
 13. van Hasselt, H., Guez, A., & Silver, D. (2016). Deep reinforcement learning with double Q-learning. *Proceedings of the AAAI Conference on Artificial Intelligence*, 30(1), 2094–2100.

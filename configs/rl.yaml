@@ -1,5 +1,9 @@
 # Reinforcement-learning contract for the single four-way intersection.
 #
+# This file defines the environment and reward contract. Agent hyperparameters
+# and allowed action phases are registered in configs/rl_agents.yaml; the final
+# DQN and hybrid controllers use epsilon_decay 0.98 and allowed_phases [0, 4].
+#
 # The environment wraps SUMO/TraCI. Actions select a green phase; yellow and
 # clearance phases are inserted by the environment. The fixed-time baseline can
 # run the network's native static programme with fixed_time=true.
