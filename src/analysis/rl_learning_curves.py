@@ -19,9 +19,11 @@ newest file wins, matching the checkpoint that is normally kept.
 
 Usage:
     python -m src.analysis.rl_learning_curves \
-        --s0 results/rl/ablation_s0/dqn --s1 results/rl/dqn \
-        --s2 results/rl/hybrid/hybrid_dqn \
-        --output-dir results/rl/analysis/rl_analysis
+        --s0 results/rl/dqn --s1 results/rl/ablation_s1/dqn \
+        --s0p results/rl/state_comparison/train/hybrid_dqn_s0p \
+        --label-s0 "DQN S0" --label-s1 "DQN S1" \
+        --label-s0p "S0P DQN hybrid" \
+        --output-dir results/rl/analysis/hybrid
 """
 
 from __future__ import annotations
@@ -172,10 +174,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--s0", type=Path, default=None, help="directory of S0 training logs")
     parser.add_argument("--s1", type=Path, default=None, help="directory of S1 training logs")
-    parser.add_argument("--s2", type=Path, default=None, help="directory of S2/hybrid training logs")
+    parser.add_argument(
+        "--s0p",
+        "--s2",
+        dest="s0p",
+        type=Path,
+        default=None,
+        help="directory of S0P hybrid training logs (--s2 is a legacy alias)",
+    )
     parser.add_argument("--label-s0", default="S0", help="series label for --s0")
     parser.add_argument("--label-s1", default="S1", help="series label for --s1")
-    parser.add_argument("--label-s2", default="S2", help="series label for --s2")
+    parser.add_argument(
+        "--label-s0p",
+        "--label-s2",
+        dest="label_s0p",
+        default="S0P DQN hybrid",
+        help="series label for --s0p (--label-s2 is a legacy alias)",
+    )
     parser.add_argument("--pattern", default="train_*.csv")
     parser.add_argument("--window", type=int, default=20)
     parser.add_argument("--tolerance", type=float, default=0.05)
@@ -186,15 +201,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.s0 is None and args.s1 is None and args.s2 is None:
-        raise SystemExit("provide at least one of --s0, --s1, --s2")
+    if args.s0 is None and args.s1 is None and args.s0p is None:
+        raise SystemExit("provide at least one of --s0, --s1, --s0p")
     logs = []
     if args.s0 is not None:
         logs.append(load_training_logs(args.s0, args.label_s0, args.pattern))
     if args.s1 is not None:
         logs.append(load_training_logs(args.s1, args.label_s1, args.pattern))
-    if args.s2 is not None:
-        logs.append(load_training_logs(args.s2, args.label_s2, args.pattern))
+    if args.s0p is not None:
+        logs.append(load_training_logs(args.s0p, args.label_s0p, args.pattern))
     combined = pd.concat(logs, ignore_index=True)
 
     out_dir = Path(args.output_dir)

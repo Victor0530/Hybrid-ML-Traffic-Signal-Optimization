@@ -1217,7 +1217,7 @@ The main final artifacts are:
 
 # Appendix B — Additional tables
 
-The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/`; RL and hybrid validation summaries are in `results/rl/analysis/rl_hybrid_validation/final_summary.csv`. The technical report and the saved outputs are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
+The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/`; pre-redesign RL and hybrid validation summaries are in `results/rl/analysis/rl_hybrid_validation/final_summary.csv`; the current S0P state comparison is in `results/rl/state_comparison/gate/final_summary.csv`. The technical report and the saved outputs are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
 
 ## B.1 Archived pre-redesign holdout (6000–6003)
 

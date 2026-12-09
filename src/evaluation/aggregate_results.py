@@ -54,6 +54,23 @@ DISPLAY = {
     "throughput_veh_per_h": "Throughput (veh/h)",
     "total_reward": "Reward",
 }
+CONTROLLER_DISPLAY = {
+    "fixed": "Fixed time",
+    "actuated": "Actuated",
+    "rl_only": "S0 DQN RL-only",
+    "hybrid": "S0P DQN hybrid",
+}
+CONTROLLER_ORDER = ("fixed", "actuated", "rl_only", "hybrid")
+SCENARIO_ORDER = ("low", "medium", "high", "uneven", "changing")
+
+
+def _order_key(name: str, order: tuple[str, ...]) -> tuple[int, str]:
+    try:
+        return (order.index(name), name)
+    except ValueError:
+        return (len(order), name)
+
+
 SHORT = {
     "mean_queue_total": "queue",
     "mean_waiting_total": "waiting",
@@ -270,13 +287,26 @@ def plot_overall(summary: pd.DataFrame, path: Path) -> None:
         "mean_travel_time_s",
         "throughput_veh_per_h",
     ]
+    summary = (
+        summary.assign(
+            _order=summary["controller"].map(
+                lambda controller: _order_key(str(controller), CONTROLLER_ORDER)
+            )
+        )
+        .sort_values("_order")
+        .drop(columns="_order")
+    )
     fig, axes = plt.subplots(2, 2, figsize=(11, 8))
     colors = plt.cm.tab10(np.linspace(0, 1, max(len(summary), 2)))
     for ax, metric in zip(axes.flat, metrics):
         values = summary[f"{metric}_mean"].to_numpy(dtype=float)
         errors = summary[f"{metric}_std"].to_numpy(dtype=float)
+        labels = [
+            CONTROLLER_DISPLAY.get(str(controller), str(controller))
+            for controller in summary["controller"]
+        ]
         ax.bar(
-            summary["controller"],
+            labels,
             values,
             yerr=errors,
             capsize=4,
@@ -284,7 +314,7 @@ def plot_overall(summary: pd.DataFrame, path: Path) -> None:
         )
         ax.set_title(DISPLAY[metric])
         ax.set_ylabel(DISPLAY[metric])
-        ax.tick_params(axis="x", rotation=20)
+        ax.tick_params(axis="x", rotation=25)
         ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -300,8 +330,14 @@ def plot_scenarios(scenarios: pd.DataFrame, path: Path) -> None:
     import matplotlib.pyplot as plt
 
     metrics = ["mean_queue_total", "mean_waiting_total"]
-    scenario_order = list(dict.fromkeys(scenarios["scenario"]))
-    controllers = list(dict.fromkeys(scenarios["controller"]))
+    scenario_order = sorted(
+        dict.fromkeys(scenarios["scenario"]),
+        key=lambda name: _order_key(str(name), SCENARIO_ORDER),
+    )
+    controllers = sorted(
+        dict.fromkeys(scenarios["controller"]),
+        key=lambda name: _order_key(str(name), CONTROLLER_ORDER),
+    )
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     width = 0.8 / max(len(controllers), 1)
     x = np.arange(len(scenario_order))
@@ -317,7 +353,7 @@ def plot_scenarios(scenarios: pd.DataFrame, path: Path) -> None:
                 width,
                 yerr=errors,
                 capsize=3,
-                label=controller,
+                label=CONTROLLER_DISPLAY.get(controller, controller),
                 color=colors[index],
             )
         ax.set_xticks(x)
