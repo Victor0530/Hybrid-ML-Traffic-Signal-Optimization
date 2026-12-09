@@ -833,7 +833,7 @@ The tuning gain is small but real. The ensemble gain is smaller and not statisti
 
 The before-and-after comparison shows that the biggest RL gain came from choosing the right state representation, not from adding more information. S0 beats S1; the old S1P design was worse than S0; the redesigned S0P hybrid is numerically best but only slightly ahead of S0. The Double DQN's small gain is a reminder that algorithmic refinements can be real but too small to matter relative to the choice of state and the stochasticity of the evaluation.
 
-The final held-out result is analysed in Section 7. The key point for Part B is that the refinement process was disciplined: each change was evaluated on validation, the final model was frozen, and the fresh holdout was run once. The state-design result is not a failure of the process; it is the process working as intended, including the disclosure of the earlier S1P result.
+The final held-out result is analysed in Section 7. The refinement process was disciplined in one respect: each change was evaluated on validation, the final model was frozen, and the fresh holdout was run once. It was not fully pre-specified: the primary pilot threshold failed, and S0P was retained as a documented deviation from the original stop rule (Section 6.2.4). The earlier S1P result is disclosed rather than hidden.
 
 # 7. Results, Evaluation and Discussion
 
