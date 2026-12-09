@@ -130,7 +130,7 @@ class DemoRunner:
         params: dict[str, Any] = {}
         if self.spec.state:
             params["state"] = self.spec.state
-        if self.spec.agent == "hybrid_dqn" and self.spec.predictor_path is not None:
+        if self.spec.predictor_path is not None:
             params["predictor_path"] = str(self.spec.predictor_path)
         agent = make_agent(self.spec.agent, params)
         checkpoint = self.spec.checkpoint_path

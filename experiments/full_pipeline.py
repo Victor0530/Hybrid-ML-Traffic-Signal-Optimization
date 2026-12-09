@@ -346,11 +346,11 @@ def plan_stage(
             ),
             Action(
                 "command",
-                f"Train hybrid S2 seed {DQN_SEED}",
+                f"Train hybrid S0P seed {DQN_SEED}",
                 module_command(
                     "src.reinforcement.train",
                     "--agent",
-                    "hybrid_dqn",
+                    "hybrid_dqn_s0_predictions",
                     "--scenario",
                     "medium",
                     "--seed",
@@ -360,7 +360,7 @@ def plan_stage(
                     "--duration",
                     "3600",
                     "--state",
-                    "S2",
+                    "S0P",
                     "--output-dir",
                     "results/rl/hybrid",
                     "--save-dir",

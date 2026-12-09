@@ -41,16 +41,17 @@ def test_summary_has_the_four_final_controllers():
     assert len(frame) == 4
 
 
-def test_rl_only_is_numerically_best_on_queue():
+def test_hybrid_is_numerically_best_on_queue():
+    frame = load_summary()
     queue = {
         controller: float(
-            load_summary()
-            .loc[load_summary()["controller"].astype(str) == controller, "mean_queue_total_mean"]
+            frame.loc[frame["controller"].astype(str) == controller, "mean_queue_total_mean"]
             .iloc[0]
         )
         for controller in CONTROLLER_ORDER
     }
-    assert queue["rl_only"] == min(queue.values())
+    assert queue["hybrid"] == min(queue.values())
+    assert queue["hybrid"] < queue["rl_only"] < queue["actuated"] < queue["fixed"]
 
 
 def test_percent_change_is_negative_for_rl_only_vs_fixed():
@@ -59,11 +60,20 @@ def test_percent_change_is_negative_for_rl_only_vs_fixed():
     assert change < -20.0
 
 
+def test_percent_change_is_negative_for_hybrid_vs_fixed():
+    change = percent_change("hybrid", "fixed", "mean_waiting_total")
+    assert math.isfinite(change)
+    assert change < -25.0
+
+
 def test_paired_row_exists_for_hybrid_vs_rl_only():
     row = paired_row("hybrid", "rl_only", "mean_travel_time_s")
     assert row is not None
-    assert float(row["mean_diff"]) > 0.0
+    assert float(row["mean_diff"]) < 0.0
+    assert int(row["a_better_cells"]) == 11
+    assert int(row["n_cells"]) == 20
     assert 0.0 <= float(row["wilcoxon_p"]) <= 1.0
+    assert abs(float(row["wilcoxon_p"]) - 0.044769287109375) < 1e-12
 
 
 def test_forecast_assets_cover_the_full_test_split():
@@ -117,7 +127,7 @@ def test_sl_selection_blend_ci_is_measured():
     assert float(blend["paired_ci_low"]) < 0.0 < float(blend["paired_ci_high"])
 
 
-def test_rl_selection_marks_dqn_s0_and_keeps_measured_means():
+def test_rl_selection_marks_the_selected_controllers_and_keeps_measured_means():
     frame = load_rl_selection().set_index("controller")
     assert set(frame.index) == {
         "fixed",
@@ -131,10 +141,12 @@ def test_rl_selection_marks_dqn_s0_and_keeps_measured_means():
         "reinforce",
         "longest_queue_first",
         "hybrid_s2",
+        "s0p_dqn",
     }
-    assert frame.loc["dqn_s0", "status"] == "selected"
+    assert frame.loc["dqn_s0", "status"] == "selected_rl_only"
+    assert frame.loc["s0p_dqn", "status"] == "selected_hybrid"
+    assert frame.loc["hybrid_s2", "status"] == "previous_hybrid"
     assert frame.loc["fixed", "status"] == "reference"
-    assert frame.loc["hybrid_s2", "status"] == "final_hybrid"
     for controller in (
         "q_learning",
         "q_learning_s0",
@@ -150,6 +162,15 @@ def test_rl_selection_marks_dqn_s0_and_keeps_measured_means():
     assert abs(float(frame.loc["q_learning", "mean_waiting_total"]) - 521.0946527777778) < 1e-9
     assert abs(float(frame.loc["double_dqn_s0", "mean_queue_total"]) - 15.637222222222223) < 1e-9
     assert abs(float(frame.loc["sarsa", "mean_waiting_total"]) - 452.94666666666666) < 1e-9
+    # S0P: three-seed mean of the stored 20-cell validation evaluations.
+    assert abs(float(frame.loc["s0p_dqn", "mean_queue_total"]) - 15.479236111111112) < 1e-9
+    assert abs(float(frame.loc["s0p_dqn", "mean_waiting_total"]) - 326.5729166666667) < 1e-9
+    assert abs(float(frame.loc["s0p_dqn", "mean_travel_time_s"]) - 115.42280241233931) < 1e-9
+    assert abs(float(frame.loc["s0p_dqn", "throughput_veh_per_h"]) - 1997.35) < 1e-9
+    assert abs(float(frame.loc["s0p_dqn", "total_reward"]) - (-11552.766666666668)) < 1e-9
+    # The previous S1P (formerly S2) hybrid values remain available.
+    assert abs(float(frame.loc["hybrid_s2", "mean_queue_total"]) - 17.28284722222222) < 1e-9
+    assert abs(float(frame.loc["hybrid_s2", "mean_waiting_total"]) - 349.93423611111115) < 1e-9
 
 
 def test_rl_selection_paired_and_by_scenario_values():
@@ -166,10 +187,10 @@ def test_rl_selection_paired_and_by_scenario_values():
 
 
 def test_best_controllers_follow_the_metric_direction():
-    assert best_controllers("mean_travel_time_s") == ["rl_only"]
-    assert best_controllers("mean_queue_total") == ["rl_only"]
-    assert best_controllers("mean_waiting_total") == ["rl_only"]
-    assert best_controllers("throughput_veh_per_h") == ["actuated"]
+    assert best_controllers("mean_travel_time_s") == ["hybrid"]
+    assert best_controllers("mean_queue_total") == ["hybrid"]
+    assert best_controllers("mean_waiting_total") == ["hybrid"]
+    assert best_controllers("throughput_veh_per_h") == ["rl_only"]
 
 
 def test_pair_lookup_reverses_a_stored_direction():
@@ -177,10 +198,11 @@ def test_pair_lookup_reverses_a_stored_direction():
     reverse = pair_lookup("rl_only", "hybrid", "mean_travel_time_s")
     assert forward is not None and reverse is not None
     assert not forward["reversed"] and reverse["reversed"]
-    assert abs(forward["mean_diff"] - 3.327) < 0.001
+    assert abs(forward["mean_diff"] - (-1.16)) < 0.001
     assert abs(reverse["mean_diff"] + forward["mean_diff"]) < 1e-9
     assert abs(reverse["ci_low"] + forward["ci_high"]) < 1e-9
     assert abs(reverse["ci_high"] + forward["ci_low"]) < 1e-9
+    assert forward["better_cells"] == 11
     assert reverse["better_cells"] == forward["n_cells"] - forward["better_cells"]
     assert reverse["wilcoxon_p"] == forward["wilcoxon_p"]
     assert pair_lookup("fixed", "fixed", "mean_travel_time_s") is None
@@ -201,7 +223,7 @@ def test_replay_coverage_matrix():
 
 def test_replay_missing_reason_names_the_combination():
     reason = replay_missing_reason("hybrid", "medium", 9002, 600)
-    assert "Hybrid SL + RL" in reason
+    assert "Hybrid DQN — S0 + predictions" in reason
     assert "9002" in reason and "600" in reason
     assert "9001–9004" in reason
 
@@ -209,12 +231,24 @@ def test_replay_missing_reason_names_the_combination():
 def test_default_combination_has_a_replay_with_frames_and_summary():
     payload = load_replay("hybrid", "medium", 9001, 300)
     assert payload is not None
+    assert payload["label"] == "Hybrid DQN — S0 + predictions"
     assert len(payload["frames"]) == 300
     assert payload["summary"]["mean_travel_time_s"] > 0
     assert payload["seed"] == 9001
 
 
 # ---- Asset integrity and seed guard -------------------------------------------
+
+
+def test_archived_pre_redesign_result_is_present_and_separate():
+    archive = ASSETS_DIR / "results" / "before_state_redesign" / "final_summary.csv"
+    assert archive.is_file()
+    frame = pd.read_csv(archive).set_index("controller")
+    assert abs(float(frame.loc["hybrid", "mean_queue_total_mean"]) - 17.3879) < 0.001
+    assert abs(float(frame.loc["hybrid", "mean_waiting_total_mean"]) - 360.1242) < 0.001
+    assert abs(float(frame.loc["hybrid", "mean_travel_time_s_mean"]) - 120.5465) < 0.001
+    current = load_summary().set_index("controller")
+    assert abs(float(current.loc["hybrid", "mean_queue_total_mean"]) - 15.217708333333334) < 1e-9
 
 
 def test_manifest_lists_every_asset_with_a_matching_checksum():

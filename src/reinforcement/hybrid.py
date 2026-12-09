@@ -1,4 +1,4 @@
-"""Hybrid SL + RL agent: DQN over S2 (state + predicted future counts).
+"""Hybrid SL + RL agent: DQN over prediction-augmented states (S0P or S1P).
 
 The supervised model was trained on 5 s observations with a 300 s horizon,
 while the RL harness makes a decision every 15 s. This wrapper bridges the two
@@ -9,7 +9,12 @@ cadences:
 2. build the exact F4 feature frame used by the SL pipeline;
 3. ask the predictor for one future count per approach;
 4. attach those four values to the observation and delegate the decision to a
-   normal :class:`~src.reinforcement.dqn.DQNAgent` running in S2.
+   normal :class:`~src.reinforcement.dqn.DQNAgent` running in S0P or S1P.
+
+``S1P`` is the renamed original 25-value hybrid state (the old ``S2``); ``S0P``
+is the 24-value variant that keeps the raw time-in-phase scalar out of the RL
+policy input. The default hybrid state stays S1P so historical checkpoints and
+the existing ``hybrid_dqn`` configuration keep loading.
 
 Until a full 300 s history exists the wrapper falls back to persistence
 (current counts) so the first minutes of an episode remain well-defined.
@@ -33,7 +38,7 @@ import torch
 
 from src.preprocessing.features import DIRECTIONS, build_features, feature_columns
 from src.reinforcement.dqn import CHECKPOINT_NAME, DQNAgent
-from src.reinforcement.environment import Observation
+from src.reinforcement.environment import Observation, canonical_state
 from src.supervised.predictor import Predictor
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -158,13 +163,27 @@ def build_prediction_window(
 
 
 class HybridDQNAgent(DQNAgent):
-    """DQN in S2 whose four predictions come from the frozen SL model."""
+    """DQN whose four predictions come from the frozen SL model.
+
+    ``default_state`` preserves the historical S1P (formerly S2) behaviour;
+    subclasses select their own state while sharing the predictor and history
+    machinery.
+    """
 
     name = "hybrid_dqn"
+    default_state = "S1P"
+    # Specialised subclasses pin their state; the base hybrid accepts the
+    # configured state (falling back to the historical S1P).
+    state_override: str | None = None
 
     def __init__(self, config: Mapping[str, Any] | None = None) -> None:
         params = dict(config or {})
-        params["state"] = "S2"
+        requested = (
+            self.state_override
+            or params.get("state")
+            or self.default_state
+        )
+        params["state"] = canonical_state(str(requested))
         predictor_path = params.get("predictor_path") or DEFAULT_PREDICTOR
         self.predictor_path = Path(predictor_path)
         if not self.predictor_path.is_absolute():
@@ -210,6 +229,11 @@ class HybridDQNAgent(DQNAgent):
             raise FileNotFoundError(f"No hybrid checkpoint at {target}")
         payload = torch.load(target, map_location="cpu", weights_only=False)
         config = json.loads(str(payload["config"]))
+        # Old checkpoints store the legacy ``S2`` name; normalise before the
+        # constructor validates the state and builds the 25-value network.
+        config["state"] = canonical_state(
+            str(config.get("state") or payload.get("state") or cls.default_state)
+        )
         local_predictor = target.parent / "predictor.joblib"
         if local_predictor.is_file():
             config["predictor_path"] = str(local_predictor)
@@ -306,6 +330,31 @@ class HybridDQNAgent(DQNAgent):
         )
 
     def prediction_vector(self, observation: Observation) -> np.ndarray:
-        """Expose the S2 prediction block for diagnostics and tests."""
+        """Expose the four-value prediction block for diagnostics and tests."""
         self._append_history(observation)
         return np.asarray(self._predict(observation), dtype=float)
+
+
+class HybridS0PDQNAgent(HybridDQNAgent):
+    """Hybrid DQN in S0P: S0 plus four predictions, no raw time scalar."""
+
+    name = "hybrid_dqn_s0p"
+    default_state = "S0P"
+    state_override = "S0P"
+    double = False
+
+
+class HybridS0PDoubleDQNAgent(HybridS0PDQNAgent):
+    """S0P hybrid with the decoupled Double DQN target."""
+
+    name = "hybrid_double_dqn_s0p"
+    double = True
+
+
+class HybridS1PDoubleDQNAgent(HybridDQNAgent):
+    """S1P hybrid (the renamed legacy S2) with the Double DQN target."""
+
+    name = "hybrid_double_dqn_s1p"
+    default_state = "S1P"
+    state_override = "S1P"
+    double = True

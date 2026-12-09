@@ -4,10 +4,10 @@
 # these results, and do not rerun the supervised test split after inspecting it.
 final:
   scenarios: [low, medium, high, uneven, changing]
-  # Seeds 5000-5003 were the pre-SIM-1 reserved set. When Poisson arrivals
-  # replaced deterministic flows, that set was retired unopened under the new
-  # demand process and a fresh matched holdout was reserved.
-  seeds: [6000, 6001, 6002, 6003]
+  # Seeds 6000-6003 were the first post-SIM-1 holdout. They are retained only
+  # in results/final_before_state_redesign; the state-redesign final uses a
+  # fresh matched holdout reserved for the S0P evaluation.
+  seeds: [7000, 7001, 7002, 7003]
   duration: 3600
   reference: fixed
 
@@ -30,9 +30,9 @@ final:
       state: S0
       output_dir: results/final/rl_only
     hybrid:
-      agent: hybrid_dqn
-      checkpoint: models/rl/hybrid/hybrid_dqn/medium_seed1042
-      state: S2
+      agent: hybrid_dqn_s0_predictions
+      checkpoint: models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042
+      state: S0P
       output_dir: results/final/hybrid
 
   aggregate:

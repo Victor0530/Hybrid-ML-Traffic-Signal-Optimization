@@ -12,8 +12,8 @@ passes the reward or the next state back. Like the tabular Q-Learning agent, the
 DQN therefore learns **online inside ``act``**:
 
 1. encode the new observation into ``s'`` with the shared
-   :meth:`Observation.as_vector` representation (S0, S1 or S2; the hybrid
-   wrapper supplies S2 predictions);
+   :meth:`Observation.as_vector` representation (S0, S1, S0P or S1P; the hybrid
+   wrapper supplies predictions for S0P and S1P);
 2. recompute the step reward from ``s'`` with the frozen formula
    ``-(alpha * total_queue + beta * total_waiting)``;
 3. append ``(s, a, r, s', done=False)`` to the replay buffer;
@@ -73,13 +73,15 @@ from torch.nn import functional as F
 from src.reinforcement.environment import (
     GREEN_PHASES,
     Observation,
+    canonical_state,
     load_rl_config,
     observation_size,
 )
 from src.utils.reproducibility import capture_rng_state, restore_rng_state
 
 CHECKPOINT_NAME = "checkpoint.pt"
-SUPPORTED_STATES = ("S0", "S1", "S2")
+SUPPORTED_STATES = ("S0", "S1", "S0P", "S1P")
+PREDICTION_STATES = frozenset({"S0P", "S1P"})
 
 DEFAULTS: dict[str, Any] = {
     "state": "S0",
@@ -129,7 +131,7 @@ class DQNAgent:
         params = dict(DEFAULTS)
         params.update({key: value for key, value in dict(config or {}).items() if value is not None})
 
-        self.state = str(params["state"]).upper()
+        self.state = canonical_state(str(params["state"]))
         if self.state not in SUPPORTED_STATES:
             raise ValueError(
                 f"DQN supports states {SUPPORTED_STATES}, got {self.state!r}"
@@ -340,12 +342,14 @@ class DQNAgent:
         }
 
     def encode(self, observation: Observation) -> np.ndarray:
-        """Return the S0/S1/S2 vector as a float32 array.
+        """Return the S0/S1/S0P/S1P vector as a float32 array.
 
-        S2 requires four SL predictions on the observation; the hybrid wrapper
-        attaches them before delegating here.
+        S0P and S1P require four SL predictions on the observation; the hybrid
+        wrapper attaches them before delegating here.
         """
-        predictions = observation.predictions if self.state == "S2" else None
+        predictions = (
+            observation.predictions if self.state in PREDICTION_STATES else None
+        )
         return np.asarray(
             observation.as_vector(self.state, predictions=predictions),
             dtype=np.float32,

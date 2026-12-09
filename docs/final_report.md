@@ -22,19 +22,17 @@ demand scenarios:
    queued vehicles and gaps out otherwise;
 3. a DQN reinforcement-learning controller using current traffic state (S0);
 4. a hybrid controller that adds frozen supervised-learning predictions of
-   future approach counts to the RL state (S2).
+   future approach counts to S0, without time in phase (S0P).
 
 The main finding is that **all three adaptive controllers substantially beat
-fixed time, but they are statistically tied with each other overall.** On the
-held-out test the RL-only S0 controller is numerically best (−29.4% queue and
-−29.1% waiting versus fixed time), the actuated controller is close behind
-(−26.6% and −26.4%) and the hybrid is −25.4% and −26.1%. The RL-only advantage
-over actuated is not significant overall; it is concentrated on `medium` and
-`uneven`, while actuated is better on `low` and `changing`. The four 300 s-ahead
-predictions recover most of the S1 deficit but do not beat S0: hybrid is
-nominally worse than RL-only on travel time (p≈0.038), not robust to
-Bonferroni correction (0.038×6≈0.231). Fixed time remains the
-weakest controller but is the best reference for low demand.
+fixed time.** On the fresh held-out seeds `7000–7003`, the S0P hybrid is
+numerically best on queue, waiting and travel (−31.1%, −30.3% and −11.6% versus
+fixed time); RL-only is 0.8 veh/h higher on throughput. The hybrid's advantage
+over RL-only is small and does not survive Bonferroni correction (queue
+p=0.0395, travel p=0.0448; threshold 0.00833). The old S1P (S2) hybrid was worse
+than RL-only; the state redesign removed that deficit but did not prove the
+hybrid superior. Actuated remains strongest on `low` and `changing`; fixed time
+is the weakest controller overall.
 
 ### 1.1 Team roles, task allocation and project plan
 
@@ -57,7 +55,7 @@ the commit history.
 | Data generation | 14 Nov | Five scenarios × four seeds, 57,600 rows, fixed-time characterisation |
 | Supervised learning | 15–28 Nov | Frozen split, EDA, candidate models, tuning, F0–F4 ablation, diagnostics, test-once evaluation |
 | RL-only control | 22–29 Nov | Safe environment, DQN/Double DQN, S0/S1 ablation, 3 × 2 factorial with Q-Learning, DQN S0 seed 1042 selected |
-| Hybrid control | 29 Nov | Frozen XGBoost/F4 predictions in S2, three-seed hybrid training, recovery and perturbation analysis |
+| Hybrid control | 29 Nov | Frozen XGBoost/F4 predictions in S0P, three-seed hybrid training, state redesign, recovery and perturbation analysis |
 | Final evaluation | 29–30 Nov | One-shot reserved-seed comparison, paired statistics, report and reproduction guide |
 
 The work was reviewed before integration; the review issues that were found
@@ -78,9 +76,10 @@ The research question is:
 > control, and does adding forecast information improve on an RL-only state?
 
 The project tests this with a controlled state-representation comparison:
-S0 (current counts, queues, speeds and phase), S1 (S0 + time in phase), and S2
-(S1 + four SL-predicted future counts). All learned controllers use the same
-DQN architecture, reward, action space, training scenario and seeds.
+S0 (current counts, queues, speeds and phase), S1 (S0 + time in phase), S0P
+(S0 + four SL-predicted future counts, no time), and S1P (S1 + predictions, the
+old S2 vector). All learned controllers use the same DQN architecture, reward,
+action space, training scenario and seeds.
 
 ## 3. Related work and design rationale
 
@@ -125,10 +124,10 @@ The observation pipeline samples every 5 s:
 - departed/arrived counts for throughput.
 
 The SL dataset uses the same observations. The RL environment samples a
-decision every 15 s and exposes the S0/S1/S2 vectors defined by the frozen
+decision every 15 s and exposes the S0/S1/S0P/S1P vectors defined by the frozen
 contract. The hybrid wrapper maintains a 300 s, 5 s-resolution history,
 interpolates each 15 s interval, builds F4 features, calls the frozen
-predictor, and attaches four non-negative predictions to the S2 observation.
+predictor, and attaches four non-negative predictions to the S0 observation to form S0P.
 
 The action space is the two through-green phases `{0, 4}`. Yellow and protected
 left clearance are handled automatically. A 30 s minimum hold and a 120 s
@@ -287,27 +286,37 @@ fixed-time and the deterministic heuristic have one 20-cell evaluation.
 | SARSA S1 | 19.453 | 452.947 | 125.414 | 1,988.933 |
 | REINFORCE S1 | 19.094 | 409.572 | 125.318 | 1,989.900 |
 | Longest-queue-first | 19.776 | 394.652 | 127.874 | 1,987.400 |
-| Hybrid S2 | 17.283 | 349.934 | 120.045 | 1,992.217 |
+| S0P DQN | **15.479** | **326.573** | **115.423** | **1,997.350** |
+| S0P Double DQN | 15.947 | 336.044 | 116.711 | 1,996.433 |
+| S1P DQN (old S2) | 17.283 | 349.934 | 120.045 | 1,992.217 |
+| S1P Double DQN | 16.358 | 346.445 | 117.887 | 1,995.567 |
 
-DQN S0 remains the selected RL-only controller. Double DQN S0 is a small
-numerical improvement, not a replacement; the tabular, policy-gradient and
-heuristic rows are validation-only evidence. Longest-queue-first is surprisingly
-strong on waiting but is a non-learning rule and is not a final controller.
+DQN S0 remains the selected RL-only controller; S0P DQN is the selected hybrid.
+S0P is the best validation mean on every metric, but its advantage over S0 is
+not statistically significant. Double DQN S0 is a small numerical improvement,
+not a replacement; Double DQN on S0P is worse than DQN on queue and travel. The
+tabular, policy-gradient and heuristic rows are validation-only evidence.
+Longest-queue-first is surprisingly strong on waiting but is a non-learning rule
+and is not a final controller.
 
 ### State ablation
 
 | State | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) | Reward |
 |---|---:|---:|---:|---:|---:|
 | Fixed time | 22.436 | 469.937 | 130.337 | 1,975.650 | −16,663.2 |
-| **S0** | **15.888** | **341.745** | **116.165** | **1,995.383** | **−12,015.0** |
+| **S0** | 15.888 | 341.745 | 116.165 | 1,995.383 | −12,015.0 |
 | S1 | 17.141 | 361.015 | 119.751 | 1,993.267 | −12,778.3 |
+| **S0P** | **15.479** | **326.573** | **115.423** | **1,997.350** | **−11,552.8** |
+| S1P (old S2) | 17.283 | 349.934 | 120.045 | 1,992.217 | −12,546.3 |
 
 S0 beats fixed time on queue and waiting in all 20 validation cells. S1 is
 slightly better on low/high/changing and essentially tied on medium, but it
 degrades on `uneven`: queue 16.84 vs 13.41 and waiting 351.3 s vs 293.1 s — a
 degradation, not a collapse. The paired S1 − S0 difference is queue +1.755
 [+0.275, +3.646] and waiting +32.146 [+2.991, +68.121]. The entire S0 advantage
-is the uneven scenario.
+is the uneven scenario. S0P removes the time feature while keeping the
+predictions; it is numerically best, but the S0P − S0 difference is not
+significant (travel −0.742 s, 95% CI [−2.453, +0.567], p=0.812).
 
 Learning curves converge around episode 60 for queue and episode 100–117 for
 waiting/reward. S0 has a slightly better final training level and tighter
@@ -343,44 +352,59 @@ three training seeds is 15.888 / 341.745 s.
 ## 8. Hybrid integration
 
 The hybrid uses the selected XGBoost/F4 predictor frozen and trains a new DQN
-on S2. It is not a fine-tune of the RL-only checkpoint, so the comparison is
+on S0P. It is not a fine-tune of the RL-only checkpoint, so the comparison is
 controlled. The predictor is copied alongside each checkpoint.
 
 | State | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) | Reward |
 |---|---:|---:|---:|---:|---:|
-| S0 | **15.888** | **341.745** | **116.165** | **1,995.383** | **−12,015.0** |
+| S0 | 15.888 | 341.745 | 116.165 | 1,995.383 | −12,015.0 |
 | S1 | 17.141 | 361.015 | 119.751 | 1,993.267 | −12,778.3 |
-| S2 | 17.283 | 349.934 | 120.045 | 1,992.217 | −12,546.3 |
+| **S0P** | **15.479** | **326.573** | **115.423** | **1,997.350** | **−11,552.8** |
+| S1P (old S2) | 17.283 | 349.934 | 120.045 | 1,992.217 | −12,546.3 |
 
-S2 improves on S1 for waiting (−11.1 s) but is slightly worse for queue
-(+0.14) and travel (+0.29 s); none of the paired differences is significant
-(queue p = 0.258, waiting p = 0.768, travel p = 0.196, reward p = 1.000). The
-old S1 collapse on `uneven` is no longer present on Poisson demand: S2 records
-queue 16.48 and waiting 346.8 s there. Predictions therefore change the policy
-only marginally, and not enough to beat S0.
+The old S1P design improved on S1 for waiting (−11.1 s) but was slightly worse
+for queue (+0.14) and travel (+0.29 s); none of the paired differences was
+significant. It was worse than S0 on every aggregate metric. S0P removes the
+time feature while keeping the predictions and is numerically best on all four
+metrics. Its advantage over S0 is not statistically significant: travel
+−0.742 s (95% CI [−2.453, +0.567], p=0.812, 10/20 cells better), queue −0.409
+(CI [−1.332, +0.217], p=0.869), waiting −15.172 s (CI [−42.078, +2.217],
+p=0.452). S0P does significantly beat old S1P on queue, travel, throughput and
+reward; waiting is nominal only. Predictions therefore help remove the old
+penalty, but do not establish a robust advantage over S0.
 
-On the held-out `changing` scenario the hybrid recovers more slowly than
-RL-only S0: mean recovery time 510.0 s (465, 705, 675 and 195 s across the four
-seeds) versus 412.5 s (405, 480, 540 and 225 s). All runs recover, with no
-censoring.
+For the old S1P hybrid, the earlier `changing` holdout recovered more slowly
+than RL-only S0: mean recovery time 510.0 s (465, 705, 675 and 195 s across the
+four seeds) versus 412.5 s (405, 480, 540 and 225 s). All runs recovered, with
+no censoring. This recovery analysis predates S0P and is not a new result for
+the redesigned hybrid.
 
-The perturbation test confirms the mechanism: phase and time-in-phase swaps
-change the greedy action 35.5% and 31.9% of the time, queue swaps 3.3–4.3%,
-and swapping the four SL predictions changes the action **3.8%**. That is
+The old S1P perturbation test explains the original failure: phase and
+time-in-phase swaps changed the greedy action 35.5% and 31.9% of the time,
+queue swaps 3.3–4.3%, and swapping the four SL predictions changed the action
+**3.8%**. That is
 larger than the 1.0% seen under deterministic demand, but the network still
 relies mainly on the signal state. The selected hybrid checkpoint is seed 1042.
 
 ## 9. Evaluation design
 
-The final comparison uses the five standard scenarios and the reserved seeds
-**6000–6003**, 3,600 s per cell, run once after all model selection was frozen.
-No test cell is used for tuning. The SL test split was evaluated once with the
-frozen predictor. The controllers are:
+The final comparison uses the five standard scenarios and fresh held-out seeds
+**7000–7003**, 3,600 s per cell, 20 matched cells per controller. The earlier
+S1P (S2) hybrid was evaluated once on seeds `6000–6003`; those results are
+archived under `results/final_before_state_redesign/` and are not pooled with
+the new cells. The fresh holdout is a second, confirmatory holdout after a
+state-design revision; it was not pre-registered.
+
+The final controllers are:
 
 - fixed-time native programme;
 - actuated control (10 s minimum green, 45 s maximum green, queue-based gap-out);
-- RL-only DQN, S0, `models/rl/final_rl_only`;
-- hybrid DQN, S2, `models/rl/hybrid/hybrid_dqn/medium_seed1042`.
+- S0 DQN RL-only, `models/rl/final_rl_only`;
+- S0P DQN hybrid, `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`.
+
+S0P is the S0 vector plus four 300 s-ahead XGBoost/F4 predictions, with no raw
+time-in-phase scalar. S1P is the old S2 vector (S1 plus predictions) and is
+retained only as a legacy alias and validation comparison.
 
 The actuated 10 s minimum and 45 s maximum green are nominal bounds on the
 15 s decision grid: an observed green can reach roughly 18 s or 48 s before
@@ -396,131 +420,123 @@ only four cells.
 
 ## 10. Final held-out results
 
-The final run used the five standard scenarios and reserved seeds
-`6000–6003` (20 cells per controller, 3,600 s per cell), run once after all
-model selection was frozen. The SL test split had already been evaluated once
-and was not rerun.
-
 ### Overall
 
 | Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) | Reward |
 |---|---:|---:|---:|---:|---:|
-| Fixed time | 23.325 ± 11.763 | 487.512 ± 250.690 | 132.892 ± 27.780 | 1,975.200 ± 529.711 | −17,298.2 ± 8,836.1 |
-| Actuated | 17.123 ± 8.409 | 358.989 ± 212.470 | 119.273 ± 13.204 | 1,996.000 ± 531.294 | −12,725.2 ± 7,107.3 |
-| Hybrid S2 | 17.388 ± 8.239 | 360.124 ± 190.481 | 120.546 ± 14.219 | 1,994.000 ± 531.024 | −12,816.1 ± 6,539.0 |
-| **RL-only S0** | **16.472 ± 8.552** | **345.630 ± 205.020** | **117.219 ± 12.925** | **1,995.300 ± 529.274** | **−12,248.4 ± 6,963.1** |
+| Fixed time | 22.101 ± 10.592 | 459.197 ± 223.836 | 129.633 ± 23.346 | 1,975.90 ± 535.080 | −16,325.0 ± 7,905.1 |
+| Actuated | 17.402 ± 8.621 | 365.688 ± 216.067 | 120.212 ± 13.908 | 1,995.55 ± 538.989 | −12,953.1 ± 7,245.7 |
+| S0 DQN RL-only | 15.731 ± 7.389 | 329.565 ± 174.585 | 115.786 ± 11.159 | **1,998.35 ± 538.437** | −11,685.0 ± 5,954.1 |
+| **S0P DQN hybrid** | **15.218 ± 6.804** | **320.238 ± 165.982** | **114.626 ± 9.628** | 1,997.55 ± 539.680 | **−11,338.0 ± 5,606.0** |
 
-RL-only S0 is numerically first (queue 16.47, waiting 345.6 s), followed by
-actuated (17.12 / 359.0), hybrid S2 (17.39 / 360.1) and fixed time (23.33 /
-487.5). All three adaptive controllers beat fixed time significantly: RL-only
-queue −29.4% and waiting −29.1%; actuated −26.6% and −26.4%; hybrid −25.4% and
-−26.1% (paired bootstrap, p ≤ 0.003; 17–20 of 20 cells on queue and waiting).
-
-They are, however, statistically tied with each other overall. RL-only versus
-actuated: queue −0.65 [−1.95, +0.57], p = 0.294; waiting −13.4 s [−38.3,
-+10.4], p = 0.202. Hybrid versus actuated: queue +0.27 [−0.62, +1.17],
-p = 0.701; waiting +1.1 s [−20.1, +22.2], p = 1.000. Hybrid versus RL-only:
-travel time +3.33 s (p = 0.0385, nominally worse but not robust to
-multiple-comparison correction), queue +0.92 (p = 0.090) and waiting +14.5 s
-(p = 0.181, not significant).
-
-The tie hides a clear scenario split. RL-only beats actuated on `medium`
-(queue −2.55, waiting −58.9 s) and `uneven` (queue −4.86, waiting −73.9 s) in
-all four cells, while actuated beats RL-only on `low` (queue +1.30, waiting
-+39.8 s) and `changing` (queue +2.08, waiting +39.6 s); `high` is tied. The
-research question is therefore answered negatively: supervised predictions do
-not improve on RL-only, and the learned controller does not significantly
-outperform a well-tuned conventional actuated controller overall.
+The S0P hybrid is numerically best on queue, waiting and travel time; RL-only is
+0.8 veh/h higher on throughput. Relative to fixed time, the hybrid reduces queue
+by 31.1%, waiting by 30.3% and travel time by 11.6%. All three adaptive
+controllers beat fixed time significantly on every main metric.
 
 ### Per scenario (queue / waiting, s)
 
-| Scenario | Fixed time | Actuated | Hybrid S2 | RL-only S0 |
+| Scenario | Fixed time | Actuated | S0P hybrid | S0 RL-only |
 |---|---:|---:|---:|---:|
-| low | 6.565 / 128.865 | **3.791 / 43.826** | 5.056 / 82.970 | 5.094 / 83.640 |
-| medium | 17.764 / 369.860 | 17.835 / 346.802 | 15.728 / 294.376 | **15.286 / 287.899** |
-| high | 36.695 / 790.283 | 29.180 / 687.695 | **29.170 / 641.675** | 29.947 / 674.278 |
-| uneven | 34.477 / 702.428 | 18.531 / 367.452 | 17.941 / 379.613 | **13.674 / 293.563** |
-| changing | 21.123 / 446.123 | **16.276 / 349.168** | 19.045 / 401.988 | 18.358 / 388.773 |
+| low | 6.461 / 128.266 | **3.840 / 43.841** | 5.027 / 80.544 | 5.060 / 80.708 |
+| medium | 18.010 / 378.015 | 18.853 / 377.584 | **15.349 / 290.594** | 15.620 / 298.729 |
+| high | 35.101 / 757.824 | 29.649 / 695.952 | **25.384 / 564.516** | 26.795 / 592.967 |
+| uneven | 29.701 / 585.497 | 19.057 / 377.108 | 14.326 / **309.611** | **14.177** / 318.585 |
+| changing | 21.231 / 446.383 | **15.613 / 333.956** | 16.002 / 355.925 | 17.003 / 356.836 |
 
-The scenario split is not uniform. RL-only S0 wins queue and waiting on
-`medium` and `uneven`; actuated wins `low` and `changing`; `high` is essentially
-tied, with the hybrid narrowly best on queue and waiting. On `uneven`, RL-only
-records 13.674 / 293.563, hybrid 17.941 / 379.613 and fixed time 34.477 /
-702.428. The hybrid's uneven result is a consistent disadvantage, not a
-collapse, and the per-scenario tests are descriptive because each has only four
-cells.
+The hybrid wins medium and high on both queue and waiting, and has the lower
+waiting on uneven; RL-only has the lower queue on uneven. Actuated remains best
+on low and changing. No controller wins every scenario. Per-scenario tests have
+only four cells and are descriptive.
 
 ### Paired comparisons
 
-Paired bootstrap over the 20 matched test cells (10,000 resamples), A minus B.
+Paired bootstrap over the 20 matched cells (10,000 resamples), A minus B.
 Negative queue/waiting/travel differences favour A; positive throughput/reward
-differences favour A. All six pairs are in `results/final/final_paired.csv`; the
-three tables below cover the main research comparisons.
+differences favour A. All pairs are in `results/final/final_paired.csv`.
 
-**RL-only S0 − fixed time:**
+**Adaptive controllers − fixed time:**
 
-| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
+| Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | A better cells |
+|---|---|---:|---|---:|---:|
+| Actuated − fixed | Queue | −4.699 | [−6.575, −2.867] | 0.000105 | 18/20 |
+| Actuated − fixed | Waiting | −93.509 | [−127.957, −59.915] | 0.000048 | 18/20 |
+| Actuated − fixed | Travel | −9.421 | [−15.047, −4.237] | 0.002325 | 16/20 |
+| Actuated − fixed | Throughput | +19.650 | [+8.600, +33.150] | 0.001274 | 14/20 |
+| Hybrid − fixed | Queue | −6.883 | [−9.318, −4.611] | 0.000002 | 20/20 |
+| Hybrid − fixed | Waiting | −138.959 | [−178.481, −101.782] | 0.000002 | 20/20 |
+| Hybrid − fixed | Travel | −15.007 | [−22.769, −8.106] | 0.000019 | 18/20 |
+| Hybrid − fixed | Throughput | +21.650 | [+9.300, +36.800] | 0.002298 | 15/20 |
+| RL-only − fixed | Queue | −6.370 | [−8.908, −4.101] | 0.000002 | 20/20 |
+| RL-only − fixed | Waiting | −129.632 | [−167.757, −93.825] | 0.000002 | 20/20 |
+| RL-only − fixed | Travel | −13.847 | [−21.920, −6.828] | 0.000063 | 18/20 |
+| RL-only − fixed | Throughput | +22.450 | [+9.600, +38.150] | 0.001007 | 17/20 |
+
+**Adaptive controllers − each other:**
+
+| Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | A better cells |
+|---|---|---:|---|---:|---:|
+| RL-only − actuated | Queue | −1.671 | [−2.940, −0.385] | 0.0266 | 13/20 |
+| RL-only − actuated | Waiting | −36.123 | [−64.362, −8.426] | 0.0153 | 13/20 |
+| RL-only − actuated | Travel | −4.426 | [−7.892, −0.899] | 0.0266 | 13/20 |
+| Hybrid − actuated | Queue | −2.185 | [−3.327, −1.032] | 0.00558 | 13/20 |
+| Hybrid − actuated | Waiting | −45.450 | [−76.460, −15.485] | 0.0172 | 13/20 |
+| Hybrid − actuated | Travel | −5.586 | [−8.564, −2.606] | 0.00365 | 15/20 |
+| Hybrid − RL-only | Queue | −0.513 | [−0.956, −0.114] | 0.0395 | 12/20 |
+| Hybrid − RL-only | Waiting | −9.327 | [−18.186, −0.261] | 0.0569 | 13/20 |
+| Hybrid − RL-only | Travel | −1.160 | [−2.360, −0.199] | 0.0448 | 11/20 |
+| Hybrid − RL-only | Throughput | −0.800 | [−2.950, +1.300] | 0.5123 | 7/20 |
+
+The hybrid is better than actuated on queue and travel after Bonferroni
+correction; waiting is nominal only. The hybrid is numerically better than
+RL-only on queue, waiting and travel, but none of those differences survives the
+six-comparison correction (0.05/6 = 0.00833). The queue, travel and reward
+p-values are about 0.04; waiting has a confidence interval excluding zero but a
+Wilcoxon p of 0.0569. The defensible conclusion is a small numerical advantage,
+not a proven win. The old S1P result was worse than RL-only; S0P removed that
+deficit.
+
+### Archived pre-redesign holdout (6000–6003)
+
+The earlier S1P (S2) hybrid was evaluated once on seeds `6000–6003` (20 matched
+cells per controller). These results are archived under
+`results/final_before_state_redesign/` as pre-redesign evidence. They are not
+pooled with the final `7000–7003` cells and are not part of the final claim.
+
+| Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
-| Queue | −6.853 | [−10.370, −3.797] | 20/20 | <0.001 |
-| Waiting | −141.881 | [−206.278, −84.308] | 20/20 | <0.001 |
-| Travel time | −15.673 | [−26.438, −6.038] | 18/20 | <0.001 |
-| Throughput | +20.1 | [+6.75, +36.0] | 17/20 | 0.00944 |
-| Reward | +5,049.8 | [+2,929.9, +7,472.8] | 20/20 | <0.001 |
+| Fixed time | 23.325 | 487.512 | 132.892 | 1,975.2 |
+| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
+| S0 DQN RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
+| S1P (S2) DQN hybrid | 17.388 | 360.124 | 120.546 | 1,994.0 |
 
-**Hybrid S2 − fixed time:**
-
-| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
-|---|---:|---:|---:|---:|
-| Queue | −5.937 | [−8.803, −3.383] | 19/20 | <0.001 |
-| Waiting | −127.388 | [−178.752, −80.596] | 19/20 | <0.001 |
-| Travel time | −12.346 | [−20.795, −4.806] | 16/20 | 0.00271 |
-| Throughput | +18.8 | [+6.40, +33.25] | 17/20 | 0.0221 |
-| Reward | +4,482.1 | [+2,750.2, +6,403.4] | 20/20 | <0.001 |
-
-**Hybrid S2 − RL-only S0:**
-
-| Metric | Mean difference | 95% CI | A better cells | Wilcoxon p |
-|---|---:|---:|---:|---:|
-| Queue | +0.916 | [+0.012, +1.865] | 6/20 | 0.0898 |
-| Waiting | +14.494 | [−6.369, +35.412] | 6/20 | 0.1815 |
-| Travel time | +3.327 | [+0.627, +6.483] | 5/20 | 0.0385 |
-| Throughput | −1.300 | [−4.300, +1.300] | 8/20 | 0.5513 |
-| Reward | −567.7 | [−1,317.9, +124.1] | 6/20 | 0.1187 |
-
-The hybrid is worse than RL-only in direction on queue, waiting and travel, but
-only the travel difference is nominally significant (p=0.0385). It does not
-survive a Bonferroni correction across the six adaptive comparisons
-(0.0385 × 6 = 0.231), so it should be described as suggestive, not definitive.
-The queue and waiting differences are not significant. The honest conclusion is
-that the forecast did not improve the learned policy, not that the hybrid is
-catastrophically worse. Per-scenario comparisons have only four cells each and
-are descriptive; the 20-cell overall tests are the main uncertainty statement.
+The old hybrid trails the S0 DQN RL-only controller on queue, waiting and travel
+time. The S0P redesign removes that deficit; the fresh `7000–7003` table above is
+the confirmatory result.
 
 ## 11. Discussion
 
-The validation evidence supports a clear answer to the research question. RL
-can substantially improve on fixed-time control, but the benefit is not
-uniform: S0 wins on queue and waiting overall, S1 wins some low/high/changing
-cells, and S2 is worse on `uneven` but does not collapse. The hybrid's
-residual disadvantage is not caused by the supervised model. It is a
-state/feature limitation: time-in-phase and four future count predictions do not
-give the agent a usable representation of which approach is starving, and the
-scalar reward can trade a long north queue against several short queues
-elsewhere.
+The final evidence supports a qualified answer to the research question. RL
+can substantially improve on fixed-time control, and the redesigned S0P hybrid
+is numerically best on queue, waiting and travel. The advantage is not uniform:
+the hybrid wins `medium` and `high`, has the lower waiting on `uneven`, and is
+second to actuated on `low` and `changing`. The old S1P (S2) design was worse
+than RL-only; the state redesign removed that deficit. The residual advantage
+over RL-only is small and does not survive multiple-comparison correction.
 
-The hybrid is therefore a negative result for the chosen S2 design, not a
-failed implementation. The predictor is accurate on the held-out test
-(MAE 4.30, R² 0.82), but its outputs change the greedy action only 3.8% of the
-time. A 300 s horizon is also much longer than the 15 s decision interval, and
-four scalar counts discard the queue/waiting information that would make the
-forecast actionable.
+The predictor is accurate on the held-out test (MAE 4.30, R² 0.82), but the old
+S1P perturbation analysis showed that its outputs changed the greedy action only
+3.8% of the time. A 300 s horizon is much longer than the 15 s decision
+interval, and four scalar counts discard the queue/waiting information that
+would make the forecast more actionable. S0P removes the time-feature penalty;
+it does not turn the forecast into a dominant control signal.
 
-The actuated controller is a strong conventional baseline: it matches RL-only
-statistically overall, wins on `low` and `changing`, and loses on `medium` and
-`uneven`. The RL-only S0 controller is the best numerical controller and the
-appropriate RL-only finalist, but its advantage over actuated is not
-significant. The hybrid remains a required comparison and is reported as
-trained, not as a claimed improvement.
+The actuated controller remains a strong conventional baseline: it is
+numerically behind both learned controllers on queue, waiting and travel, but it
+wins `low` and `changing`. The RL-only S0 controller is the selected RL-only
+finalist and is numerically close to the hybrid; its advantage over actuated is
+nominal but not Bonferroni-robust. The hybrid is reported as a small numerical
+improvement, not as a proven replacement for RL-only.
 
 ### Limitations and threats to validity
 
@@ -533,6 +549,12 @@ should be read as a stress case rather than a typical peak. Absolute queue and
 waiting values should not be read as forecasts of a specific real junction. Matched seeds still
 give paired comparisons, and the seeds used for the final test were generated
 after model freeze.
+
+**The fresh holdout is a second, confirmatory holdout.** The S0P state was
+chosen after the old S1P hybrid underperformed on validation and on the earlier
+`6000–6003` holdout. The final `7000–7003` evaluation was run once after the
+redesign, but it was not pre-registered. It should be read as confirmation of a
+design correction, not as an independent first test. No further holdout was run.
 
 **Some training artefacts were not retained.** The original Q-Learning sweep
 checkpoints are absent, although the selected configuration is documented in
@@ -547,25 +569,26 @@ retraining.
 and metrics exactly, so the spread is a genuine optimisation outcome, not a
 machine-load or interruption artefact.
 
-**The default test suite is hermetic.** `pytest -q` deselects nine tests marked
-`integration`; those separately cover generated data and real SUMO, including a
-full-episode signal-safety test. The default run passes without `data/processed/`
-or a SUMO installation.
+**The default test suite is hermetic.** `pytest -q` runs 320 tests and deselects
+nine tests marked `integration`; those separately cover generated data and real
+SUMO, including a full-episode signal-safety test. The default run passes without
+`data/processed/` or a SUMO installation.
 
 ## 12. Conclusion and future work
 
 The project delivered an end-to-end pipeline: simulation and scenario
 generation, a 57,600-row observation dataset, a tuned XGBoost/F4 predictor,
-DQN and tabular RL controllers, feature and state ablations, a hybrid S2
-controller, behaviour diagnostics, recovery analysis, a reproducible final
+DQN and tabular RL controllers, feature and state ablations, a redesigned S0P
+hybrid, behaviour diagnostics, recovery analysis, a reproducible final
 evaluation and a resumable wrapper that runs the whole sequence.
 
-The main conclusion is that **all three adaptive controllers beat fixed time,
-but they are statistically tied with each other overall.** RL-only S0 is
-numerically best (queue −29.4%, waiting −29.1%), actuated is close behind
-(−26.6%/−26.4%), and the S2 hybrid does not improve on RL-only (−25.4%/−26.1%;
-nominally worse travel time, p≈0.038, not robust to Bonferroni correction
-(0.038×6≈0.231)). Future work should:
+The main conclusion is that **all three adaptive controllers beat fixed time.**
+The S0P hybrid is numerically best on queue, waiting and travel (queue −31.1%,
+waiting −30.3%, travel −11.6% versus fixed time); RL-only is 0.8 veh/h higher on
+throughput. The hybrid's advantage over RL-only is small and does not survive
+Bonferroni correction (queue p=0.0395, travel p=0.0448; threshold 0.00833). The
+old S1P hybrid was worse than RL-only; the state redesign removed that deficit
+but did not prove the hybrid superior. Future work should:
 
 - add a fairness or max-queue term to the reward;
 - give the hybrid explicit queue/waiting forecasts and uncertainty;

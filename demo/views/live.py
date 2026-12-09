@@ -136,11 +136,18 @@ def _start_live(controller: str, scenario: str, seed: int, duration: int) -> Non
 def _start_replay(payload: dict[str, Any]) -> None:
     controller = str(payload.get("controller", "fixed"))
     spec = CONTROLLERS.get(controller, CONTROLLERS["fixed"])
+    # Curated recordings may predate a display-name change (for example the
+    # RL-only replay says "RL only"); the live UI always uses the current label.
+    label = (
+        spec.label
+        if controller in CONTROLLERS
+        else str(payload.get("label", controller))
+    )
     job: dict[str, Any] = {
         "kind": "replay",
         "id": uuid.uuid4().hex,
         "controller": controller,
-        "label": str(payload.get("label", spec.label)),
+        "label": label,
         "scenario": str(payload.get("scenario", "medium")),
         "seed": int(payload.get("seed", 9001)),
         "duration": int(payload.get("duration", 300)),
@@ -372,7 +379,7 @@ def render() -> None:
     st.markdown(
         f"{badge('illustrative demo', 'live')} "
         '<span class="small">Live episodes use fresh seeds 9001–9004, never the '
-        "reserved held-out seeds 6000–6003. One episode is not a statistical result."
+        "reserved held-out seeds 7000–7003. One episode is not a statistical result."
         "</span>",
         unsafe_allow_html=True,
     )
@@ -416,7 +423,7 @@ def render() -> None:
     readiness = "ready" if selected.available() else "checkpoint missing"
     st.markdown(
         f'<div class="small"><strong>{selected.label}</strong> — '
-        f"{selected.description} State: {selected.state or '—'} · {readiness}.</div>",
+        f"{selected.description} {readiness.capitalize()}.</div>",
         unsafe_allow_html=True,
     )
 

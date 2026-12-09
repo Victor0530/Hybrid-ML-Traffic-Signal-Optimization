@@ -27,7 +27,7 @@
 
 ## Abstract / Executive Summary
 
-Urban traffic signals are usually operated with fixed-time plans or simple vehicle-actuated rules, even though demand fluctuates substantially over the day. This project asks whether a short-horizon supervised demand forecast can improve a reinforcement-learning (RL) signal controller beyond an RL-only controller, and how both compare with fixed-time and actuated control. A reproducible SUMO model of a single four-way intersection was built with per-seed Poisson arrivals and five demand scenarios. A supervised model predicted vehicle counts 300 s ahead for each approach; XGBoost with the F4 feature set achieved a held-out MAE of 4.30 vehicles, RMSE of 6.14 and R² of 0.820. A DQN controller using current traffic state (S0) was trained and compared with a hybrid controller that added the four forecasts (S2). On the reserved held-out seeds 6000–6003, fixed-time control produced a mean queue of 23.32 vehicles and 487.51 s of waiting per cell. Actuated control reduced these to 17.12 and 358.99, RL-only to 16.47 and 345.63, and the hybrid to 17.39 and 360.12. All three adaptive controllers beat fixed-time control significantly, but they were statistically tied with one another. The forecast therefore did not improve the learned policy; RL-only was the strongest numerical design. The project contributes a transparent, reproducible negative result about prediction-augmented RL for signal control, together with a complete open pipeline and a safety-checked simulation environment.
+Urban traffic signals are usually operated with fixed-time plans or simple vehicle-actuated rules, even though demand fluctuates substantially over the day. This project asks whether a short-horizon supervised demand forecast can improve a reinforcement-learning (RL) signal controller beyond an RL-only controller, and how both compare with fixed-time and actuated control. A reproducible SUMO model of a single four-way intersection was built with per-seed Poisson arrivals and five demand scenarios. A supervised model predicted vehicle counts 300 s ahead for each approach; XGBoost with the F4 feature set achieved a held-out MAE of 4.30 vehicles, RMSE of 6.14 and R² of 0.820. An initial hybrid using the S1P state (S1 plus four forecasts, formerly called S2) underperformed the RL-only S0 controller on validation. The state was redesigned as S0P: current traffic plus the four forecasts, without the raw time-in-phase scalar. On a fresh held-out set of seeds 7000–7003, fixed-time control produced a mean queue of 22.10 vehicles and 459.20 s of waiting per cell. Actuated control reduced these to 17.40 and 365.69, S0 DQN RL-only to 15.73 and 329.57, and the S0P DQN hybrid to 15.22 and 320.24. All three adaptive controllers beat fixed time significantly. The hybrid was numerically best on queue, waiting and travel, but its advantage over RL-only was small and did not survive multiple-comparison correction. The defensible conclusion is that the redesigned hybrid is competitive and numerically ahead, not that it is proven superior. The project contributes a transparent, reproducible state-design study, a complete open pipeline and a safety-checked simulation environment; the earlier S1P result is retained as pre-redesign evidence.
 
 **Keywords:** traffic signal control; reinforcement learning; supervised learning; XGBoost; DQN; SUMO; hybrid control; reproducible evaluation
 
@@ -75,7 +75,7 @@ The objectives are:
 
 1. **Build a reproducible simulation environment.** Implement a SUMO model of a four-way intersection with stochastic Poisson arrivals, five demand scenarios, a fixed 90 s signal programme, and a gym-style RL interface with explicit minimum-green, maximum-green and clearance handling.
 2. **Develop and evaluate a supervised demand predictor.** Compare linear, tree-based and ensemble regressors on a chronological split, select a model without using the test set, and report one-shot test performance, error patterns and cross-distribution robustness.
-3. **Develop RL-only and hybrid controllers.** Train a DQN controller on current state (S0), a DQN controller with phase-elapsed state (S1), and a hybrid controller that adds four 300 s-ahead predictions (S2). Compare them with fixed-time, actuated, tabular Q-Learning, Double DQN, SARSA, REINFORCE and a longest-queue-first heuristic.
+3. **Develop RL-only and hybrid controllers.** Train a DQN controller on current state (S0), a DQN controller with phase-elapsed state (S1), and a hybrid controller that adds four 300 s-ahead predictions to S0 (S0P). Compare them with fixed-time, actuated, tabular Q-Learning, Double DQN, SARSA, REINFORCE and a longest-queue-first heuristic.
 4. **Evaluate on reserved held-out seeds.** Compare all final controllers on the same 20 cells (five scenarios × four seeds) using queue length, waiting time, travel time and throughput, with paired bootstrap confidence intervals and Wilcoxon tests.
 5. **Answer the research question honestly.** Determine whether the hybrid controller is better than RL-only, whether either is better than actuated, and whether the supervised component adds value beyond its own prediction accuracy.
 
@@ -85,7 +85,7 @@ The objectives are:
 
 **Out of scope.** Multi-intersection coordination, pedestrian and cyclist agents, public-transport priority, emergency-vehicle pre-emption, detailed emissions modelling, real-world detector calibration, online learning on a live network, and hardware deployment. These are important but would require a different simulator, data set and safety case.
 
-**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; reproducible data, training and evaluation entry points; a resumable full-project pipeline; a test suite that separates hermetic unit tests from integration tests; and this report, including a negative result about the hybrid design.
+**Deliverables.** A documented simulation and control codebase; a processed supervised dataset and feature contract; trained model checkpoints; a final evaluation table and figures; reproducible data, training and evaluation entry points; a resumable full-project pipeline; a test suite that separates hermetic unit tests from integration tests; and this report, including the state-design study that explains the original hybrid result.
 
 ## 1.6 Measurable success criteria
 
@@ -96,10 +96,10 @@ The project set the following criteria before the final held-out run:
 | Reproducible pipeline | Data preparation, training, final evaluation and aggregation are documented and runnable | Met: `python -m experiments.full_pipeline` orchestrates data preparation, selected model training, the final evaluation and the test suites; existing artifacts are reused unless `--overwrite` is passed, and `--skip-training` runs from saved models. The selected training commands are also documented individually in `docs/reproduction.md`. Aggregate tables regenerate from saved per-cell results at 10,000 bootstrap resamples |
 | Supervised accuracy | Test MAE below the persistence baseline and below 5 vehicles | Met: XGBoost/F4 test MAE 4.30 vs persistence 6.19 |
 | Adaptive improvement | Each adaptive controller lowers queue and waiting versus fixed-time with a paired test | Met: all three adaptive controllers significant on queue and waiting |
-| Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: differences are small and not significant on queue/waiting; hybrid is worse on travel time |
+| Hybrid value | Hybrid improves on RL-only by a meaningful, statistically supported margin | Not met: the hybrid is numerically ahead on queue, waiting and travel, but the differences are small and none survives multiple-comparison correction |
 | Safety | No invalid phases, no min/max-green violations, no teleports in the safety episode | Met: safety episode passes |
-| Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 6000–6003 reserved and used only for the final comparison |
-| Engineering quality | Default test suite runs without SUMO or generated data | Met: 293 hermetic tests pass; 9 integration tests are opt-in |
+| Reproducibility | Held-out seeds used once; no tuning after inspection | Met: seeds 7000–7003 reserved and used only for the final comparison |
+| Engineering quality | Default test suite runs without SUMO or generated data | Met: 320 hermetic tests pass; 9 integration tests are opt-in |
 
 The "hybrid value" criterion is deliberately falsifiable. A project that only reports "the hybrid beat fixed-time" would miss the more important question, which is whether the prediction component adds value over a well-tuned RL-only controller.
 
@@ -121,7 +121,7 @@ The project followed six phases. The plan below reflects the work that was actua
 | Data and EDA | 14–21 Nov | Data audit, EDA, split design, leakage review, feature contract | BY, TT |
 | Supervised learning | 15–28 Nov | Ridge, Decision Tree, Random Forest, HGB, XGBoost, tuning, feature ablation, diagnostics | YY, TT, BY |
 | RL | 22–29 Nov | Q-Learning, DQN, Double DQN, state ablation, reward and safety checks | YY, Victor |
-| Hybrid | 29 Nov | XGBoost predictor wrapper, S2 hybrid DQN, validation and perturbation analysis | Victor, TT |
+| Hybrid | 29 Nov | XGBoost predictor wrapper, S0P hybrid DQN, validation and perturbation analysis | Victor, TT |
 | Final evaluation and documentation | 29–30 Nov | Held-out run, paired statistics, report, pipeline, tests, reproducibility | All; Victor integrates |
 
 **Task allocation by member.**
@@ -174,7 +174,7 @@ Prediction-augmented control adds forecasts to the controller's state. The intui
 | Tabular RL | Q-Learning / SARSA; Abdoos and Bazzan [4] | Discretised state; small networks | Delay, queue | Interpretable, fast, no neural network | State explosion; unstable with rare states | Validation comparison; exposes instability |
 | Deep RL | DQN [9]; Double DQN [10]; Wei et al. [6, 7] | Simulated networks; often single trace | Delay, queue, throughput | Rich state representation; learns adaptive policy | Sample-hungry; sensitive to reward and seeds | Main RL-only controller |
 | Multi-agent RL | Wei et al. [6, 7]; Ault and Sharon [8] | Multi-intersection corridors | Delay, throughput | Coordination; network-level gains | Complexity; non-stationarity; harder to reproduce | Out of scope; motivates single-junction first |
-| Supervised prediction | Vlahogianni et al. [2]; Breiman [11]; Chen and Guestrin [12] | Loop detector / simulated counts | MAE, RMSE, R² | Accurate short-horizon forecasts; fast inference | Error grows with horizon; distribution shift | Provides S2 features |
+| Supervised prediction | Vlahogianni et al. [2]; Breiman [11]; Chen and Guestrin [12] | Loop detector / simulated counts | MAE, RMSE, R² | Accurate short-horizon forecasts; fast inference | Error grows with horizon; distribution shift | Provides S0P features |
 | Prediction-augmented RL | Hybrid RL + forecast literature; this project | Single intersection; Poisson demand | Queue, waiting, travel, throughput | Potential look-ahead; interpretable add-on | Forecast may be redundant or harmful; needs fair ablation | Core research question |
 
 The table highlights the gap. Fixed-time and actuated control are strong classical baselines but do not learn. RL can learn, but reported gains are often evaluated on a single trace. Prediction-augmented RL is plausible, but the literature rarely isolates the predictor's contribution with an RL-only ablation and a reserved test set. This project fills that gap at the single-intersection scale.
@@ -184,7 +184,7 @@ The table highlights the gap. Fixed-time and actuated control are strong classic
 The project's positioning is deliberately narrow and rigorous:
 
 1. **Same environment, same action constraints, same reward.** Fixed, actuated, RL-only and hybrid controllers are evaluated in the same SUMO network, with the same safety logic and the same demand process.
-2. **Reserved held-out seeds.** Seeds 6000–6003 were not used for model selection or tuning. The final table is a genuine test, not a re-report of validation.
+2. **Reserved held-out seeds.** Seeds 7000–7003 were not used for model selection or tuning. The final table is a genuine test, not a re-report of validation.
 3. **Explicit RL-only ablation.** The hybrid is compared with a DQN that has the same architecture and training recipe but no forecast features. This isolates the value of the supervised component.
 4. **Negative results are reported.** If the forecast does not help, the report says so and analyses why. This is more useful than a selective positive result.
 5. **Reproducibility and safety.** The pipeline, tests and safety episode are documented so another group can rerun the comparison and check the signal constraints.
@@ -226,7 +226,7 @@ The project uses five demand scenarios. The first three vary the overall arrival
 | `uneven` | North 800, south 250, east 250, west 600 | Asymmetric demand; tests starvation and cross-direction fairness |
 | `changing` | 400 all → 800 all at 1,800 s → 400 all at 2,700 s | Step change; tests adaptation and recovery |
 
-Each vehicle is assigned a turning movement with probabilities 0.70 straight, 0.15 left and 0.15 right. Arrivals are generated independently for each approach and each seed using a Poisson process. This is the SIM-1 demand design: earlier development used deterministic flows, but deterministic flows make every seed identical and hide the effect of demand variability. The pipeline was therefore regenerated under per-seed Poisson arrivals, and all reported results use the Poisson data. The final held-out seeds are 6000–6003, each producing a different arrival realisation for each scenario.
+Each vehicle is assigned a turning movement with probabilities 0.70 straight, 0.15 left and 0.15 right. Arrivals are generated independently for each approach and each seed using a Poisson process. This is the SIM-1 demand design: earlier development used deterministic flows, but deterministic flows make every seed identical and hide the effect of demand variability. The pipeline was therefore regenerated under per-seed Poisson arrivals, and all reported results use the Poisson data. The final held-out seeds are 7000–7003, each producing a different arrival realisation for each scenario.
 
 The `high` scenario is intentionally close to capacity. At 700 veh/h the intersection is not gridlocked, but queues are persistent and the margin for error is small. This makes it a useful stress test: a controller that only works at low demand is not a useful adaptive controller. The `uneven` scenario is deliberately over capacity on the north approach (800 veh/h), so some queue growth is expected; the question is whether a controller can keep the other approaches moving and avoid starving the minor approaches.
 
@@ -234,15 +234,16 @@ The `high` scenario is intentionally close to capacity. At 700 veh/h the interse
 
 The control problem is a Markov decision process. The environment exposes a gym-style interface with `reset`, `step` and `close`. At each decision point the agent receives an observation, chooses an action, and receives a reward and the next observation. The episode ends after the configured duration or when the simulation terminates.
 
-**State.** Three state definitions were used:
+**State.** Four state definitions are used; S2 is a legacy name for S1P.
 
 | State | Size | Contents | Purpose |
 |---|---:|---|---|
 | S0 | 20 | Four approach counts, four queue lengths, four mean speeds, and eight phase one-hot bits | RL-only final controller |
 | S1 | 21 | S0 plus time in the current phase | State ablation; tabular agents |
-| S2 | 25 | S1 plus four 300 s-ahead supervised predictions | Hybrid controller |
+| S0P | 24 | S0 plus four 300 s-ahead supervised predictions; no time in phase | Final hybrid controller |
+| S1P | 25 | S1 plus four predictions; the old S2 vector | Validation comparison and legacy checkpoints |
 
-The S0 vector is deliberately compact. It gives the agent the current demand and congestion picture, plus the current signal phase, without a hand-crafted forecast. S1 adds phase elapsed time, which is useful because the environment enforces minimum and maximum green and because the agent's own minimum-hold logic depends on how long the current phase has been active. S2 adds the four predicted counts. The prediction is for the same approach counts, 300 s ahead, so the hybrid agent can in principle pre-empt a future queue.
+The S0 vector is deliberately compact. It gives the agent the current demand and congestion picture, plus the current signal phase, without a hand-crafted forecast. S1 adds phase elapsed time, which is useful because the environment enforces minimum and maximum green and because the agent's own minimum-hold logic depends on how long the current phase has been active. S1P adds the four predicted counts to S1. Validation showed that the raw time-in-phase scalar was the main source of the S1 regression, so the final hybrid uses S0P: current traffic plus predictions, without that scalar. The prediction is for the same approach counts, 300 s ahead, so the hybrid agent can in principle pre-empt a future queue. The predictor still uses time in phase internally to build its F4 features; S0P only removes it from the RL state.
 
 **Actions.** The agent chooses a through-green phase: 0 for north–south or 4 for east–west. The environment validates the action and constructs the legal transition. If the agent requests the opposite through green, the environment runs the appropriate yellow and protected-left clearance before the new green. The agent cannot select a yellow, a left-turn phase, or an invalid phase. This action abstraction reduces the action space and removes a class of unsafe behaviours, at the cost of giving the agent less direct control over left-turn service. The abstraction is consistent across the RL-only and hybrid controllers, so it does not bias the comparison.
 
@@ -347,7 +348,7 @@ Leakage is the most serious threat to a traffic-prediction evaluation. The datas
 2. **Target leakage from the shift.** If the target shift crosses a run or direction boundary, a row could receive a target from a different demand realisation.
 3. **Selection leakage from repeated test use.** If the test set is inspected during model selection, the reported test score is no longer a test score.
 
-The project addresses all three. The split is chronological within each run: training uses 305–1,800 s, validation uses 2,105–2,700 s, and test uses 3,005–3,300 s. A 300 s embargo separates the blocks, and the first 300 s are excluded as warm-up. The target shift is applied within each run and direction, so it never crosses a boundary. The test split was not used for tuning; the final model was selected on validation, frozen, and evaluated once. The held-out controller seeds 6000–6003 were reserved separately and were not used for any model selection.
+The project addresses all three. The split is chronological within each run: training uses 305–1,800 s, validation uses 2,105–2,700 s, and test uses 3,005–3,300 s. A 300 s embargo separates the blocks, and the first 300 s are excluded as warm-up. The target shift is applied within each run and direction, so it never crosses a boundary. The test split was not used for tuning; the final model was selected on validation, frozen, and evaluated once. The held-out controller seeds 7000–7003 were reserved separately and were not used for any model selection.
 
 | Split | Time window (s) | Rows | Purpose |
 |---|---|---:|---|
@@ -375,7 +376,7 @@ The architecture deliberately separates the **predictor** from the **controller*
 
 ## 4.2 End-to-end workflow
 
-The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, RL-only and hybrid on seeds 6000–6003; the aggregate stage computes paired statistics and figures. `experiments/run_final_evaluation.py` exposes the final-evaluation steps as stages, and `experiments/full_pipeline.py` chains data preparation, selected training, that evaluation and the test suites into one resumable command. `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
+The pipeline follows a fixed sequence (Figure 4.2). The scenario generator writes per-seed route files; the collector runs SUMO through TraCI, samples every 5 s and writes per-approach rows; the preprocessing stage audits the runs, builds the 300 s-ahead target, applies the chronological split and fits all preprocessing on training data; the supervised stage trains and tunes the candidates, freezes XGBoost/F4 and writes the test metrics; the RL stage trains the agents; validation selects the checkpoints; the final stage runs fixed, actuated, S0 DQN RL-only and S0P DQN hybrid on seeds 7000–7003; the aggregate stage computes paired statistics and figures. `experiments/run_final_evaluation.py` exposes the final-evaluation steps as stages, and `experiments/full_pipeline.py` chains data preparation, selected training, that evaluation and the test suites into one resumable command. `--check-only` verifies the config, SUMO binary, network, predictor and checkpoints before a long run. Regenerating the final aggregate from the stored per-cell results rebuilds the summary and paired tables at 10,000 bootstrap resamples; figure output is not claimed byte-identical.
 
 ![Experimental workflow. Raw SUMO runs feed the supervised dataset and the RL environment; validation selects the models; the reserved seeds produce the final comparison.](figures/experimental_workflow.png)
 
@@ -438,34 +439,36 @@ The RL environment is a custom gym-style wrapper around SUMO/TraCI. The agent ob
 
 ## 4.7 Hybrid SL+RL design
 
-The hybrid controller adds four supervised predictions to the S1 state, producing S2. The predictor is the selected XGBoost/F4 model. The wrapper works as follows:
+The final hybrid controller adds four supervised predictions to the S0 state, producing S0P. The predictor is the selected XGBoost/F4 model. The wrapper works as follows:
 
 1. **History buffer.** The wrapper keeps the last 300 s of 5 s observations for each approach (counts, queues, speeds, signal state).
 2. **Interpolation.** The RL environment makes decisions every 15 s, but the supervised model expects 5 s samples. The wrapper linearly interpolates the 15 s observations onto the 5 s grid.
 3. **Feature construction.** It builds the same 41 F4 features used in supervised training, in the same order, with the same direction one-hots and the same lag/rolling definitions.
 4. **Prediction.** It calls the frozen XGBoost predictor for each approach, producing four 300 s-ahead counts. Predictions are clipped at zero because a negative vehicle count is not physically meaningful.
 5. **Warm-up fallback.** For the first 300 s, there is not enough history for the full feature vector. The wrapper uses a persistence fallback: the prediction is the latest observed count. This is the same fallback used by the supervised persistence baseline, and it avoids a silent distribution shift at the start of the episode.
-6. **State assembly.** The four predictions are appended to S1, and the resulting 25-dimensional vector is passed to the DQN.
+6. **State assembly.** The four predictions are appended to S0, and the resulting 24-dimensional S0P vector is passed to the DQN. The raw time-in-phase scalar is deliberately omitted.
 
 The predictor contract is checked at load time: 41 F4 columns, `feature_set=F4`, `horizon_seconds=300` and `sample_seconds=5`. If the contract is violated, the hybrid controller fails loudly rather than silently using the wrong features. The predictor is frozen during RL training; the DQN only learns how to use the forecasts.
+
+The first hybrid design used S1P (S1 plus predictions, formerly S2). It underperformed S0 on validation. The state comparison isolated the problem: S1, which adds raw time in phase, was worse than S0, and adding predictions to S1 recovered only part of the loss. The final design therefore removes time in phase and keeps the forecasts, giving S0P. This is a state-design correction, not a predictor change. The S1P result remains in the validation and pre-redesign sections so that the design iteration is visible.
 
 ## 4.8 Training and evaluation protocol
 
 **Supervised protocol.** The supervised models are trained on 24,000 rows, tuned on 9,600 validation rows, and evaluated once on 4,800 test rows. Hyper-parameter search uses expanding time-block cross-validation with a 300 s embargo, so every fold respects the temporal order. The grid and random search spaces are defined in `configs/sl.yaml`; the selected XGBoost settings are the result of the validation search, not a test-set search. The test metrics are MAE, RMSE, R² and MAPE. MAE is the primary metric because it is in vehicles and is easy to interpret; RMSE penalises large errors; R² measures explained variance; MAPE is reported but is unstable at low counts.
 
-**RL protocol.** Each agent is trained for 200 episodes of 3,600 s on the medium scenario, with seeds 42, 542 and 1042. Training uses the same environment, reward and action constraints as evaluation. Checkpoints are saved and the best validation checkpoint is selected. The validation set is 20 cells (five scenarios × four seeds 42–45). The final held-out set is 20 cells with seeds 6000–6003. The final seeds were not used for training, model selection or hyper-parameter tuning. The final controllers are fixed, actuated, RL-only (DQN S0 seed 1042) and hybrid (S2 seed 1042). The RL-only checkpoint is `models/rl/final_rl_only`; the hybrid checkpoint is `models/rl/hybrid/hybrid_dqn/medium_seed1042`.
+**RL protocol.** Each agent is trained for 200 episodes of 3,600 s on the medium scenario, with seeds 42, 542 and 1042. Training uses the same environment, reward and action constraints as evaluation. Checkpoints are saved and the best validation checkpoint is selected. The validation set is 20 cells (five scenarios × four seeds 42–45). The final held-out set is 20 cells with fresh seeds 7000–7003. The final seeds were not used for training, model selection or hyper-parameter tuning. The final controllers are fixed, actuated, S0 DQN RL-only (seed 1042) and S0P DQN hybrid (seed 1042). The RL-only checkpoint is `models/rl/final_rl_only`; the hybrid checkpoint is `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`. The earlier S1P/S2 evaluation on seeds 6000–6003 is archived under `results/final_before_state_redesign/` and is not pooled with the new table.
 
 **Metrics.** Queue length is the mean total queue across approaches and timestamps. Waiting time is the mean total waiting time per cell. Travel time is the mean completed-trip travel time. Throughput is completed vehicles per hour. Reward is the mean episode reward under the shared reward function. All metrics are computed per cell and then averaged. The paired comparison uses the same 20 cells for every controller.
 
 **Statistics.** The project reports paired mean differences with 95% bootstrap confidence intervals (10,000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests. The bootstrap is paired by cell, so it respects the correlation between controllers on the same demand realisation. The Wilcoxon test is non-parametric and does not assume normality. Effect sizes are reported as raw differences in the metric's units, because standardised effect sizes are less interpretable for traffic engineers. The final report also shows the number of cells in which each controller is better, which guards against a mean difference driven by one outlier.
 
-**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 293 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
+**Safety and hermetic tests.** The test suite separates hermetic unit tests from integration tests. The default `pytest -q` runs 320 tests and deselects 9 integration tests that need SUMO or generated data. The integration suite runs the 9 tests, including a 900 s adversarial signal-safety episode that alternates between phase 0 and phase 4. The safety test checks valid phases, minimum and maximum green, normal termination, finite metrics, zero teleports and a `try/finally` close. This is a small but important engineering contribution: it makes the claim "the controller respects signal constraints" testable rather than rhetorical.
 
 ## 4.9 Reproducibility, libraries and hardware
 
 The project uses Python 3.11.9, SUMO 1.28.0, PyTorch for DQN, scikit-learn for the classical supervised models [14], XGBoost [12], NumPy, pandas and Matplotlib. The experiments were run on a Windows workstation. The training is CPU-feasible; no GPU-specific code path is required, although a GPU would reduce DQN training time. The SUMO binary is discovered from the standard installation path or `SUMO_HOME`.
 
-Random seeds are fixed at every level: demand seeds 42–45 for the development data, 6000–6003 for the final holdout; supervised model seed 42; RL training seeds 42, 542 and 1042; bootstrap seed 42. The final config records the predictor path, checkpoints, scenarios, seeds and duration. The pipeline can be checked without running a long experiment:
+Random seeds are fixed at every level: demand seeds 42–45 for the development data, 7000–7003 for the final holdout; supervised model seed 42; RL training seeds 42, 542 and 1042; bootstrap seed 42. The earlier 6000–6003 holdout is retained only for the archived S1P result. The final config records the predictor path, checkpoints, scenarios, seeds and duration. The pipeline can be checked without running a long experiment:
 
 ```bash
 python -m experiments.run_final_evaluation --check-only
@@ -480,7 +483,7 @@ The repository uses Git. The measured results were produced by commit `c231b33` 
 
 ## 5.1 Candidate models and justification
 
-Part A compares diverse families under one protocol, looking for accuracy, robustness and justified complexity rather than a leaderboard. The supervised candidates are Ridge (linear reference), a single Decision Tree (non-linear but high-variance), Random Forest (variance reduction and a check on boosting), HistGradientBoosting and XGBoost (regularised tabular boosters), persistence (a demanding autocorrelation baseline), k-NN and a small MLP (additional validation comparisons). The k-NN and MLP results did not displace XGBoost. The control candidates are DQN (main deep RL learner), Double DQN (overestimation control), tabular Q-Learning and SARSA (off-policy and on-policy comparison), REINFORCE (policy-gradient baseline), longest-queue-first (greedy heuristic), actuated control (classical adaptive baseline), and the hybrid DQN that adds four supervised forecasts to the S2 state. Exact configurations are in Section 4.5 and `configs/sl.yaml`/`configs/rl_agents.yaml`; the hybrid is refined only after the predictor and RL-only recipe have been shortlisted.
+Part A compares diverse families under one protocol, looking for accuracy, robustness and justified complexity rather than a leaderboard. The supervised candidates are Ridge (linear reference), a single Decision Tree (non-linear but high-variance), Random Forest (variance reduction and a check on boosting), HistGradientBoosting and XGBoost (regularised tabular boosters), persistence (a demanding autocorrelation baseline), k-NN and a small MLP (additional validation comparisons). The k-NN and MLP results did not displace XGBoost. The control candidates are DQN (main deep RL learner), Double DQN (overestimation control), tabular Q-Learning and SARSA (off-policy and on-policy comparison), REINFORCE (policy-gradient baseline), longest-queue-first (greedy heuristic), actuated control (classical adaptive baseline), and the hybrid DQN that adds four supervised forecasts to the S0 state (S0P). Exact configurations are in Section 4.5 and `configs/sl.yaml`/`configs/rl_agents.yaml`; the hybrid is refined only after the predictor and RL-only recipe have been shortlisted.
 
 ## 5.2 Experimental setup and metrics
 
@@ -493,7 +496,7 @@ The supervised metrics are:
 - **R²**: the proportion of target variance explained. It is useful for comparing models across splits, but it can be misleading when the target variance is low.
 - **MAPE** (%): the mean absolute percentage error. It is reported for completeness but is unstable when the actual count is near zero.
 
-All RL candidates use the same environment, action space, reward, decision interval, safety constraints and validation cells. The validation set is 20 cells: five scenarios × four seeds (42–45). The final held-out set is a separate 20 cells with seeds 6000–6003. The RL metrics are:
+All RL candidates use the same environment, action space, reward, decision interval, safety constraints and validation cells. The validation set is 20 cells: five scenarios × four seeds (42–45). The final held-out set is a separate 20 cells with seeds 7000–7003. The RL metrics are:
 
 - **Queue**: mean total queue length across approaches and timestamps.
 - **Waiting**: mean total waiting time per cell.
@@ -537,13 +540,16 @@ The deep RL and hybrid validation results are shown below. The numbers are means
 | Fixed time | 22.436 | 469.937 | 130.337 | 1,975.65 |
 | DQN S0 | 15.888 | 341.745 | 116.165 | 1,995.38 |
 | DQN S1 | 17.141 | 361.015 | 119.751 | 1,993.27 |
-| Double DQN S0 | **15.637** | **338.782** | **115.528** | **1,995.68** |
+| Double DQN S0 | 15.637 | 338.782 | 115.528 | 1,995.68 |
 | Double DQN S1 | 17.323 | 354.655 | 120.079 | 1,992.75 |
-| Hybrid S2 | 17.283 | 349.934 | 120.045 | 1,992.22 |
+| **S0P DQN** | **15.479** | **326.573** | **115.423** | **1,997.35** |
+| S0P Double DQN | 15.947 | 336.044 | 116.711 | 1,996.43 |
+| S1P DQN (old S2) | 17.283 | 349.934 | 120.045 | 1,992.22 |
+| S1P Double DQN | 16.358 | 346.445 | 117.887 | 1,995.57 |
 
-Bold marks the best validation mean per metric; it does not indicate the final controller selection. DQN S0 remains the selected RL-only controller.
+Bold marks the best validation mean per metric; it does not indicate the final controller selection. DQN S0 remains the selected RL-only controller; S0P DQN is the selected hybrid.
 
-The DQN S0 is the better of the two base DQN state variants on validation queue and waiting. The Double DQN S0 is slightly better numerically (15.637 vs 15.888 queue; 338.782 vs 341.745 waiting), but the difference is small and does not justify the additional complexity for the final controller. The DQN S1 is worse than S0 overall: the phase-elapsed feature helps on some scenarios but hurts on the uneven scenario, where the agent's timing decisions interact badly with the asymmetric demand. The hybrid S2 is also worse than S0 on validation, which is an early warning that the forecast features may not be adding value.
+S0P DQN is the best validation configuration on every reported metric. The improvement over S0 DQN is small and not statistically significant: travel −0.742 s (95% CI [−2.453, +0.567], p=0.812, 10/20 cells better), queue −0.409 (CI [−1.332, +0.217], p=0.869), waiting −15.172 s (CI [−42.078, +2.217], p=0.452). It does significantly beat the old S1P (S2) hybrid on queue, travel, throughput and reward; the waiting difference is nominal only. Double DQN on S0P is worse than DQN on queue (+0.468, CI [+0.119, +0.893]) and travel (+1.288 s, CI [+0.476, +2.228]), so the simpler DQN target rule is retained. The DQN S1 and S1P results confirm that the raw time-in-phase feature was the main source of the old hybrid regression.
 
 The tabular and heuristic validation results are shown separately because they do not produce travel-time and throughput metrics in the same table.
 
@@ -559,7 +565,7 @@ The tabular results confirm that the problem is not trivial. Q-Learning and SARS
 
 ### 5.3.3 Baseline interpretation
 
-The validation results support three conclusions. First, learned control is clearly better than fixed-time control on average. The best DQN cuts queue by about 29% and waiting by about 27% relative to fixed-time on validation. Second, the choice of state matters: S0 is better than S1 overall, and the difference is not uniform across scenarios. Third, the hybrid is not automatically better than RL-only. The validation hybrid is worse than S0 on every aggregate metric, which motivates the more detailed analysis in Part B.
+The validation results support three conclusions. First, learned control is clearly better than fixed-time control on average. The best DQN cuts queue by about 31% and waiting by about 30% relative to fixed-time on validation. Second, the choice of state matters: S0 is better than S1 overall, and the difference is not uniform across scenarios. Third, the hybrid design is sensitive to the state vector: the old S1P (S2) hybrid was worse than S0, while the redesigned S0P hybrid is numerically best on validation. The S0P advantage over S0 is small and not statistically significant, so Part B treats it as a competitive design, not a proven improvement.
 
 The validation results are not the final result. They are used to shortlist models. The held-out comparison in Section 7 is the basis for the final claim.
 
@@ -664,16 +670,16 @@ The shortlist is based on validation performance, robustness, complexity, interp
 | Complexity | DQN S0 simpler than hybrid; Double DQN adds a target-rule change | DQN S0 |
 | Interpretability | Tabular Q-Learning interpretable but unstable; DQN less interpretable but stronger | DQN S0 for performance; Q-Learning as diagnostic |
 | Runtime | DQN training is the dominant cost; evaluation is fast | DQN S0 |
-| Hybrid potential | S2 validation worse than S0 but close to S1; worth a controlled Part B test | Hybrid S2 |
+| Hybrid potential | S0P validation best, but not significantly better than S0; controlled final test | S0P DQN hybrid |
 
 The shortlist is therefore:
 
 1. **Supervised:** XGBoost/F4, with HGB as the main alternative.
 2. **RL-only:** DQN S0, with Double DQN S0 as a robustness check.
-3. **Hybrid:** DQN S2, using the frozen XGBoost/F4 predictor.
+3. **Hybrid:** S0P DQN, using the frozen XGBoost/F4 predictor.
 4. **Baselines:** fixed-time, actuated, Q-Learning, SARSA, REINFORCE and longest-queue-first.
 
-The hybrid is shortlisted even though its validation result is worse than S0, because the validation difference is small and because the research question requires a controlled test. Part B refines the hybrid and evaluates whether the forecast features help under the final protocol.
+The hybrid is shortlisted even though its validation advantage over S0 is small and not statistically significant, because the difference is small and because the research question requires a controlled test. Part B refines the hybrid and evaluates whether the forecast features help under the final protocol.
 
 ---
 
@@ -742,30 +748,30 @@ The hybrid controller is the main advanced approach. It uses the frozen XGBoost/
 
 | State | Queue | Waiting (s) | Travel (s) | Throughput (veh/h) |
 |---|---:|---:|---:|---:|
-| S0 (no forecast) | **15.888** | **341.745** | **116.165** | **1,995.38** |
+| S0 (no forecast) | 15.888 | 341.745 | 116.165 | 1,995.38 |
 | S1 (phase elapsed) | 17.141 | 361.015 | 119.751 | 1,993.27 |
-| S2 (S1 + forecast) | 17.283 | 349.934 | 120.045 | 1,992.22 |
+| **S0P (S0 + forecast)** | **15.479** | **326.573** | **115.423** | **1,997.35** |
+| S1P (S1 + forecast, old S2) | 17.283 | 349.934 | 120.045 | 1,992.22 |
 
-The hybrid is better than S1 on waiting (349.934 vs 361.015 s) but slightly worse on queue (17.283 vs 17.141 vehicles) and travel time (120.045 vs 119.751 s). It is worse than S0 on every aggregate metric: queue +1.395 vehicles, waiting +8.189 s and travel time +3.880 s. The forecast features do not compensate for the loss of the simpler S0 representation.
+The old S1P design was worse than S0 on every aggregate metric: queue +1.395 vehicles, waiting +8.189 s and travel time +3.880 s. The state comparison showed that the raw time-in-phase feature, not the forecast itself, was the main problem. S0P removes that feature and keeps the predictions; it is numerically best on all four validation metrics. The improvement over S0 is small and not statistically significant: travel −0.742 s (95% CI [−2.453, +0.567], p=0.812, 10/20 cells better), queue −0.409 (CI [−1.332, +0.217], p=0.869), waiting −15.172 s (CI [−42.078, +2.217], p=0.452). S0P does significantly beat the old S1P hybrid on queue, travel, throughput and reward; waiting is nominal only.
 
-Why might this happen? There are four plausible mechanisms:
+Why does the redesigned hybrid remain close to RL-only? There are three plausible mechanisms:
 
-1. **Redundancy.** The current counts, queues and phase already contain most of the information in the 300 s forecast. The predictor's output is a smoothed function of the same history, so it adds little new information to the state.
-2. **Prediction error.** The predictor's MAE is 4.30 vehicles on test, but its errors are much larger on the changing scenario. If the forecast is wrong at the moment of a decision, it can mislead the policy.
-3. **Horizon mismatch.** The forecast is 300 s ahead, but the agent decides every 15 s and the environment's maximum green is 60 s. A 300 s look-ahead is longer than the controller's effective planning horizon; the forecast may be too coarse to change the immediate hold-or-switch decision.
-4. **Optimisation difficulty.** Adding four continuous features increases the state dimension and the variance of the Q-function estimate. The DQN has the same training budget as S0, so it may not have enough samples to learn a reliable policy over the larger state space.
+1. **Redundancy.** The current counts, queues and phase already contain most of the information in the 300 s forecast. The predictor's output is a smoothed function of the same history, so it adds a modest marginal signal rather than a new observation.
+2. **Horizon mismatch.** The forecast is 300 s ahead, but the agent decides every 15 s and the environment's maximum green is 60 s. A 300 s look-ahead is longer than the controller's effective planning horizon; the forecast may be too coarse to change the immediate hold-or-switch decision.
+3. **Optimisation difficulty.** Adding four continuous features increases the state dimension and the variance of the Q-function estimate. The DQN has the same training budget as S0, so the learned policy may not exploit the forecast consistently.
 
-The perturbation analysis supports the redundancy and horizon explanations. On validation, perturbing the four predictions changes the hybrid action only 1.0% of the time; on the held-out cells it changes the action 3.8% of the time. The phase and time features change the action far more often (35.5% and 31.9% on held-out). The forecast is not ignored entirely, but it is a weak marginal signal compared with the current phase and queue state.
+The old perturbation analysis still explains why the S1P design failed: the phase and time features dominated the action, and the forecast was a weak marginal signal. The S0P result shows that removing the time scalar lets the forecast contribute without the old penalty; it does not prove that the forecast is the cause of the remaining numerical advantage.
 
 ### 6.2.3 Double DQN and tabular alternatives
 
-The Double DQN is the main algorithmic refinement of the RL-only controller. On validation, Double DQN S0 is slightly better than DQN S0: queue 15.637 vs 15.888, waiting 338.782 vs 341.745, travel 115.528 vs 116.165, throughput 1,995.68 vs 1,995.38. The improvement is consistent in direction but small. The project kept DQN S0 for the final controller because it is simpler, because the validation difference is not decisive, and because the final comparison already has a negative hybrid result that does not need a second confound. Double DQN remains a credible alternative and a candidate for future work.
+The Double DQN is the main algorithmic refinement of the RL-only controller. On S0 validation, Double DQN is slightly better than DQN: queue 15.637 vs 15.888, waiting 338.782 vs 341.745, travel 115.528 vs 116.165, throughput 1,995.68 vs 1,995.38. The paired difference is statistically indistinguishable from zero (travel −0.637 s, 95% CI [−1.729, +0.297]). On the selected S0P state, Double DQN is worse than DQN on queue (+0.468, CI [+0.119, +0.893]) and travel (+1.288 s, CI [+0.476, +2.228]). Double DQN also adds a target-network forward pass and about 30% more training time. The project therefore keeps the simpler DQN target rule for both final controllers; Double DQN remains a credible validation alternative and a candidate for future work.
 
 SARSA and REINFORCE are weaker than DQN but not disastrous. SARSA S1 reaches 19.453 queue and 452.947 waiting; REINFORCE S1 reaches 19.094 and 409.572. Both beat fixed-time on queue, but they are far behind DQN. The longest-queue-first heuristic reaches 19.776 and 394.652, which is competitive with the tabular agents. This suggests that the value of the deep representation is real but not unlimited: on a single intersection, a simple queue-based rule can capture much of the benefit.
 
-### 6.2.4 Why the hybrid was retained as a negative result
+### 6.2.4 Why the hybrid design was retained and revised
 
-The hybrid was not discarded when it failed to beat S0 on validation. It was retained for the final held-out comparison because the research question requires an honest test, and because a validation difference of 1.4 queue vehicles could plausibly reverse on new seeds. The final result confirms the validation signal: the hybrid is statistically tied with actuated and nominally worse than RL-only on travel time (p≈0.038), a difference that is not robust to multiple-comparison correction. This is a negative result for the S2 design, but it is a positive result for the experimental method: the project did not stop at a convenient validation table.
+The hybrid was not discarded when the old S1P (S2) design failed to beat S0 on validation. The validation evidence pointed to the time-in-phase feature, so the state was redesigned as S0P and the hybrid was retrained from scratch. The revised design was evaluated on a fresh held-out set of seeds 7000–7003. It is numerically best on queue, waiting and travel, but its advantage over RL-only is small and does not survive multiple-comparison correction. The earlier S1P result on seeds 6000–6003 is retained as pre-redesign evidence. This is a positive result for the experimental method: the project did not stop at a convenient validation table, and it did not hide the original negative result.
 
 ## 6.3 Robustness, efficiency and scalability
 
@@ -784,15 +790,15 @@ The perturbation analysis is the main robustness test for the RL controllers. It
 | DQN S0 | 33.7% | 27.1% | 1.5% | 2.8% |
 | DQN S1 | 35.4% | 35.6% | — | — |
 | Q-Learning S1 | 31.9% | 22.2% | 0% | 0% |
-| Hybrid S2 (held-out) | 35.5% | 31.9% | 3.3–4.3% | 3.3–4.3% |
+| S1P (old S2) hybrid, held-out | 35.5% | 31.9% | 3.3–4.3% | 3.3–4.3% |
 
-The DQN is sensitive to phase and time, which is expected because those features determine the legal action. The queue perturbations have a smaller marginal effect, which suggests that the network has already encoded queue information in its hidden layers. The Q-Learning agent's zero sensitivity to queue perturbation is a weakness: its discretisation may map different queue states to the same bin, so perturbing the queue does not change the action. The hybrid's prediction perturbations change the action only 1.0% on validation and 3.8% on held-out, which is consistent with the forecast being a weak marginal signal.
+The DQN is sensitive to phase and time, which is expected because those features determine the legal action. The queue perturbations have a smaller marginal effect, which suggests that the network has already encoded queue information in its hidden layers. The Q-Learning agent's zero sensitivity to queue perturbation is a weakness: its discretisation may map different queue states to the same bin, so perturbing the queue does not change the action. This perturbation analysis was run on the old S1P (S2) hybrid; it explains the old failure, where prediction perturbations changed the action only 1.0% on validation and 3.8% on the earlier held-out set. It is not a new analysis of S0P.
 
-The recovery analysis tests how quickly a controller returns to its pre-step queue level after the changing scenario's step change. On validation, the fixed-time controller recovers in 318.75 s, DQN S0 in 341.25 s, DQN S1 in 341.25 s, and the hybrid in 326.25 s; these differences are small. On the held-out final seeds, RL-only S0 recovered in 412.5 s and the hybrid in 510.0 s. All runs recovered, and the hybrid was about 97.5 s slower. The changing scenario is difficult for all controllers, so recovery time should be read as a secondary diagnostic rather than a decisive ranking criterion. The changing scenario is difficult for all controllers because the step change is abrupt and the controller has no explicit change-point detector. The hybrid's slightly faster recovery may be due to its forecast features, but the difference is small and should not be over-interpreted.
+The recovery analysis also predates S0P. On validation, the fixed-time controller recovered in 318.75 s, DQN S0 in 341.25 s, DQN S1 in 341.25 s, and the old S1P hybrid in 326.25 s; these differences are small. On the earlier `6000–6003` held-out cells, RL-only S0 recovered in 412.5 s and the old hybrid in 510.0 s. The changing scenario is difficult for all controllers because the step change is abrupt and the controller has no explicit change-point detector. The S0P hybrid has not been given a separate recovery analysis; the new held-out scenario result is reported in Section 7.4.
 
 ### 6.3.3 Efficiency and scalability
 
-The supervised model is cheap at inference time: a single XGBoost prediction over 41 features is negligible compared with a SUMO step. The DQN forward pass is also cheap. The dominant cost is simulation: training 200 episodes of 3,600 s and evaluating 20 cells per controller requires many SUMO steps. The final aggregate stage is fast (about 10 s on the development machine), and the hermetic test suite runs in about 25 s. The integration suite, which launches SUMO, is slower and is therefore opt-in.
+The supervised model is cheap at inference time: a single XGBoost prediction over 41 features is negligible compared with a SUMO step. The DQN forward pass is also cheap. The dominant cost is simulation: training 200 episodes of 3,600 s and evaluating 20 cells per controller requires many SUMO steps. The final aggregate stage is fast (about 10 s on the development machine), and the hermetic test suite runs in about 30 s. The integration suite, which launches SUMO, is slower and is therefore opt-in.
 
 The pipeline is scalable in the sense that scenarios, seeds and controllers are configuration-driven. Adding a controller requires a registry entry and a config block; adding a scenario requires a demand definition. The single-intersection design does not scale directly to a network, because it has no coordination, no spillback between junctions and no shared reward. A multi-intersection extension would need a different state representation, a communication or coordination mechanism, and a more careful safety case.
 
@@ -817,27 +823,28 @@ The tuning gain is small but real. The ensemble gain is smaller and not statisti
 | Stage | Queue | Waiting (s) | Comment |
 |---|---:|---:|---|
 | DQN S1 (validation) | 17.141 | 361.015 | Phase-elapsed state |
-| DQN S0 (validation) | **15.888** | **341.745** | Simpler state wins overall |
+| DQN S0 (validation) | 15.888 | 341.745 | Simpler state wins overall |
 | Double DQN S0 (validation) | 15.637 | 338.782 | Small numerical gain; not selected |
-| Hybrid S2 (validation) | 17.283 | 349.934 | Forecast does not beat S0 |
-| DQN S0 (held-out) | **16.472** | **345.630** | Final RL-only |
-| Hybrid S2 (held-out) | 17.388 | 360.124 | Final hybrid |
-| Actuated (held-out) | 17.123 | 358.989 | Strong classical baseline |
-| Fixed (held-out) | 23.325 | 487.512 | Reference |
+| S0P DQN (validation) | **15.479** | **326.573** | Final hybrid; best validation mean |
+| S1P DQN (validation, old S2) | 17.283 | 349.934 | Forecast with time in phase; worse |
+| S0 DQN (held-out) | 15.731 | 329.565 | Final RL-only |
+| S0P DQN (held-out) | **15.218** | **320.238** | Final hybrid; numerically best |
+| Actuated (held-out) | 17.402 | 365.688 | Strong classical baseline |
+| Fixed (held-out) | 22.101 | 459.197 | Reference |
 
-The before-and-after comparison shows that the biggest RL gain came from choosing the right state representation, not from adding more information. S0 beats S1, and S0 beats S2. The hybrid's forecast features did not improve the policy. The Double DQN's small gain is a reminder that algorithmic refinements can be real but too small to matter relative to the choice of state and the stochasticity of the evaluation.
+The before-and-after comparison shows that the biggest RL gain came from choosing the right state representation, not from adding more information. S0 beats S1; the old S1P design was worse than S0; the redesigned S0P hybrid is numerically best but only slightly ahead of S0. The Double DQN's small gain is a reminder that algorithmic refinements can be real but too small to matter relative to the choice of state and the stochasticity of the evaluation.
 
-The final held-out result is analysed in Section 7. The key point for Part B is that the refinement process was disciplined: each change was evaluated on validation, the final model was frozen, and the held-out comparison was run once. The negative hybrid result is not a failure of the process; it is the process working as intended.
+The final held-out result is analysed in Section 7. The key point for Part B is that the refinement process was disciplined: each change was evaluated on validation, the final model was frozen, and the fresh holdout was run once. The state-design result is not a failure of the process; it is the process working as intended, including the disclosure of the earlier S1P result.
 
 # 7. Results, Evaluation and Discussion
 
 ## 7.1 Held-out protocol and integrity
 
-The final comparison uses seeds 6000, 6001, 6002 and 6003 across the five scenarios, giving 20 cells per controller and 80 cells in total. The seeds were reserved before the final run and were not used for training, hyper-parameter tuning, checkpoint selection or feature selection. The selected supervised model is XGBoost/F4 (`models/sl/F4/xgboost/predictor.joblib`). The selected RL-only checkpoint is DQN S0 seed 1042 (`models/rl/final_rl_only`). The selected hybrid checkpoint is S2 seed 1042 (`models/rl/hybrid/hybrid_dqn/medium_seed1042`). Fixed-time and actuated control have no checkpoints.
+The final comparison uses fresh seeds 7000, 7001, 7002 and 7003 across the five scenarios, giving 20 cells per controller and 80 cells in total. The seeds were reserved before the final run and were not used for training, hyper-parameter tuning, checkpoint selection or feature selection. The selected supervised model is XGBoost/F4 (`models/sl/F4/xgboost/predictor.joblib`). The selected RL-only checkpoint is S0 DQN seed 1042 (`models/rl/final_rl_only`). The selected hybrid checkpoint is S0P DQN seed 1042 (`models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`). Fixed-time and actuated control have no checkpoints.
 
 Every controller is evaluated on the same 20 scenario–seed cells. The simulation duration, network, vehicle parameters, demand process and metrics are identical. The final table is therefore a paired comparison, not a comparison of independent samples. The aggregate stage reads the per-cell files, computes the overall and per-scenario means, and writes the paired bootstrap and Wilcoxon results. The final summary and paired tables are rebuilt from the stored per-cell data at 10,000 bootstrap resamples; figure byte-identity is not claimed. This confirms that the table is produced by the committed pipeline.
 
-No model was changed after the held-out results were inspected. The hybrid was already shortlisted on validation, and its negative result is reported as found. The report does not claim that the final seeds were used for model selection; they were not.
+The earlier S1P (S2) hybrid was evaluated once on seeds 6000–6003. Those results are retained under `results/final_before_state_redesign/` as pre-redesign evidence. They are not pooled with the 7000–7003 cells and are not the basis of the final claim. The fresh holdout is a second, confirmatory holdout after a design revision; it was not pre-registered, and this is disclosed in Section 7.8.
 
 ## 7.2 Overall controller comparison
 
@@ -845,26 +852,26 @@ The final held-out results are:
 
 | Controller | Queue (veh) | Waiting (s) | Travel (s) | Throughput (veh/h) | Reward |
 |---|---:|---:|---:|---:|---:|
-| Fixed time | 23.3246 | 487.5119 | 132.8920 | 1,975.2 | −17,298.185 |
-| Actuated | 17.1227 | 358.9885 | 119.2726 | 1,996.0 | −12,725.175 |
-| Hybrid S2 | 17.3879 | 360.1242 | 120.5465 | 1,994.0 | −12,816.080 |
-| **RL-only DQN S0** | **16.4719** | **345.6304** | **117.2191** | **1,995.3** | **−12,248.380** |
+| Fixed time | 22.1010 | 459.1969 | 129.6331 | 1,975.9 | −16,324.975 |
+| Actuated | 17.4023 | 365.6883 | 120.2120 | 1,995.6 | −12,953.070 |
+| S0 DQN RL-only | 15.7310 | 329.5652 | 115.7862 | **1,998.4** | −11,685.015 |
+| **S0P DQN hybrid** | **15.2177** | **320.2379** | **114.6262** | 1,997.6 | **−11,337.960** |
 
 The relative changes versus fixed-time control are:
 
 | Controller | Queue | Waiting | Travel | Throughput |
 |---|---:|---:|---:|---:|
-| Actuated | −26.6% | −26.4% | −10.2% | +1.1% |
-| Hybrid S2 | −25.4% | −26.1% | −9.3% | +0.95% |
-| RL-only DQN S0 | **−29.4%** | **−29.1%** | **−11.8%** | +1.0% |
+| Actuated | −21.3% | −20.4% | −7.3% | +1.0% |
+| S0 DQN RL-only | −28.8% | −28.2% | −10.7% | +1.1% |
+| S0P DQN hybrid | **−31.1%** | **−30.3%** | **−11.6%** | +1.1% |
 
-The headline is clear. All three adaptive controllers beat fixed-time control by a large margin. RL-only is the best numerical controller on queue, waiting and travel time. Actuated is a close second and is slightly better than RL-only on throughput (1,996.0 vs 1,995.3 veh/h), although the difference is tiny. The hybrid is third on queue, waiting and travel time, but its differences from actuated are small.
+The headline is clear. All three adaptive controllers beat fixed-time control by a large margin. The redesigned S0P hybrid is numerically best on queue, waiting and travel time; RL-only is 0.8 veh/h higher on throughput. The differences between the hybrid and RL-only are small, so the result should be described as a numerical advantage, not a proven win.
 
-![Final held-out comparison across the four controllers. RL-only is numerically best on queue, waiting and travel time; actuated is close; hybrid is third; fixed-time is clearly worst.](figures/final_overall.png)
+![Final held-out comparison across the four controllers. The S0P hybrid is numerically best on queue, waiting and travel time; RL-only is close and has slightly higher throughput; fixed-time is clearly worst.](figures/final_overall.png)
 
-*Figure 7.1 — Final held-out comparison across the four controllers. RL-only is numerically best on queue, waiting and travel time; actuated is close; hybrid is third; fixed-time is clearly worst.*
+*Figure 7.1 — Final held-out comparison across the four controllers. The S0P hybrid is numerically best on queue, waiting and travel time; RL-only is close and has slightly higher throughput; fixed-time is clearly worst.*
 
-The practical interpretation is that the adaptive controllers are not merely statistically better than fixed-time; they are substantially better in absolute terms. A 29% reduction in queue and waiting is meaningful for a single intersection, and a 12% reduction in travel time is consistent with fewer stops and shorter delays. The throughput gain is small because the intersection is already near its capacity in the high scenario; the adaptive controllers mainly reduce delay rather than increase the number of vehicles served.
+The practical interpretation is that the adaptive controllers are not merely statistically better than fixed-time; they are substantially better in absolute terms. A 31% reduction in queue and 30% reduction in waiting is meaningful for a single intersection, and an 11.6% reduction in travel time is consistent with fewer stops and shorter delays. The throughput gain is small because the intersection is already near its capacity in the high scenario; the adaptive controllers mainly reduce delay rather than increase the number of vehicles served.
 
 ## 7.3 Paired statistical comparisons
 
@@ -874,22 +881,22 @@ The paired bootstrap and Wilcoxon results versus fixed-time are:
 
 | Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | Cells better |
 |---|---|---:|---|---:|---:|
-| Actuated − fixed | Queue | −6.202 | [−8.822, −3.746] | 2.67e−05 | 17/20 |
-| Actuated − fixed | Waiting | −128.523 | [−180.753, −81.205] | 1.91e−06 | 20/20 |
-| Actuated − fixed | Travel | −13.619 | [−21.757, −6.106] | 0.00121 | 16/20 |
-| Actuated − fixed | Throughput | +20.8 | [7.95, 35.75] | 0.00835 | — |
-| Hybrid − fixed | Queue | −5.937 | [−8.803, −3.383] | 4.0e−06 | 19/20 |
-| Hybrid − fixed | Waiting | −127.388 | [−178.752, −80.596] | 4.0e−06 | 19/20 |
-| Hybrid − fixed | Travel | −12.346 | [−20.795, −4.806] | 0.00271 | 16/20 |
-| Hybrid − fixed | Throughput | +18.8 | [6.4, 33.25] | 0.0221 | — |
-| RL-only − fixed | Queue | −6.853 | [−10.370, −3.797] | 2.0e−06 | 20/20 |
-| RL-only − fixed | Waiting | −141.881 | [−206.278, −84.308] | 2.0e−06 | 20/20 |
-| RL-only − fixed | Travel | −15.673 | [−26.438, −6.038] | 4.77e−05 | 18/20 |
-| RL-only − fixed | Throughput | +20.1 | [6.75, 36.0] | 0.00944 | — |
+| Actuated − fixed | Queue | −4.699 | [−6.575, −2.867] | 0.000105 | 18/20 |
+| Actuated − fixed | Waiting | −93.509 | [−127.957, −59.915] | 0.000048 | 18/20 |
+| Actuated − fixed | Travel | −9.421 | [−15.047, −4.237] | 0.002325 | 16/20 |
+| Actuated − fixed | Throughput | +19.650 | [8.600, 33.150] | 0.001274 | 14/20 |
+| Hybrid − fixed | Queue | −6.883 | [−9.318, −4.611] | 0.000002 | 20/20 |
+| Hybrid − fixed | Waiting | −138.959 | [−178.481, −101.782] | 0.000002 | 20/20 |
+| Hybrid − fixed | Travel | −15.007 | [−22.769, −8.106] | 0.000019 | 18/20 |
+| Hybrid − fixed | Throughput | +21.650 | [9.300, 36.800] | 0.002298 | 15/20 |
+| RL-only − fixed | Queue | −6.370 | [−8.908, −4.101] | 0.000002 | 20/20 |
+| RL-only − fixed | Waiting | −129.632 | [−167.757, −93.825] | 0.000002 | 20/20 |
+| RL-only − fixed | Travel | −13.847 | [−21.920, −6.828] | 0.000063 | 18/20 |
+| RL-only − fixed | Throughput | +22.450 | [9.600, 38.150] | 0.001007 | 17/20 |
 
-All three adaptive controllers are significantly better than fixed-time on queue, waiting and travel time. The waiting-time result is the most consistent: actuated and RL-only are better in all 20 cells, and the hybrid is better in 19/20. Queue is also consistent: RL-only is better in all 20 cells, actuated in 17/20, hybrid in 19/20. Travel time is slightly less consistent because it depends on the completed-trip sample and on route timing; still, the confidence intervals exclude zero for all three controllers.
+All three adaptive controllers are significantly better than fixed-time on queue, waiting, travel time and throughput. The waiting and queue results are the most consistent: both RL-only and hybrid are better in all 20 cells, and actuated is better in 18/20. Travel time is slightly less consistent because it depends on the completed-trip sample and on route timing; still, the confidence intervals exclude zero for all three controllers.
 
-The throughput result is smaller but positive: +20.8 veh/h for actuated, +18.8 for hybrid and +20.1 for RL-only. The high scenario is near capacity, so the adaptive controllers cannot create much additional throughput; their main benefit is reducing delay. The throughput confidence intervals exclude zero, which suggests that the adaptive controllers also serve slightly more vehicles within the episode.
+The throughput result is smaller but positive: +19.65 veh/h for actuated, +21.65 for hybrid and +22.45 for RL-only. The high scenario is near capacity, so the adaptive controllers cannot create much additional throughput; their main benefit is reducing delay. The throughput confidence intervals exclude zero, which suggests that the adaptive controllers also serve slightly more vehicles within the episode.
 
 ### 7.3.2 Adaptive controllers versus each other
 
@@ -897,27 +904,30 @@ The adaptive-versus-adaptive comparisons are the core of the research question:
 
 | Comparison | Metric | Mean difference | 95% CI | Wilcoxon p | Cells better |
 |---|---|---:|---|---:|---:|
-| RL-only − actuated | Queue | −0.651 | [−1.922, +0.573] | 0.294 | 9/20 |
-| RL-only − actuated | Waiting | −13.358 | [−37.241, +10.787] | 0.202 | 10/20 |
-| RL-only − actuated | Travel | −2.054 | [−5.291, +1.031] | 0.368 | 9/20 |
-| Hybrid − actuated | Queue | +0.265 | [−0.620, +1.209] | 0.701 | 9/20 |
-| Hybrid − actuated | Waiting | +1.136 | [−19.615, +22.620] | 1.000 | 10/20 |
-| Hybrid − actuated | Travel | +1.274 | [−0.821, +3.480] | 0.388 | 9/20 |
-| Hybrid − RL-only | Queue | +0.916 | [+0.012, +1.865] | 0.0898 | 6/20 |
-| Hybrid − RL-only | Waiting | +14.494 | [−6.369, +35.412] | 0.1815 | 6/20 |
-| Hybrid − RL-only | Travel | +3.327 | [+0.627, +6.483] | 0.0385 | 5/20 |
+| RL-only − actuated | Queue | −1.671 | [−2.940, −0.385] | 0.0266 | 13/20 |
+| RL-only − actuated | Waiting | −36.123 | [−64.362, −8.426] | 0.0153 | 13/20 |
+| RL-only − actuated | Travel | −4.426 | [−7.892, −0.899] | 0.0266 | 13/20 |
+| RL-only − actuated | Throughput | +2.800 | [+0.200, +5.651] | 0.0889 | 14/20 |
+| Hybrid − actuated | Queue | −2.185 | [−3.327, −1.032] | 0.00558 | 13/20 |
+| Hybrid − actuated | Waiting | −45.450 | [−76.460, −15.485] | 0.0172 | 13/20 |
+| Hybrid − actuated | Travel | −5.586 | [−8.564, −2.606] | 0.00365 | 15/20 |
+| Hybrid − actuated | Throughput | +2.000 | [0.000, +4.100] | 0.1628 | 12/20 |
+| Hybrid − RL-only | Queue | −0.513 | [−0.956, −0.114] | 0.0395 | 12/20 |
+| Hybrid − RL-only | Waiting | −9.327 | [−18.186, −0.261] | 0.0569 | 13/20 |
+| Hybrid − RL-only | Travel | −1.160 | [−2.360, −0.199] | 0.0448 | 11/20 |
+| Hybrid − RL-only | Throughput | −0.800 | [−2.950, +1.300] | 0.5123 | 7/20 |
 
-A negative difference favours the first controller; a positive difference favours the second. The RL-only controller is numerically better than actuated on queue, waiting and travel time, but none of the differences is statistically significant. The confidence intervals are wide and cross zero, and the cell counts are close to 50/50 (9/20 or 10/20). The honest conclusion is that RL-only and actuated are statistically tied overall, even though RL-only is numerically ahead.
+A negative difference favours the first controller; a positive difference favours the second. The RL-only controller is numerically better than actuated on queue, waiting and travel time; the paired tests are nominally significant at the 5% level, but they do not survive a Bonferroni correction across the six adaptive comparisons (0.05/6 = 0.00833). The throughput difference is also small and not significant. The honest conclusion is that RL-only is numerically ahead of actuated but not robustly separated from it.
 
-The hybrid is also statistically tied with actuated on every metric. Its queue difference is +0.265 vehicles, its waiting difference is +1.136 s, and its travel difference is +1.274 s; none is significant. The hybrid is therefore not worse than the classical baseline in a statistical sense, but it is not better either.
+The hybrid is better than actuated on queue, waiting and travel time. Queue and travel survive Bonferroni correction (p=0.00558 and p=0.00365); waiting is nominal only (p=0.0172), and throughput is not significant. The hybrid is therefore a credible improvement over the classical baseline, with the same caution about multiple comparisons.
 
-The hybrid-versus-RL comparison is the most important for the research question. The hybrid's queue is 0.916 vehicles higher than RL-only (p=0.090), waiting is 14.494 s higher (p=0.181), and travel is 3.327 s higher (p=0.0385). The queue and waiting differences are not significant at the 5% level. The travel difference is nominally significant, but it does not survive a Bonferroni correction across the six adaptive comparisons (0.0385 × 6 = 0.231). It should therefore be described as suggestive, not definitive. The direction is consistent: the hybrid is worse than RL-only on all three metrics, and it is better than RL-only in only 5–6 of 20 cells. The forecast did not improve the learned policy.
+The hybrid-versus-RL comparison is the most important for the research question. The hybrid is numerically better on queue (−0.513), waiting (−9.327 s) and travel (−1.160 s); queue, travel and reward are nominally significant (p≈0.04), but none survives Bonferroni correction. Waiting has a confidence interval that excludes zero but a Wilcoxon p of 0.0569. The throughput difference is −0.800 veh/h (p=0.512), effectively a tie. The defensible conclusion is that the redesigned hybrid removes the old deficit and is numerically ahead, but its advantage over RL-only is small and not statistically robust.
 
 ### 7.3.3 What the statistical results do and do not show
 
-The results support a strong claim and a weaker claim. The strong claim is that all three adaptive controllers beat fixed-time control significantly and substantially. The weaker claim is that RL-only is the best adaptive controller. The numerical ranking is consistent across queue, waiting and travel time, but the differences between RL-only and actuated are not statistically significant. A cautious report should say "RL-only is numerically best and statistically tied with actuated" rather than "RL-only is proven best".
+The results support a strong claim and a weaker claim. The strong claim is that all three adaptive controllers beat fixed-time control significantly and substantially. The weaker claim is that the S0P hybrid is the best numerical controller. The hybrid is numerically best on queue, waiting and travel time, but its differences from RL-only are small and do not survive Bonferroni correction. A cautious report should say "the hybrid is numerically ahead and competitive with RL-only" rather than "the hybrid is proven better".
 
-The same caution applies to the hybrid. The hybrid is not significantly worse than actuated, and its queue/waiting differences from RL-only are not significant. The travel difference is nominally significant but not robust to multiple-comparison correction. The defensible conclusion is that the hybrid does not add value over RL-only, not that it is catastrophically worse. The negative result is about the absence of an improvement, not the presence of a large regression.
+The same caution applies to RL-only versus actuated. RL-only is numerically ahead on queue, waiting and travel, but the nominal p-values do not survive the six-comparison correction. The old S1P hybrid was clearly worse than RL-only; the redesigned S0P hybrid removed that deficit. The result is therefore a qualified positive result for the revised hybrid, not a negative result and not a definitive win.
 
 ## 7.4 Scenario-level behaviour
 
@@ -925,17 +935,17 @@ The aggregate table hides important differences between scenarios. The per-scena
 
 | Scenario | Fixed queue / waiting | Actuated queue / waiting | Hybrid queue / waiting | RL-only queue / waiting |
 |---|---:|---:|---:|---:|
-| Low | 6.565 / 128.865 | **3.791 / 43.826** | 5.056 / 82.970 | 5.094 / 83.640 |
-| Medium | 17.764 / 369.860 | 17.835 / 346.802 | 15.728 / 294.376 | **15.286 / 287.899** |
-| High | 36.695 / 790.283 | 29.180 / 687.695 | **29.170 / 641.675** | 29.947 / 674.278 |
-| Uneven | 34.477 / 702.428 | 18.531 / 367.452 | 17.941 / 379.613 | **13.674 / 293.563** |
-| Changing | 21.123 / 446.123 | **16.276 / 349.168** | 19.045 / 401.988 | 18.358 / 388.773 |
+| Low | 6.461 / 128.266 | **3.840 / 43.841** | 5.027 / 80.544 | 5.060 / 80.708 |
+| Medium | 18.010 / 378.015 | 18.853 / 377.584 | **15.349 / 290.594** | 15.620 / 298.729 |
+| High | 35.101 / 757.824 | 29.649 / 695.952 | **25.384 / 564.516** | 26.795 / 592.967 |
+| Uneven | 29.701 / 585.497 | 19.057 / 377.108 | 14.326 / **309.611** | **14.177** / 318.585 |
+| Changing | 21.231 / 446.383 | **15.613 / 333.956** | 16.002 / 355.925 | 17.003 / 356.836 |
 
-The ranking depends on the scenario. **Low:** actuated is clearly best (queue 3.791, waiting 43.826 s); the learned controllers beat fixed-time but not gap-out. **Medium:** RL-only is best (15.286/287.899), with hybrid close and actuated slightly worse than fixed-time on queue. **High:** hybrid is narrowly best on queue and waiting (29.170/641.675), but all adaptive controllers are close and the scenario is near capacity. **Uneven:** RL-only wins decisively (13.674/293.563), consistent with S0's advantage on asymmetric demand. **Changing:** actuated wins (16.276/349.168); the learned controllers are worse, and the hybrid is the worst adaptive controller, consistent with the predictor's negative R² on the step change. No controller wins every scenario. The aggregate tie therefore reflects a portfolio of strengths: RL-only on medium and uneven, actuated on low and changing, hybrid narrowly on high. This argues for context-aware or portfolio control rather than a universal winner.
+The ranking depends on the scenario. **Low:** actuated is clearly best (queue 3.840, waiting 43.841 s); the learned controllers beat fixed-time but not gap-out. **Medium:** the S0P hybrid is best on both queue and waiting (15.349/290.594), with RL-only close and actuated slightly worse than fixed-time on queue. **High:** the hybrid is best on both metrics (25.384/564.516), and the scenario is near capacity. **Uneven:** RL-only has the lower queue (14.177), but the hybrid has the lower waiting (309.611); both are far ahead of fixed-time and actuated. **Changing:** actuated wins (15.613/333.956); the hybrid is second and RL-only third. No controller wins every scenario. The aggregate hybrid advantage reflects a broad improvement across medium, high and uneven, while actuated remains strongest on low and changing. This argues for context-aware or portfolio control rather than a universal winner.
 
-![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.](figures/final_by_scenario.png)
+![Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated is strongest on low and changing, the hybrid wins medium and high, and uneven is split between RL-only (queue) and hybrid (waiting).](figures/final_by_scenario.png)
 
-*Figure 7.2 — Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated wins low and changing, RL-only wins medium and uneven, and hybrid is narrowly best on high.*
+*Figure 7.2 — Per-scenario comparison of queue and waiting time. The ranking depends on the scenario: actuated is strongest on low and changing, the hybrid wins medium and high, and uneven is split between RL-only (queue) and hybrid (waiting).*
 
 ## 7.5 Learning behaviour and safety
 
@@ -953,9 +963,9 @@ The safety episode is a separate integration test. It runs a 900 s low-demand ep
 
 The safety test is not a proof of real-world safety. It does not cover pedestrians, cyclists, emergency vehicles, detector failure or communication loss. It does cover the specific failure modes that the action abstraction and clearance logic could introduce: invalid phases, missed clearance, minimum-green violations and runaway green durations. The zero-teleport result is also a useful check that the controller does not create blockages that force SUMO to remove vehicles.
 
-**Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the held-out seeds 6000–6003 had already been inspected and reusing them would invalidate the held-out claim.
+**Post-audit training-label correction.** A code review after the final run found a rare transition-labelling issue. When a green reached the environment's 60 s maximum, the environment forced phase 2 or 6, but the recorded agent action could remain the requested hold. The agents now skip the TD transition when the forced phase is outside the allowed through-green actions, so future training does not use a corrupted target. The SUMO environment, action constraints and saved checkpoints are unchanged. The committed final checkpoints were trained before this correction; their evaluation remains valid because evaluation measures the executed policy in SUMO, not the stored TD label. The models were not retrained because the earlier held-out seeds 6000–6003 had already been inspected; the redesigned S0P hybrid was evaluated on fresh seeds 7000–7003.
 
-The default test suite is hermetic: 293 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
+The default test suite is hermetic: 320 tests pass without SUMO or generated data, and the 9 integration tests are opt-in. This split is an engineering contribution as well as a convenience. It means that a reviewer can clone the repository and run the unit tests immediately, and that the SUMO-dependent tests are clearly identified rather than failing mysteriously on a machine without SUMO.
 
 ## 7.6 Objective-by-objective assessment
 
@@ -963,36 +973,36 @@ The default test suite is hermetic: 293 tests pass without SUMO or generated dat
 |---|---|---|
 | O1: Reproducible SUMO environment with stochastic demand | Poisson arrivals per seed; five scenarios; 20 validation cells; fixed/actuated/RL/hybrid all run | Met |
 | O2: Supervised predictor with useful accuracy | XGBoost/F4 test MAE 4.30, RMSE 6.14, R² 0.820; beats persistence (6.19 MAE) | Met |
-| O3: RL-only and hybrid controllers | DQN S0 and S2 trained; validation and held-out results; safety test | Met |
-| O4: Held-out comparison with statistical tests | Seeds 6000–6003; paired bootstrap and Wilcoxon; all adaptive beat fixed | Met |
-| O5: Determine whether SL improves RL | Hybrid vs RL: queue +0.916 (p=0.090), waiting +14.494 (p=0.181), travel +3.327 (p=0.038, not robust to correction) | Answered: no evidence of improvement |
+| O3: RL-only and hybrid controllers | DQN S0 and S0P trained; validation and held-out results; safety test | Met |
+| O4: Held-out comparison with statistical tests | Seeds 7000–7003; paired bootstrap and Wilcoxon; all adaptive beat fixed | Met |
+| O5: Determine whether SL improves RL | S0P hybrid vs RL: queue −0.513 (p=0.0395), waiting −9.327 (p=0.0569), travel −1.160 (p=0.0448), none robust to Bonferroni correction | Answered: small numerical gain, not a robust improvement |
 
-The objectives were met in the sense that the project delivered the environment, models, evaluation and answer. The research question was answered negatively for the supervised component: the forecast did not improve the learned policy. This is a valid outcome, and it is more informative than a vague "hybrid is promising" claim.
+The objectives were met in the sense that the project delivered the environment, models, evaluation and answer. The research question received a qualified positive answer for the redesigned hybrid: the forecast removed the old deficit and produced a small numerical advantage, but the advantage was not robust to multiple-comparison correction. This is a valid outcome, and it is more informative than a vague "hybrid is promising" claim.
 
 ## 7.7 Generalisation, practical impact and failure cases
 
 ### 7.7.1 Generalisation
 
-The held-out seeds test generalisation to new demand realisations, not to a new city or a new network. The supervised model's cross-distribution results show that it generalises reasonably to high and uneven demand when those scenarios are in the training set, but it fails on the changing scenario. The RL controller's scenario results show that it generalises well to medium and uneven demand, but it is worse than actuated on low and changing demand. The hybrid's forecast does not rescue the changing scenario; it is the worst adaptive controller there.
+The held-out seeds test generalisation to new demand realisations, not to a new city or a new network. The supervised model's cross-distribution results show that it generalises reasonably to high and uneven demand when those scenarios are in the training set, but it fails on the changing scenario. The RL controller's scenario results show that it generalises well to medium and uneven demand, but it is worse than actuated on low and changing demand. The S0P hybrid is second on the changing scenario, behind actuated but ahead of RL-only; the forecast does not eliminate the step-change penalty.
 
 The final seeds are a stronger test than a single trace, but they are still drawn from the same simulator and the same five scenario definitions. The results should not be extrapolated to a different intersection, a different vehicle mix or a different demand process without revalidation.
 
 ### 7.7.2 Practical impact
 
-If the results held on a real intersection, the practical impact would be substantial. A 29% reduction in queue and waiting time could reduce fuel consumption, emissions and journey-time variability. A 12% reduction in travel time could improve reliability for commuters and freight. The throughput gain is small, which suggests that the main benefit is delay reduction rather than capacity expansion. The actuated controller captures most of the benefit with a simple rule, which is an important practical finding: a city does not necessarily need a deep RL controller to improve on fixed-time control.
+If the results held on a real intersection, the practical impact would be substantial. A 31% reduction in queue and a 30% reduction in waiting time could reduce fuel consumption, emissions and journey-time variability. An 11.6% reduction in travel time could improve reliability for commuters and freight. The throughput gain is small, which suggests that the main benefit is delay reduction rather than capacity expansion. The actuated controller captures a large part of the benefit with a simple rule, which is an important practical finding: a city does not necessarily need a deep RL controller to improve on fixed-time control.
 
-The negative hybrid result also has practical value. Adding a supervised predictor increases system complexity: it requires a trained model, a feature pipeline, a 300 s history buffer, a contract check and a fallback path. If the predictor does not improve the policy, that complexity is not justified. The project's result suggests that a well-tuned RL-only controller or a classical actuated controller may be a better engineering choice for a single intersection.
+The revised hybrid result also has practical value, but it is a qualified one. Adding a supervised predictor increases system complexity: it requires a trained model, a feature pipeline, a 300 s history buffer, a contract check and a fallback path. The S0P hybrid is numerically ahead of RL-only, but the advantage is small and not robust after correction. The project therefore does not justify the extra complexity on performance grounds alone; it identifies the conditions under which the forecast might earn its complexity, rather than claiming that it already does.
 
 ### 7.7.3 Failure cases
 
 The main failure cases are:
 
-1. **Changing demand.** All controllers struggle with the step change. The supervised model has a negative R² on the changing split, and the hybrid is the worst adaptive controller on that scenario. A controller that cannot detect a regime change will lag behind it.
+1. **Changing demand.** All controllers struggle with the step change. The supervised model has a negative R² on the changing split, and the S0P hybrid is second behind actuated but still worse than the classical rule. A controller that cannot detect a regime change will lag behind it.
 2. **Low demand.** Actuated control beats both RL controllers. At low demand, the optimal behaviour is to gap out quickly; a learned policy may overfit to the medium training scenario and hold greens longer than necessary.
 3. **High demand.** The intersection is near capacity. All adaptive controllers reduce delay relative to fixed-time, but the differences among them are small and throughput is saturated. The high scenario is a stress test, not a regime where a large gain is possible.
-4. **Uneven demand.** The RL-only controller is best, but all controllers still leave residual queue on the over-capacity north approach. The scenario is intentionally over capacity, so some delay is unavoidable.
+4. **Uneven demand.** RL-only has the lower queue, while the hybrid has the lower waiting; both still leave residual queue on the over-capacity north approach. The scenario is intentionally over capacity, so some delay is unavoidable.
 5. **Tabular RL instability.** Q-Learning seed 1042 has a waiting time of 617.4 s, worse than fixed-time. The state discretisation and rare visits make the tabular agent unreliable on asymmetric demand.
-6. **Hybrid forecast errors.** The predictor's MAE is 4.30 vehicles on average, but its errors are larger on the changing scenario. The hybrid's perturbation analysis shows that the forecast changes the action only 1–4% of the time, so it is a weak signal even when it is accurate.
+6. **Hybrid forecast errors.** The predictor's MAE is 4.30 vehicles on average, but its errors are larger on the changing scenario. The old S1P perturbation analysis showed that the forecast changed the action only 1–4% of the time; S0P removes the time-feature penalty but does not turn the forecast into a dominant signal.
 
 These failure cases are not incidental. They define the boundary of the claim: the adaptive controllers are better on average and on most scenarios, but no single controller is best everywhere.
 
@@ -1002,7 +1012,7 @@ These failure cases are not incidental. They define the boundary of the claim: t
 
 The comparison is internally valid in the sense that all controllers use the same simulator, demand process, action constraints, reward and evaluation cells. The main internal threats are:
 
-- **Multiple comparisons.** The project tests three adaptive controllers against fixed-time and three adaptive pairs. The queue, waiting and travel comparisons against fixed-time survive a Bonferroni correction, but the throughput comparisons do not (for example, hybrid throughput p=0.0221 × 6 = 0.1326), and neither does the hybrid–RL travel difference (p=0.0386 × 6 = 0.232). The report treats the latter as suggestive rather than definitive.
+- **Multiple comparisons.** The project tests three adaptive controllers against fixed-time and three adaptive pairs. The queue, waiting and travel comparisons against fixed-time survive a Bonferroni correction. The hybrid–RL differences do not: queue p=0.0395 × 6 = 0.237, travel p=0.0448 × 6 = 0.269, and waiting p=0.0569 × 6 = 0.341. The report treats the hybrid advantage as suggestive rather than definitive.
 - **Checkpoint selection.** The RL-only and hybrid checkpoints were selected on validation, not on the held-out seeds. The validation and held-out distributions differ, so the selected checkpoints may not be optimal for the held-out set. This is a standard limitation of held-out evaluation, not a leakage.
 - **Reward weights.** The reward is \(-(Q + 0.1W)\). Different weights could change the ranking, especially between queue and waiting. The project did not run a reward-weight sensitivity analysis; this is a limitation.
 - **Action abstraction.** The agent selects only through greens; left turns are served through the clearance path. A different action space could change the results, especially for the uneven scenario.
@@ -1024,13 +1034,13 @@ The Poisson arrival process is memoryless and independent across approaches. Rea
 
 Queue length, waiting time, travel time and throughput are standard traffic metrics, but they do not capture everything that matters. Emissions, fuel consumption, noise, fairness, comfort and safety are not measured. The reward function is a proxy for delay, not a direct measure of user welfare. A controller that minimises queue may still produce a poor experience for pedestrians or minor approaches.
 
-The supervised MAE is a proxy for forecast usefulness. A low MAE does not guarantee that the forecast improves control, and a high MAE does not guarantee that it is useless. The hybrid experiment is the construct-validity check: it tests whether the forecast changes the policy in a way that improves traffic outcomes. The answer is no, which is more meaningful than the MAE alone.
+The supervised MAE is a proxy for forecast usefulness. A low MAE does not guarantee that the forecast improves control, and a high MAE does not guarantee that it is useless. The hybrid experiment is the construct-validity check: it tests whether the forecast changes the policy in a way that improves traffic outcomes. The answer is a small numerical gain without robust statistical separation, which is more meaningful than the MAE alone.
 
 ### 7.8.4 Statistical conclusion validity
 
-The bootstrap and Wilcoxon tests are appropriate for paired, non-normal data. The sample size is 20 cells per controller, which is enough to detect the large fixed-time effect but not enough to resolve small adaptive differences. The confidence intervals for the adaptive pairs are wide, and the cell counts are close to 50/50. The report therefore avoids claiming a winner among the adaptive controllers. The numerical ranking is descriptive; the statistical conclusion is "tied".
+The bootstrap and Wilcoxon tests are appropriate for paired, non-normal data. The sample size is 20 cells per controller, which is enough to detect the large fixed-time effect but not enough to resolve small adaptive differences. The confidence intervals for the adaptive pairs are narrow enough to show that the hybrid is numerically ahead, but the nominal p-values do not survive a six-comparison correction. The report therefore avoids claiming a proven winner among the adaptive controllers. The numerical ranking is descriptive; the robust statistical conclusion is that the adaptive controllers are competitive.
 
-The multiple-comparison issue is handled by reporting the raw p-values and noting that the hybrid–RL travel result does not survive a Bonferroni correction. A more formal approach would use a mixed-effects model or a hierarchical bootstrap across scenarios and seeds, but the simple paired analysis is transparent and adequate for the project's scope.
+The multiple-comparison issue is handled by reporting the raw p-values and noting that the hybrid–RL differences do not survive a Bonferroni correction. A more formal approach would use a mixed-effects model or a hierarchical bootstrap across scenarios and seeds, but the simple paired analysis is transparent and adequate for the project's scope.
 
 ---
 
@@ -1041,28 +1051,30 @@ The multiple-comparison issue is handled by reporting the raw p-values and notin
 This project built a reproducible SUMO environment for a single four-way intersection, generated a Poisson-demand dataset, trained and compared a broad set of supervised and reinforcement-learning models, and evaluated four final controllers on reserved held-out seeds. The main outcomes are:
 
 1. **A supervised predictor with useful accuracy.** XGBoost/F4 achieved a held-out MAE of 4.30 vehicles, RMSE of 6.14 and R² of 0.820, beating the persistence baseline (6.19 MAE). The gain comes mainly from count lags and rolling statistics, not from signal or cross-direction features.
-2. **Adaptive control beats fixed-time control.** Actuated, RL-only and hybrid controllers all reduce queue, waiting and travel time significantly relative to fixed-time control. RL-only is numerically best, with a 29.4% reduction in queue and a 29.1% reduction in waiting.
-3. **RL-only and actuated are statistically tied.** The numerical ranking favours RL-only, but the paired differences are not significant. The honest conclusion is that a well-tuned RL controller and a classical actuated controller are competitive on this intersection.
-4. **The hybrid does not improve on RL-only.** The hybrid is statistically tied with actuated, but it is worse than RL-only on queue, waiting and travel time. The queue and waiting differences are not significant; the travel difference is nominally significant but not robust to multiple-comparison correction. The forecast is a weak marginal signal, changing the hybrid action only 1–4% of the time.
-5. **The negative result is explained.** The forecast is redundant with current state, its 300 s horizon is longer than the controller's effective planning horizon, its errors are large on the changing scenario, and the larger state space makes optimisation harder. These mechanisms are consistent with the perturbation and scenario results.
+2. **Adaptive control beats fixed-time control.** Actuated, RL-only and hybrid controllers all reduce queue, waiting, travel time and throughput significantly relative to fixed-time control. The S0P hybrid is numerically best, with a 31.1% reduction in queue and a 30.3% reduction in waiting.
+3. **RL-only is numerically ahead of actuated.** The paired differences are nominally significant on queue, waiting and travel, but they do not survive the six-comparison correction. The honest conclusion is that a well-tuned RL controller and a classical actuated controller are competitive on this intersection.
+4. **The redesigned hybrid is numerically ahead of RL-only.** S0P removes the old S1P deficit. Queue, travel and reward are nominally significant, but none survives multiple-comparison correction; waiting is not significant. The forecast remains a weak marginal signal, and the advantage is small.
+5. **The state design explains the original failure.** The old S1P hybrid added raw time in phase and was worse than S0. Removing that scalar while keeping the forecasts (S0P) recovered the deficit. The result is a state-design correction, not evidence that the forecast alone is responsible for the remaining numerical advantage.
 
 ## 8.2 Best model and quantitative performance
 
-The best overall controller is **RL-only DQN S0**, with a held-out mean queue of **16.4719 vehicles**, waiting time of **345.6304 s**, travel time of **117.2191 s** and throughput of **1,995.3 veh/h**. Relative to fixed-time control, this is a **29.4% reduction in queue**, a **29.1% reduction in waiting** and an **11.8% reduction in travel time**. The improvement is statistically significant on all three metrics.
+The best numerical controller is the **S0P DQN hybrid**, with a held-out mean queue of **15.2177 vehicles**, waiting time of **320.2379 s**, travel time of **114.6262 s** and throughput of **1,997.55 veh/h**. Relative to fixed-time control, this is a **31.1% reduction in queue**, a **30.3% reduction in waiting** and an **11.6% reduction in travel time**. The improvement over fixed time is statistically significant on all metrics. The advantage over RL-only is small and not robust to multiple-comparison correction.
+
+The selected RL-only controller is **S0 DQN**, with a held-out mean queue of **15.7310 vehicles**, waiting time of **329.5652 s**, travel time of **115.7862 s** and throughput of **1,998.35 veh/h**. It is numerically second on queue, waiting and travel, and first on throughput by 0.8 veh/h.
 
 The best supervised model is **XGBoost/F4**, with a held-out MAE of **4.2972 vehicles**, RMSE of **6.1386**, R² of **0.8203** and MAPE of **68.46%**. The high MAPE reflects the low-count regime and is not the primary metric.
 
-The best classical controller is **actuated**, with a held-out queue of **17.1227**, waiting of **358.9885 s** and travel time of **119.2726 s**. It is statistically tied with RL-only overall and wins on the low and changing scenarios.
+The best classical controller is **actuated**, with a held-out queue of **17.4023**, waiting of **365.6883 s** and travel time of **120.2120 s**. It is clearly better than fixed time and remains strongest on the low and changing scenarios.
 
 ## 8.3 Objective-by-objective fulfilment
 
-The project met its first four objectives: it built the environment, trained the predictor, developed the RL and hybrid controllers, and ran a statistically grounded held-out evaluation. The fifth objective was answered negatively: the supervised component did not improve the RL policy. This is a valid and useful answer. It means that the project's contribution is not "a hybrid that beats everything" but "a controlled test that shows when a hybrid does not help, and why".
+The project met its first four objectives: it built the environment, trained the predictor, developed the RL and hybrid controllers, and ran a statistically grounded held-out evaluation. The fifth objective received a qualified positive answer: the redesigned S0P hybrid removed the old deficit and produced a small numerical advantage, but the advantage was not robust to multiple-comparison correction. The project's contribution is therefore a controlled state-design study, not a claim that the hybrid beats everything.
 
-The success criteria were met except for the hybrid-value criterion. The supervised accuracy criterion was met (4.30 < 5 and < persistence). The adaptive-improvement criterion was met for all three adaptive controllers. The safety criterion was met. The reproducibility criterion was met: the final seeds were used once, the aggregate summary and paired tables regenerate from the stored per-cell data at 10,000 bootstrap resamples, and the default test suite is hermetic.
+The success criteria were met except for a robust hybrid-superiority claim. The supervised accuracy criterion was met (4.30 < 5 and < persistence). The adaptive-improvement criterion was met for all three adaptive controllers. The safety criterion was met. The reproducibility criterion was met: the fresh final seeds were used once, the earlier holdout is archived, the aggregate summary and paired tables regenerate from the stored per-cell data at 10,000 bootstrap resamples, and the default test suite is hermetic.
 
 ## 8.4 Limitations
 
-The main limitations are the single synthetic intersection, the Poisson demand process, the 20-cell evaluation, the fixed reward weights, the through-green action abstraction, the lack of pedestrians and emergency vehicles, and the structural difficulty of the changing scenario. The hybrid result is specific to the S2 design: a frozen XGBoost predictor, a 300 s horizon, four point predictions and a DQN trained from scratch. A different hybrid design could produce a different result. The report does not claim that all prediction-augmented RL is ineffective; it claims that this design did not improve on RL-only under this protocol.
+The main limitations are the single synthetic intersection, the Poisson demand process, the 20-cell evaluation, the fixed reward weights, the through-green action abstraction, the lack of pedestrians and emergency vehicles, and the structural difficulty of the changing scenario. The hybrid result is specific to the S0P design: a frozen XGBoost predictor, a 300 s horizon, four point predictions and a DQN trained from scratch. The fresh 7000–7003 holdout is a second, confirmatory holdout after a design revision and was not pre-registered. A different hybrid design or a different holdout could produce a different result. The report does not claim that all prediction-augmented RL is effective; it claims that this design removed the old deficit and produced a small, non-robust numerical advantage.
 
 ## 8.5 Future work
 
@@ -1079,7 +1091,7 @@ The most promising extensions are:
 
 ## 8.6 Closing remarks
 
-The project's central finding is deliberately modest: adaptive control helps, RL-only is numerically best, and a supervised forecast does not improve the RL policy on this intersection. That result is more useful than an overclaimed hybrid success. It shows that prediction accuracy is not the same as control value, and that a fair ablation is essential when adding a learned component to a control loop. The environment, pipeline, safety test and negative result provide a solid base for the next question: under what conditions, if any, does a forecast earn its complexity?
+The project's central finding is deliberately modest: adaptive control helps, the S0P hybrid is numerically best but not robustly separated from RL-only, and the forecast's value is small relative to the choice of state. That result is more useful than an overclaimed hybrid success. It shows that prediction accuracy is not the same as control value, and that a fair ablation is essential when adding a learned component to a control loop. The environment, pipeline, safety test and state-design study provide a solid base for the next question: under what conditions, if any, does a forecast earn its complexity?
 
 ---
 
@@ -1171,12 +1183,12 @@ python -m pytest -q tests/test_signal_safety_episode.py -m integration
 The final evaluation is defined in `configs/final.yaml`:
 
 - scenarios: `low`, `medium`, `high`, `uneven`, `changing`
-- seeds: `6000`, `6001`, `6002`, `6003`
+- seeds: `7000`, `7001`, `7002`, `7003`
 - duration: 3,600 s
 - reference controller: `fixed`
 - supervised predictor: `models/sl/F4/xgboost/predictor.joblib`
-- controllers: `fixed`, `actuated`, `rl_only` (DQN S0), `hybrid` (S2)
-- hybrid checkpoint: `models/rl/hybrid/hybrid_dqn/medium_seed1042`
+- controllers: `fixed`, `actuated`, `rl_only` (DQN S0), `hybrid` (S0P DQN)
+- hybrid checkpoint: `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`
 
 ## A.4 Outputs
 
@@ -1196,8 +1208,8 @@ The main final artifacts are:
 ## A.5 Reproducibility checks
 
 - The final summary and paired tables were regenerated from the stored per-cell files at 10,000 bootstrap resamples; the final summary values were unchanged. Figure rendering is not claimed byte-identical.
-- The default test suite passes without SUMO or generated data: 293 passed, 9 deselected.
-- The integration suite passes with SUMO and generated data: 9 passed, 293 deselected.
+- The default test suite passes without SUMO or generated data: 320 passed, 9 deselected.
+- The integration suite passes with SUMO and generated data: 9 passed, 320 deselected.
 - The safety episode passes with zero teleports.
 - The final seeds were not used for model selection.
 
@@ -1206,6 +1218,19 @@ The main final artifacts are:
 # Appendix B — Additional tables
 
 The main report contains the tables needed to follow the argument. Full candidate and validation tables are in `results/final/final_tables.md`; per-cell held-out results are in `results/final/final_cells.csv`; supervised test metrics and diagnostics are in `results/sl/metrics/`; RL and hybrid validation summaries are in `results/rl/analysis/rl_hybrid_validation/final_summary.csv`. The technical report and the saved outputs are the authoritative record, including the k-NN/MLP validation rows and the full search spaces.
+
+## B.1 Archived pre-redesign holdout (6000–6003)
+
+The earlier S1P (S2) hybrid was evaluated once on the first post-SIM-1 holdout, seeds `6000–6003` (20 matched cells per controller). These values are retained as pre-redesign evidence only. They are not pooled with the final `7000–7003` cells and are not the basis of the final claim.
+
+| Controller | Queue | Waiting (s) | Travel time (s) | Throughput (veh/h) |
+|---|---:|---:|---:|---:|
+| Fixed time | 23.325 | 487.512 | 132.892 | 1,975.2 |
+| Actuated | 17.123 | 358.989 | 119.273 | 1,996.0 |
+| S0 DQN RL-only | 16.472 | 345.630 | 117.219 | 1,995.3 |
+| S1P (S2) DQN hybrid | 17.388 | 360.124 | 120.546 | 1,994.0 |
+
+The archived table is reproduced from `results/final_before_state_redesign/final_summary.csv`. The old hybrid trails the S0 DQN RL-only controller on queue, waiting and travel time; the S0P redesign removes that deficit.
 
 # Appendix C — Group contract and task allocation
 

@@ -67,8 +67,13 @@ from src.reinforcement.sarsa import SarsaAgent  # noqa: E402
 # Deep Q-Network and Double DQN.
 from src.reinforcement.dqn import DQNAgent, DoubleDQNAgent  # noqa: E402
 
-# Hybrid SL + RL controller over S2.
-from src.reinforcement.hybrid import HybridDQNAgent  # noqa: E402
+# Hybrid SL + RL controllers over prediction-augmented states (S0P/S1P).
+from src.reinforcement.hybrid import (  # noqa: E402
+    HybridDQNAgent,
+    HybridS0PDoubleDQNAgent,
+    HybridS0PDQNAgent,
+    HybridS1PDoubleDQNAgent,
+)
 
 # Additional validation comparison: REINFORCE policy gradient and longest-queue-first.
 from src.reinforcement.reinforce import ReinforceAgent  # noqa: E402
@@ -85,3 +90,8 @@ register_agent(ActuatedAgent.name, ActuatedAgent)
 register_agent(DQNAgent.name, DQNAgent)
 register_agent(DoubleDQNAgent.name, DoubleDQNAgent)
 register_agent(HybridDQNAgent.name, HybridDQNAgent)
+register_agent(HybridS0PDQNAgent.name, HybridS0PDQNAgent)
+# Public name of the final selected hybrid; same S0P DQN class as hybrid_dqn_s0p.
+register_agent("hybrid_dqn_s0_predictions", HybridS0PDQNAgent)
+register_agent(HybridS0PDoubleDQNAgent.name, HybridS0PDoubleDQNAgent)
+register_agent(HybridS1PDoubleDQNAgent.name, HybridS1PDoubleDQNAgent)

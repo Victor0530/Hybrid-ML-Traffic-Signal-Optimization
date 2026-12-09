@@ -61,7 +61,8 @@ HEADERS = {
         "Official evaluation",
         "The held-out result",
         "Controller outcomes on the reserved held-out seeds: all three adaptive "
-        "controllers beat fixed time, but the hybrid did not beat RL-only overall. "
+        "controllers beat fixed time, and the hybrid (S0 + predictions) is numerically ahead of "
+        "RL-only on queue, waiting and travel without a robust statistical win. "
         "Predictor quality on the frozen SL test split is a separate question, "
         "answered in Forecast.",
     ),
@@ -131,7 +132,7 @@ def _footer() -> None:
     st.markdown(
         '<div class="footer">'
         "Demo episodes are illustrative and use seeds 9001–9004. Official numbers "
-        "come from the reserved held-out evaluation (seeds 6000–6003). "
+        "come from the reserved held-out evaluation (seeds 7000–7003). "
         f'<a href="{REPO_URL}" target="_blank">GitHub</a> · '
         f'<a href="{REPO_URL}/blob/main/docs/final_report.md" target="_blank">Technical report</a> · '
         f'<a href="{REPO_URL}/blob/main/docs/reproduction.md" target="_blank">Reproduction</a>'
