@@ -553,6 +553,15 @@ table.data-table td {{
   color: var(--text);
 }}
 
+.cell-subtitle {{
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 400;
+  line-height: 1.3;
+}}
+
 table.data-table tbody tr:last-child td {{
   border-bottom: 0 !important;
 }}
@@ -727,6 +736,7 @@ def html_table(
     marks: dict[tuple[int, int], str] | None = None,
     classes: dict[tuple[int, int], str] | None = None,
     row_classes: dict[int, str] | None = None,
+    subtitles: dict[tuple[int, int], str] | None = None,
     scroll: bool = False,
 ) -> str:
     """Render a styled HTML table; all cell text is escaped.
@@ -735,10 +745,12 @@ def html_table(
     ``classes`` adds CSS classes such as ``best``. ``numeric_from`` is the first
     column index rendered right-aligned in the mono face; ``text_columns``
     overrides individual columns (e.g. a Role or Source column) back to text.
+    ``subtitles`` adds a muted second line under a cell's main text.
     """
     marks = marks or {}
     classes = classes or {}
     row_classes = row_classes or {}
+    subtitles = subtitles or {}
     text_columns = set(text_columns)
     parts = ['<table class="data-table">']
     parts.append("<thead><tr>")
@@ -757,7 +769,11 @@ def html_table(
                 css.append(classes[(r, c)])
             cls = f' class="{" ".join(css)}"' if css else ""
             mark = marks.get((r, c), "")
-            parts.append(f"<td{cls}>{esc(cell)}{mark}</td>")
+            subtitle = subtitles.get((r, c))
+            body = esc(cell)
+            if subtitle:
+                body += f'<span class="cell-subtitle">{esc(subtitle)}</span>'
+            parts.append(f"<td{cls}>{body}{mark}</td>")
         parts.append("</tr>")
     parts.append("</tbody></table>")
     table = "".join(parts)

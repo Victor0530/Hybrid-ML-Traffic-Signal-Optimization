@@ -62,7 +62,7 @@ _RUN_LOCK = threading.Lock()
 
 
 def _controller_label(key: str) -> str:
-    return CONTROLLERS[key].label
+    return CONTROLLERS[key].one_line_label
 
 
 def _current_job() -> dict[str, Any] | None:
@@ -421,9 +421,12 @@ def render() -> None:
 
     selected = CONTROLLERS[controller]
     readiness = "ready" if selected.available() else "checkpoint missing"
+    subtitle = (
+        f'<div class="small">{selected.subtitle}</div>' if selected.subtitle else ""
+    )
     st.markdown(
-        f'<div class="small"><strong>{selected.label}</strong> — '
-        f"{selected.description} {readiness.capitalize()}.</div>",
+        f"<div><strong>{selected.label}</strong>{subtitle}"
+        f'<div class="small">{selected.description} {readiness.capitalize()}.</div></div>',
         unsafe_allow_html=True,
     )
 

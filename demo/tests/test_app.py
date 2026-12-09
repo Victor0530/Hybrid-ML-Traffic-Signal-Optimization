@@ -301,6 +301,7 @@ def test_results_summary_marks_the_best_values():
     assert "lower is better for travel time" in captions
     assert "higher is better for throughput" in captions
     assert "S0P DQN hybrid" in text
+    assert "S0 + four 300 s predictions" in text
     assert "S0 DQN RL-only" in text
     from demo.data import best_controllers
 
@@ -408,5 +409,5 @@ def test_live_seed_options_are_demo_seeds_only():
     from demo.config import CONTROLLERS
 
     assert tuple(controllers) == tuple(
-        CONTROLLERS[key].label for key in CONTROLLER_ORDER
+        CONTROLLERS[key].one_line_label for key in CONTROLLER_ORDER
     )

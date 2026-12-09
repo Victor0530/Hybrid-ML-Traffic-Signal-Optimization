@@ -41,6 +41,8 @@ def test_all_four_controllers_are_available_with_curated_assets():
 def test_final_hybrid_spec_points_at_the_s0p_checkpoint():
     hybrid = CONTROLLERS["hybrid"]
     assert hybrid.label == "S0P DQN hybrid"
+    assert hybrid.subtitle == "S0 + four 300 s predictions"
+    assert hybrid.one_line_label == "S0P DQN hybrid (S0 + predictions)"
     assert hybrid.agent == "hybrid_dqn_s0_predictions"
     assert hybrid.state == "S0P"
     assert hybrid.checkpoint_rel == Path("checkpoints") / "hybrid_s0_predictions"

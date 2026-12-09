@@ -45,7 +45,7 @@ METRIC_CHOICES = {
 
 RL_LABELS = {
     "dqn_s0": "S0 DQN RL-only",
-    "s0p_dqn": "S0P DQN hybrid",
+    "s0p_dqn": "S0P DQN hybrid (S0 + predictions)",
     "hybrid_s2": "S1P DQN hybrid (previous)",
     "dqn_s1": "DQN S1",
     "double_dqn_s0": "Double DQN S0",
@@ -97,9 +97,12 @@ def _summary_table(summary: pd.DataFrame) -> str:
     rows = []
     marks: dict[tuple[int, int], str] = {}
     classes: dict[tuple[int, int], str] = {}
+    subtitles: dict[tuple[int, int], str] = {}
     for r, controller in enumerate(CONTROLLER_ORDER):
         row = summary.loc[summary["controller"].astype(str) == controller].iloc[0]
         cells = [CONTROLLERS[controller].label]
+        if CONTROLLERS[controller].subtitle:
+            subtitles[(r, 0)] = CONTROLLERS[controller].subtitle
         for c, metric in enumerate(metrics, start=1):
             mean = float(row[f"{metric}_mean"])
             std = float(row[f"{metric}_std"])
@@ -109,7 +112,14 @@ def _summary_table(summary: pd.DataFrame) -> str:
                 marks[(r, c)] = BEST_MARK
                 classes[(r, c)] = "best"
         rows.append(cells)
-    return html_table(headers, rows, numeric_from=1, marks=marks, classes=classes)
+    return html_table(
+        headers,
+        rows,
+        numeric_from=1,
+        marks=marks,
+        classes=classes,
+        subtitles=subtitles,
+    )
 
 
 def _bar_figure(summary: pd.DataFrame, metric: str) -> go.Figure:
@@ -202,14 +212,14 @@ def _paired_selector(paired: pd.DataFrame) -> None:
         "Controller A",
         options=CONTROLLER_ORDER,
         index=CONTROLLER_ORDER.index("hybrid"),
-        format_func=lambda key: CONTROLLERS[key].label,
+        format_func=lambda key: CONTROLLERS[key].one_line_label,
         key="pair_a",
     )
     controller_b = p2.selectbox(
         "Controller B (reference)",
         options=CONTROLLER_ORDER,
         index=CONTROLLER_ORDER.index("rl_only"),
-        format_func=lambda key: CONTROLLERS[key].label,
+        format_func=lambda key: CONTROLLERS[key].one_line_label,
         key="pair_b",
     )
     metric_label = p3.selectbox(

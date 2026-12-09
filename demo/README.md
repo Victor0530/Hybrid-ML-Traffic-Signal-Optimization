@@ -53,8 +53,9 @@ from the frozen final artifacts with:
 python -m demo.build_assets
 ```
 
-The final hybrid is the **S0P DQN hybrid**
-(`hybrid_dqn_s0_predictions`; serialized state key `S0P`). Its checkpoint and predictor are copied to
+The final hybrid is the **S0P DQN hybrid** — shown in the app as **S0P DQN hybrid
+(S0 + predictions)**, where S0P means S0 plus four 300 s-ahead predictions. It uses
+`hybrid_dqn_s0_predictions` and the serialized state key `S0P`. Its checkpoint and predictor are copied to
 `checkpoints/hybrid_s0_predictions/`; the previous `checkpoints/hybrid/` folder is
 retained alongside it. The official tables come from `results/final/` (held-out
 seeds 7000–7003), while the earlier 6000–6003 snapshot is kept under

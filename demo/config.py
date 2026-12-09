@@ -91,6 +91,15 @@ class ControllerSpec:
     predictor_rel: Path | None = None
     fallback_predictor_rel: Path | None = None
     description: str = ""
+    subtitle: str = ""
+    compact_subtitle: str = ""
+
+    @property
+    def one_line_label(self) -> str:
+        """Compact selector label: canonical name plus a plain-language gloss."""
+        if not self.compact_subtitle:
+            return self.label
+        return f"{self.label} ({self.compact_subtitle})"
 
     @property
     def checkpoint_path(self) -> Path | None:
@@ -186,7 +195,12 @@ CONTROLLERS: dict[str, ControllerSpec] = {
         / "hybrid_dqn_s0_predictions"
         / "medium_seed1042"
         / "predictor.joblib",
-        description="DQN over S0P: S0 plus four 300 s-ahead XGBoost/F4 predictions.",
+        description=(
+            "DQN over S0P: current counts, queues, speeds and phase, "
+            "plus four 300 s-ahead forecast inputs."
+        ),
+        subtitle="S0 + four 300 s predictions",
+        compact_subtitle="S0 + predictions",
     ),
 }
 CONTROLLER_ORDER = tuple(CONTROLLERS)
