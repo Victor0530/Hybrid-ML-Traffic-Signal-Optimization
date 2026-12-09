@@ -74,7 +74,7 @@ Double DQN was tested as a second target rule under the same protocol. On S0P it
 was worse than S0P DQN on queue (+0.468, 95% CI [+0.119, +0.893]) and travel
 (+1.288 s, CI [+0.476, +2.228]); waiting was +9.471 s (p=0.177). On S1P it
 improved the old hybrid on travel and queue, but still trailed S0P DQN. On S0,
-Double DQN and DQN were statistically tied (travel −0.637 s, CI [−1.729, +0.297]).
+Double DQN and DQN were statistically tied (travel −0.637 s, CI [−1.695, +0.284]).
 Double DQN adds a target-network forward pass and roughly 30% more training time
 without a credible gain on the selected state, so the final controllers use DQN.
 Double DQN results remain validation-only evidence.

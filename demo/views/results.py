@@ -45,7 +45,7 @@ METRIC_CHOICES = {
 
 RL_LABELS = {
     "dqn_s0": "S0 DQN RL-only",
-    "s0p_dqn": "Hybrid DQN — S0 + predictions",
+    "s0p_dqn": "S0P DQN hybrid",
     "hybrid_s2": "S1P DQN hybrid (previous)",
     "dqn_s1": "DQN S1",
     "double_dqn_s0": "Double DQN S0",
@@ -282,9 +282,9 @@ def _rl_selection_section() -> None:
             "learned configuration is averaged over three training seeds; "
             "fixed-time and longest-queue-first have one 20-cell evaluation. "
             "These are development numbers, **not** the official held-out results "
-            "above; see the [official held-out table](#official-results). DQN S0 "
-            "was selected as the RL-only controller, and the hybrid DQN "
-            "(S0 + predictions) is the final hybrid. The legacy S1P "
+            "above; see the [official held-out table](#official-results). "
+            "S0 DQN RL-only was selected, and the S0P DQN hybrid "
+            "is the final hybrid. The legacy S1P "
             "(formerly S2) hybrid is kept as previous-hybrid evidence; the "
             "Double DQN rows are validation-only comparisons and were not "
             "substituted for either selected controller."
@@ -342,8 +342,8 @@ def _rl_selection_section() -> None:
         )
 
         hybrid_copy = (
-            "**Why the final hybrid uses S0 + predictions** (measured validation "
-            "means over the same 20 cells): the S0 + predictions input records queue "
+            "**Why the final hybrid uses S0P** (measured validation "
+            "means over the same 20 cells): the S0P input records queue "
             f'{float(selection.loc["s0p_dqn", "mean_queue_total"]):.3f}, waiting '
             f'{float(selection.loc["s0p_dqn", "mean_waiting_total"]):.1f} s and travel '
             f'{float(selection.loc["s0p_dqn", "mean_travel_time_s"]):.1f} s. '
@@ -436,7 +436,7 @@ def _rl_selection_section() -> None:
         if s0_fixed_queue is not None and s0_fixed_waiting is not None:
             bullets.append(
                 "- **Overall:** DQN S0 remains the selected RL-only controller, "
-                "and the hybrid (S0 + predictions) is selected. DQN S0 beats fixed time on queue "
+                "and the S0P DQN hybrid is selected. DQN S0 beats fixed time on queue "
                 "in "
                 f'{int(s0_fixed_queue["a_better_cells"])}/'
                 f'{int(s0_fixed_queue["n_cells"])} cells and on waiting in '
@@ -480,8 +480,8 @@ def render() -> None:
     st.markdown(_summary_table(summary), unsafe_allow_html=True)
     st.caption(
         "★ marks the best value per metric: lower is better for travel time, "
-        "queue and waiting; higher is better for throughput. The hybrid DQN "
-        "(S0 + predictions) is numerically best on queue, waiting and travel; the S0 DQN RL-only "
+        "queue and waiting; higher is better for throughput. "
+        "The S0P DQN hybrid is numerically best on queue, waiting and travel; the S0 DQN RL-only "
         "controller is best on throughput. Travel time is measured for completed "
         "vehicles; queue and waiting are summed over the four approaches at each "
         "decision step."

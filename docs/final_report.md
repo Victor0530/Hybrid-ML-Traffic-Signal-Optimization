@@ -309,12 +309,16 @@ and is not a final controller.
 | **S0P** | **15.479** | **326.573** | **115.423** | **1,997.350** | **−11,552.8** |
 | S1P (old S2) | 17.283 | 349.934 | 120.045 | 1,992.217 | −12,546.3 |
 
-S0 beats fixed time on queue and waiting in all 20 validation cells. S1 is
-slightly better on low/high/changing and essentially tied on medium, but it
-degrades on `uneven`: queue 16.84 vs 13.41 and waiting 351.3 s vs 293.1 s — a
-degradation, not a collapse. The paired S1 − S0 difference is queue +1.755
-[+0.275, +3.646] and waiting +32.146 [+2.991, +68.121]. The entire S0 advantage
-is the uneven scenario. S0P removes the time feature while keeping the
+S0 beats fixed time on queue and waiting in all 20 validation cells. The
+scenario picture is mixed: S1 is marginally better on `low` (queue −0.08,
+waiting −1.4 s) and on `medium` waiting (−3.0 s), but it is worse on `high`
+(+2.33 queue, +13.8 s), `uneven` (+3.43, +58.2 s) and `changing`
+(+0.30, +28.8 s); medium queue is essentially tied (+0.29). The paired S1 − S0
+difference is queue +1.253 [+0.540, +2.017] (S0 better in 15/20 cells) and
+waiting +19.270 [−0.706, +39.814] (S0 better in 14/20); the queue difference is
+nominally significant, the waiting difference is not. Most of the aggregate gap
+comes from `uneven`, but S0 also leads on the other four scenarios combined
+(queue +0.71, waiting +9.5 s). S0P removes the time feature while keeping the
 predictions; it is numerically best, but the S0P − S0 difference is not
 significant (travel −0.742 s, 95% CI [−2.453, +0.567], p=0.812).
 
@@ -436,7 +440,7 @@ controllers beat fixed time significantly on every main metric.
 
 ### Per scenario (queue / waiting, s)
 
-| Scenario | Fixed time | Actuated | S0P hybrid | S0 RL-only |
+| Scenario | Fixed time | Actuated | S0P DQN hybrid | S0 DQN RL-only |
 |---|---:|---:|---:|---:|
 | low | 6.461 / 128.266 | **3.840 / 43.841** | 5.027 / 80.544 | 5.060 / 80.708 |
 | medium | 18.010 / 378.015 | 18.853 / 377.584 | **15.349 / 290.594** | 15.620 / 298.729 |

@@ -167,8 +167,8 @@ CONTROLLERS: dict[str, ControllerSpec] = {
     ),
     "hybrid": ControllerSpec(
         key="hybrid",
-        label="Hybrid DQN — S0 + predictions",
-        short_label="S0 + predictions",
+        label="S0P DQN hybrid",
+        short_label="S0P hybrid",
         agent="hybrid_dqn_s0_predictions",
         state="S0P",
         checkpoint_rel=Path("checkpoints") / "hybrid_s0_predictions",
@@ -186,7 +186,7 @@ CONTROLLERS: dict[str, ControllerSpec] = {
         / "hybrid_dqn_s0_predictions"
         / "medium_seed1042"
         / "predictor.joblib",
-        description="DQN over S0 plus four 300 s-ahead XGBoost/F4 predictions.",
+        description="DQN over S0P: S0 plus four 300 s-ahead XGBoost/F4 predictions.",
     ),
 }
 CONTROLLER_ORDER = tuple(CONTROLLERS)

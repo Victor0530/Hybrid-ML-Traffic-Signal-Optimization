@@ -651,7 +651,7 @@ The cross-distribution result has a direct implication for the hybrid controller
 
 ### 5.4.4 RL state and behaviour analysis
 
-The RL state ablation compares S0 (current state) and S1 (current state plus phase elapsed time). On validation, S0 has lower queue (15.888 vs 17.141) and waiting (341.745 vs 361.015). The difference is not uniform across scenarios: S1 is better on low, high and changing, while S0 is much better on uneven. The uneven result dominates the aggregate because the uneven scenario has the largest queues. This is a plausible mechanism: in an asymmetric scenario, the phase-elapsed feature encourages the agent to hold a green for a fixed time, which can starve the minor approaches; S0's lack of an explicit timer makes the policy more responsive to the queue state.
+The RL state ablation compares S0 (current state) and S1 (current state plus phase elapsed time). On validation, S0 has lower queue (15.888 vs 17.141) and waiting (341.745 vs 361.015). The difference is not uniform across scenarios: S1 is marginally better on low (queue −0.08, waiting −1.4 s) and on medium waiting (−3.0 s), but it is worse on high (+2.33 queue, +13.8 s), uneven (+3.43, +58.2 s) and changing (+0.30, +28.8 s); medium queue is essentially tied (+0.29). The paired S1 − S0 difference is queue +1.253 [+0.540, +2.017] and waiting +19.270 [−0.706, +39.814]. Uneven supplies the largest single contribution, but S0 also leads on the other four scenarios combined (queue +0.71, waiting +9.5 s). This is a plausible mechanism: in an asymmetric scenario, the phase-elapsed feature encourages the agent to hold a green for a fixed time, which can starve the minor approaches; S0's lack of an explicit timer makes the policy more responsive to the queue state.
 
 The behaviour diagnostics support this interpretation. DQN S0 switches about 79 times per hour, with a mean axis green of about 45 s. The uneven scenario's maximum waiting time is 439.5 s for S0, compared with 2,531 s for fixed-time, 1,022.5 s for S1, and 1,295.5 s for Q-Learning. The S0 policy is not perfectly fair, but it substantially reduces the worst-case starvation. The Q-Learning policy is much worse on uneven, and its changing-scenario maximum waiting time is 1,715 s. This is consistent with the tabular agent's coarse state and unstable seed 1042 run.
 
@@ -666,7 +666,7 @@ The shortlist is based on validation performance, robustness, complexity, interp
 | Supervised accuracy | XGBoost/F4 validation MAE 4.8690; HGB 4.8877; Ridge 5.0173 | XGBoost/F4, HGB |
 | Supervised robustness | Cross-distribution degradation on uneven/changing; XGBoost and HGB similar | XGBoost/F4 (pre-registered, stable contract) |
 | RL accuracy | DQN S0 validation queue 15.888, waiting 341.745 | DQN S0 |
-| RL robustness | S0 better on uneven; S1 better on low/high/changing; Double DQN small gain | DQN S0, Double DQN S0 |
+| RL robustness | S0 better on high/uneven/changing; S1 only marginally better on low; Double DQN small gain | DQN S0, Double DQN S0 |
 | Complexity | DQN S0 simpler than hybrid; Double DQN adds a target-rule change | DQN S0 |
 | Interpretability | Tabular Q-Learning interpretable but unstable; DQN less interpretable but stronger | DQN S0 for performance; Q-Learning as diagnostic |
 | Runtime | DQN training is the dominant cost; evaluation is fast | DQN S0 |
@@ -765,7 +765,7 @@ The old perturbation analysis still explains why the S1P design failed: the phas
 
 ### 6.2.3 Double DQN and tabular alternatives
 
-The Double DQN is the main algorithmic refinement of the RL-only controller. On S0 validation, Double DQN is slightly better than DQN: queue 15.637 vs 15.888, waiting 338.782 vs 341.745, travel 115.528 vs 116.165, throughput 1,995.68 vs 1,995.38. The paired difference is statistically indistinguishable from zero (travel −0.637 s, 95% CI [−1.729, +0.297]). On the selected S0P state, Double DQN is worse than DQN on queue (+0.468, CI [+0.119, +0.893]) and travel (+1.288 s, CI [+0.476, +2.228]). Double DQN also adds a target-network forward pass and about 30% more training time. The project therefore keeps the simpler DQN target rule for both final controllers; Double DQN remains a credible validation alternative and a candidate for future work.
+The Double DQN is the main algorithmic refinement of the RL-only controller. On S0 validation, Double DQN is slightly better than DQN: queue 15.637 vs 15.888, waiting 338.782 vs 341.745, travel 115.528 vs 116.165, throughput 1,995.68 vs 1,995.38. The paired difference is statistically indistinguishable from zero (travel −0.637 s, 95% CI [−1.695, +0.284]). On the selected S0P state, Double DQN is worse than DQN on queue (+0.468, CI [+0.119, +0.893]) and travel (+1.288 s, CI [+0.476, +2.228]). Double DQN also adds a target-network forward pass and about 30% more training time. The project therefore keeps the simpler DQN target rule for both final controllers; Double DQN remains a credible validation alternative and a candidate for future work.
 
 SARSA and REINFORCE are weaker than DQN but not disastrous. SARSA S1 reaches 19.453 queue and 452.947 waiting; REINFORCE S1 reaches 19.094 and 409.572. Both beat fixed-time on queue, but they are far behind DQN. The longest-queue-first heuristic reaches 19.776 and 394.652, which is competitive with the tabular agents. This suggests that the value of the deep representation is real but not unlimited: on a single intersection, a simple queue-based rule can capture much of the benefit.
 
@@ -825,10 +825,10 @@ The tuning gain is small but real. The ensemble gain is smaller and not statisti
 | DQN S1 (validation) | 17.141 | 361.015 | Phase-elapsed state |
 | DQN S0 (validation) | 15.888 | 341.745 | Simpler state wins overall |
 | Double DQN S0 (validation) | 15.637 | 338.782 | Small numerical gain; not selected |
-| S0P DQN (validation) | **15.479** | **326.573** | Final hybrid; best validation mean |
+| S0P DQN hybrid (validation) | **15.479** | **326.573** | Final hybrid; best validation mean |
 | S1P DQN (validation, old S2) | 17.283 | 349.934 | Forecast with time in phase; worse |
-| S0 DQN (held-out) | 15.731 | 329.565 | Final RL-only |
-| S0P DQN (held-out) | **15.218** | **320.238** | Final hybrid; numerically best |
+| S0 DQN RL-only (held-out) | 15.731 | 329.565 | Final RL-only |
+| S0P DQN hybrid (held-out) | **15.218** | **320.238** | Final hybrid; numerically best |
 | Actuated (held-out) | 17.402 | 365.688 | Strong classical baseline |
 | Fixed (held-out) | 22.101 | 459.197 | Reference |
 
@@ -933,7 +933,7 @@ The same caution applies to RL-only versus actuated. RL-only is numerically ahea
 
 The aggregate table hides important differences between scenarios. The per-scenario queue and waiting results are:
 
-| Scenario | Fixed queue / waiting | Actuated queue / waiting | Hybrid queue / waiting | RL-only queue / waiting |
+| Scenario | Fixed queue / waiting | Actuated queue / waiting | S0P DQN hybrid queue / waiting | S0 DQN RL-only queue / waiting |
 |---|---:|---:|---:|---:|
 | Low | 6.461 / 128.266 | **3.840 / 43.841** | 5.027 / 80.544 | 5.060 / 80.708 |
 | Medium | 18.010 / 378.015 | 18.853 / 377.584 | **15.349 / 290.594** | 15.620 / 298.729 |
@@ -1187,7 +1187,7 @@ The final evaluation is defined in `configs/final.yaml`:
 - duration: 3,600 s
 - reference controller: `fixed`
 - supervised predictor: `models/sl/F4/xgboost/predictor.joblib`
-- controllers: `fixed`, `actuated`, `rl_only` (DQN S0), `hybrid` (S0P DQN)
+- controllers: `fixed`, `actuated`, `rl_only` (S0 DQN RL-only), `hybrid` (S0P DQN hybrid)
 - hybrid checkpoint: `models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042`
 
 ## A.4 Outputs

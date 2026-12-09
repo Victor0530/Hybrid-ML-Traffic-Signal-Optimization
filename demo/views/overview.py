@@ -32,16 +32,16 @@ def render() -> None:
 
     st.markdown(
         f'<div class="kpi-grid">'
-        f'{kpi(f"{queue_delta:+.1f}%", "S0 + predictions queue vs fixed time", "lower is better")}'
-        f'{kpi(f"{waiting_delta:+.1f}%", "S0 + predictions waiting vs fixed time", "lower is better")}'
-        f'{kpi(f"{travel_delta:+.1f}%", "S0 + predictions travel time vs fixed", "lower is better")}'
+        f'{kpi(f"{queue_delta:+.1f}%", "S0P DQN hybrid queue vs fixed", "lower is better")}'
+        f'{kpi(f"{waiting_delta:+.1f}%", "S0P DQN hybrid waiting vs fixed", "lower is better")}'
+        f'{kpi(f"{travel_delta:+.1f}%", "S0P DQN hybrid travel vs fixed", "lower is better")}'
         f"</div>",
         unsafe_allow_html=True,
     )
 
     st.markdown(
         '<div class="note">'
-        "<strong>The hybrid (S0 + predictions) is numerically ahead of RL-only, but not "
+        "<strong>The S0P DQN hybrid is numerically ahead of RL-only, but not "
         "robustly.</strong> It leads on queue, waiting and travel while trailing "
         "slightly on throughput; no hybrid-vs-RL-only comparison survives the "
         "six-pair Bonferroni correction, so the two are not robustly separated. All "
@@ -101,7 +101,7 @@ def render() -> None:
         '<span class="arch-arrow">→</span>'
         '<span class="arch-node">XGBoost / F4</span>'
         '<span class="arch-arrow">→</span>'
-        '<span class="arch-node">DQN S0 / S0 + predictions</span>'
+        '<span class="arch-node">DQN S0 / S0P hybrid</span>'
         '<span class="arch-arrow">→</span>'
         '<span class="arch-node">green phase</span>'
         "</div>",

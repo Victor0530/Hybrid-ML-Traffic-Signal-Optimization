@@ -16,6 +16,7 @@ from typing import Any
 import pandas as pd
 
 from demo.config import (
+    CONTROLLERS,
     CONTROLLER_ORDER,
     FORECAST_FEATURES_PATH,
     FORECAST_METRICS_PATH,
@@ -216,8 +217,18 @@ def load_replay(
         return None
     if path.suffix == ".gz":
         with gzip.open(path, "rt", encoding="utf-8") as handle:
-            return json.load(handle)
-    return json.loads(path.read_text(encoding="utf-8"))
+            payload = json.load(handle)
+    else:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    # Recordings are frozen artifacts and may predate a display-name change.
+    # Always expose the current canonical controller label to the UI.
+    spec = CONTROLLERS.get(controller)
+    if spec is not None:
+        payload["label"] = spec.label
+        summary = payload.get("summary")
+        if isinstance(summary, dict):
+            summary["label"] = spec.label
+    return payload
 
 
 def controller_rows() -> list[dict[str, Any]]:

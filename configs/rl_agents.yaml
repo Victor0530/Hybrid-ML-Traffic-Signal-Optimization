@@ -77,10 +77,10 @@ double_dqn:
 # Hybrid SL + RL. The wrapper interpolates the 15 s RL observations to the
 # SL model's 5 s cadence, predicts the four 300 s-ahead counts, and feeds DQN
 # the S1P vector (S1 + four predictions). S1P is the renamed legacy S2 state;
-# the S2 name below is kept only so old configs/checkpoints still load and is
-# canonicalised to S1P.
+# the old S2 input alias is still accepted for historical configs/checkpoints
+# and is canonicalised to S1P on load.
 hybrid_dqn:
-  state: S2
+  state: S1P
   predictor_path: models/sl/F4/xgboost/predictor.joblib
   hidden_sizes: [128, 128]
   epsilon_start: 1.0
