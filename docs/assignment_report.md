@@ -679,7 +679,7 @@ The shortlist is therefore:
 3. **Hybrid:** S0P DQN, using the frozen XGBoost/F4 predictor.
 4. **Baselines:** fixed-time, actuated, Q-Learning, SARSA, REINFORCE and longest-queue-first.
 
-The hybrid is shortlisted because the research question requires a controlled test and its validation mean is numerically best, even though its advantage over S0 is small and not statistically significant. It is not shortlisted because the difference is proven. Part B evaluates whether the forecast features help under the final protocol.
+The hybrid is shortlisted because the research question requires a controlled test and its validation mean is numerically best, even though its advantage over S0 is small and not statistically significant. In other words, it is shortlisted, but the difference is not proven. Part B evaluates whether the forecast features help under the final protocol.
 
 ---
 
