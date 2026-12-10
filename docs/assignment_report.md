@@ -308,9 +308,9 @@ The target distribution is right-skewed and heteroscedastic. Across the modellin
 
 *Figure 3.2 — Target distribution by split. The validation split contains more high-demand samples than the training split.*
 
-![Target distribution by scenario and split. The `changing` scenario is the most difficult because its demand regime changes within the episode.](figures/eda_target_by_scenario_split.png)
+![Target by scenario and split. Bars show the mean target count; vertical lines show ±1 standard deviation. The `changing` scenario is the most difficult because its demand regime changes within the episode.](figures/eda_target_by_scenario_split.png)
 
-*Figure 3.3 — Target distribution by scenario and split. The `changing` scenario is the most difficult because its demand regime changes within the episode.*
+*Figure 3.3 — Target by scenario and split. Bars show the mean target count; vertical lines show ±1 standard deviation. The `changing` scenario is the most difficult because its demand regime changes within the episode.*
 
 The scenario-level validation means are informative: low 5.14, medium 12.41, high 20.69, uneven 19.73, and changing 25.03. The test split for `changing` has a much lower mean of 7.03 because the test window falls after the final step down at 2,700 s. This is a deliberate consequence of the chronological split: the model is trained on the early part of the episode, validated on the middle, and tested on the late part. It is realistic in the sense that a deployed model must predict under a different demand regime, but it also means that aggregate test error hides a large scenario-specific failure on the step change.
 
