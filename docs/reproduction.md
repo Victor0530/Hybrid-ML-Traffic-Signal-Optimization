@@ -102,6 +102,8 @@ controller evaluations. It cannot be combined with `--skip-training`. The
 supervised test split is still protected: if it has already been evaluated,
 `run_final_evaluation` refuses to rerun it. Start from a clean `results/`
 directory when deliberately repeating the entire final evaluation.
+`--overwrite` retrains RL-only with the post-5-Dec transition-label fix, so it
+will not reproduce the reported RL-only checkpoint exactly.
 
 Each pipeline run writes a log and a machine-readable manifest under
 `results/pipeline/<UTC timestamp>/`. The full run takes several hours on the

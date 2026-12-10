@@ -655,7 +655,7 @@ The RL state ablation compares S0 (current state) and S1 (current state plus pha
 
 The behavioural diagnostics were run on the pre-redesign S1P models, not on S0P. Those traces explain why the old S1P hybrid failed: phase and time-in-phase features dominated the action, while prediction perturbations rarely changed it. They are not evidence about S0P, and no new S0P perturbation or recovery analysis was run. The S0P claim therefore rests on the aggregate and per-scenario results in Sections 5 and 7, not on diagnostic trace analysis.
 
-The perturbation analysis likewise belongs to the pre-redesign S1P study. It is retained only as evidence about the old design: phase and time-in-phase features dominated the action, prediction perturbations changed the action only 1.0% on validation and 3.8% on the earlier `6000–6003` holdout, and the Q-Learning agent's coarse discretisation made it insensitive to queue perturbations. Because S0 has no time-in-phase feature, the old S0 “time perturbation” row was not a valid state-feature test and is omitted. No perturbation analysis of the final S0P checkpoint was run.
+The perturbation analysis likewise belongs to the pre-redesign S1P study. It is retained only as evidence about the old design: on the earlier `6000–6003` holdout, swapping the four predictions changed the old S1P hybrid's action 3.8% of the time. The DQN S1 and Q-Learning rows in the earlier table came from deterministic-demand diagnostics, not from the S1P model, and are omitted here. Because S0 has no time-in-phase feature, the old S0 “time perturbation” row was not a valid state-feature test and is also omitted. No perturbation analysis of the final S0P checkpoint was run.
 
 ## 5.5 Shortlisting
 
@@ -717,7 +717,7 @@ The RL refinement focused on state representation, action abstraction, reward sc
 - **Action abstraction.** The agent chooses only the two through greens (0 and 4), not the left-turn phases. The environment inserts the legal clearance. This reduces the action space from four greens to two and removes unsafe transitions. The cost is that the agent cannot explicitly request a protected-left phase; the environment serves left turns as part of the clearance path. This is a reasonable simplification for a single intersection with a 70% straight movement share.
 - **Minimum hold and maximum red.** The agents use a 30 s minimum hold and a 120 s maximum red. Without a minimum hold, the agent can switch too often and waste capacity on clearance; without a maximum red, it can starve an approach. These are policy-side guards, not changes to the reward. They are the same for RL-only and hybrid.
 - **Reward scale.** The reward is \(-(Q + 0.1W)\). The 0.1 weight on waiting prevents the waiting term from dominating the queue term. A larger weight would encourage the agent to serve waiting vehicles even when the queue is short; a smaller weight would ignore fairness. The chosen scale was validated on the development seeds and frozen before the final run.
-- **Training budget.** Each agent trains for 200 episodes of 3,600 s on the medium scenario. The learning curves show that queue converges around episode 60 and waiting/reward around episode 100–117. A longer training run would increase cost without a clear validation gain. The final checkpoint is selected on validation, not on the last training episode.
+- **Training budget.** Each agent trains for 200 episodes of 3,600 s on the medium scenario. The learning curves show that queue converges around episodes 56–73 and waiting around episodes 98–146 and reward around episodes 95–145 across S0, S1 and S0P (three seeds each). A longer training run would increase cost without a clear validation gain. The final checkpoint is selected on validation, not on the last training episode.
 - **Seeds.** DQN and hybrid are trained with seeds 42, 542 and 1042. The selected checkpoints are seed 1042 for both. The seed choice is based on validation, not on the final held-out seeds.
 
 The DQN training curve is shown below. The queue metric converges quickly; waiting and reward are noisier because they depend on the demand realisation and on the agent's exploration.
@@ -783,15 +783,13 @@ The model is more robust on the high scenario (MAE 4.539, R² 0.794) than on the
 
 ### 6.3.2 Robustness of the RL controllers
 
-The perturbation analysis was run on the pre-redesign S1P models; it is not a new analysis of S0P. It asks how often the action changes when a feature is perturbed. The retained results are:
+The perturbation analysis was run on the pre-redesign S1P models; it is not a new analysis of S0P. It asks how often the action changes when a feature is perturbed. The only retained row is the old S1P hybrid on the earlier `6000–6003` holdout; the DQN S1 and Q-Learning rows came from deterministic-demand diagnostics and are omitted.
 
 | Controller | Phase perturbation | Time perturbation | North–south queue perturbation | East–west queue perturbation |
 |---|---:|---:|---:|---:|
-| DQN S1 | 35.4% | 35.6% | — | — |
-| Q-Learning S1 | 31.9% | 22.2% | 0% | 0% |
 | S1P (old S2) hybrid, held-out | 35.5% | 31.9% | 3.3–4.3% | 3.3–4.3% |
 
-These diagnostics explain the old S1P failure: phase and time features dominated the action, prediction perturbations changed the action only 1.0% on validation and 3.8% on the earlier held-out set, and the Q-Learning agent's coarse discretisation made it insensitive to queue perturbations. S0 has no time-in-phase feature, so the old table's S0 “time perturbation” row was not a valid state-feature test and is omitted. No perturbation analysis of the final S0P checkpoint was run.
+The retained row shows that the old hybrid's action changed 35.5% under phase perturbation, 31.9% under time perturbation, 3.3–4.3% under queue perturbation and 3.8% when the four predictions were swapped on the earlier holdout. This is evidence about the old design only. S0 has no time-in-phase feature, so the old table's S0 “time perturbation” row was not a valid state-feature test and is omitted. No perturbation analysis of the final S0P checkpoint was run.
 
 The recovery analysis also predates S0P and is not used for the final claim. It covered fixed-time, S0, S1 and the old S1P hybrid on validation, and S0 and the old hybrid on the earlier `6000–6003` cells. Those runs predate both the state redesign and the transition-label correction, so they are retained only as pre-redesign context. The final S0P evidence is the held-out result in Section 7.4; no separate S0P recovery analysis was run.
 
@@ -949,7 +947,7 @@ The ranking depends on the scenario. **Low:** actuated is clearly best (queue 3.
 
 ## 7.5 Learning behaviour and safety
 
-The DQN training curves show that queue converges earlier than waiting and reward. Queue converges around episode 60, while waiting and reward converge around episode 100–117. The hybrid curve is similar, which is expected because it uses the same DQN recipe. The learning curves are noisy because each episode is a different demand realisation and because epsilon-greedy exploration continues throughout training. The final checkpoint is selected on validation, not on the last training episode.
+The DQN training curves show that queue converges earlier than waiting and reward. Queue converges around episodes 56–73, while waiting converges around episodes 98–146 and reward around episodes 95–145 across S0, S1 and S0P (three seeds each). The hybrid curve is similar, which is expected because it uses the same DQN recipe. The learning curves are noisy because each episode is a different demand realisation and because epsilon-greedy exploration continues throughout training. The final checkpoint is selected on validation, not on the last training episode.
 
 The safety episode is a separate integration test. It runs a 900 s low-demand episode with seed 42 and an adversarial policy that alternates between phase 0 and phase 4. The test passes:
 
@@ -1002,7 +1000,7 @@ The main failure cases are:
 3. **High demand.** The intersection is near capacity. All adaptive controllers reduce delay relative to fixed-time, but the differences among them are small and throughput is saturated. The high scenario is a stress test, not a regime where a large gain is possible.
 4. **Uneven demand.** RL-only has the lower queue, while the hybrid has the lower waiting; both still leave residual queue on the over-capacity north approach. The scenario is intentionally over capacity, so some delay is unavoidable.
 5. **Tabular RL instability.** Q-Learning seed 1042 has a mean waiting time of 617.4 s across the 20 validation cells, worse than fixed-time. The state discretisation and rare visits make the tabular agent unstable for that training seed; this is not specific to the uneven scenario.
-6. **Hybrid forecast errors.** The predictor's MAE is 4.30 vehicles on average, but its errors are larger on the changing scenario. The pre-redesign S1P perturbation analysis showed that the forecast changed the action only 1–4% of the time; S0P removes the time-feature penalty but was not given a new perturbation analysis.
+6. **Hybrid forecast errors.** The predictor's MAE is 4.30 vehicles on average, but its errors are larger on the changing scenario. The pre-redesign S1P perturbation analysis showed that swapping the forecasts changed the old hybrid's action 3.8% of the time on the earlier `6000–6003` holdout; S0P removes the time-feature penalty but was not given a new perturbation analysis.
 
 These failure cases are not incidental. They define the boundary of the claim: the adaptive controllers are better on average and on most scenarios, but no single controller is best everywhere.
 
@@ -1012,7 +1010,7 @@ These failure cases are not incidental. They define the boundary of the claim: t
 
 The comparison is internally valid in the sense that all controllers use the same simulator, demand process, action constraints, reward and evaluation cells. The main internal threats are:
 
-- **Multiple comparisons.** The six controller pairs are tested per metric. With six pairs, the per-metric Bonferroni threshold is 0.05/6=0.00833; across four metrics the stricter threshold is 0.05/24=0.00208. The fixed-time comparisons survive; the hybrid–RL-only differences do not (queue p=0.0395, waiting p=0.0569, travel p=0.0448; all above both thresholds). The report treats the hybrid advantage as suggestive rather than definitive.
+- **Multiple comparisons.** The six controller pairs are tested per metric. With six pairs, the per-metric Bonferroni threshold is 0.05/6=0.00833; across the four primary traffic metrics the stricter threshold is 0.05/24=0.00208. The fixed-time comparisons survive the per-metric threshold, although two narrowly miss the stricter 0.05/24 threshold: actuated−fixed travel (p=0.00233) and hybrid−fixed throughput (p=0.00230). The hybrid–RL-only differences do not survive either threshold (queue p=0.0395, waiting p=0.0569, travel p=0.0448; all above both). The report treats the hybrid advantage as suggestive rather than definitive.
 - **Training-version difference.** The final RL-only checkpoint was trained before the 5 Dec max-green transition-label correction, while the final S0P hybrid was trained after it. The final controllers therefore differ by more than the state vector. Evaluation remains valid because it measures the executed policy in SUMO, but the comparison is not a perfectly controlled state-only ablation.
 - **Validation-seed overlap.** The supervised predictor uses demand seeds 42–45 for training and validation, and the RL validation comparison uses the same seeds. The S0P validation result, the pilot-gate decision and the seed-1042 selection therefore share demand realisations with supervised model development. The final `7000–7003` holdout is independent.
 - **Missing-value handling.** Training uses median imputation for missing features. At runtime, an empty-direction mean speed is mapped to 0 rather than the training median. This train/runtime inconsistency was not changed after the one-shot evaluation; it is disclosed as a limitation.
@@ -1044,7 +1042,7 @@ The supervised MAE is a proxy for forecast usefulness. A low MAE does not guaran
 
 The bootstrap and Wilcoxon tests are appropriate for paired, non-normal data. The sample size is 20 cells per controller, which is enough to detect the large fixed-time effect but not enough to resolve small adaptive differences. The confidence intervals for the adaptive pairs are narrow enough to show that the hybrid is numerically ahead, but the nominal p-values do not survive a six-pair correction. The report therefore avoids claiming a proven winner among the adaptive controllers. The numerical ranking is descriptive; the robust statistical conclusion is that the adaptive controllers are competitive.
 
-The multiple-comparison issue is handled by reporting the raw p-values and stating the correction scope explicitly. The six controller pairs give a per-metric Bonferroni threshold of 0.05/6=0.00833; a stricter correction across four metrics gives 0.05/24=0.00208; and the hybrid–RL-only family alone gives 0.05/4=0.0125. None of the hybrid p-values (queue 0.0395, waiting 0.0569, travel 0.0448) survives any of these thresholds. A more formal approach would use a mixed-effects model or a hierarchical bootstrap across scenarios and seeds, but the simple paired analysis is transparent and adequate for the project's scope.
+The multiple-comparison issue is handled by reporting the raw p-values and stating the correction scope explicitly. The six controller pairs give a per-metric Bonferroni threshold of 0.05/6=0.00833; a stricter correction across the four primary traffic metrics gives 0.05/24=0.00208; and the hybrid–RL-only family alone gives 0.05/4=0.0125. None of the hybrid p-values (queue 0.0395, waiting 0.0569, travel 0.0448) survives any of these thresholds. A more formal approach would use a mixed-effects model or a hierarchical bootstrap across scenarios and seeds, but the simple paired analysis is transparent and adequate for the project's scope.
 
 ---
 

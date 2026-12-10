@@ -322,8 +322,10 @@ comes from `uneven`, but S0 also leads on the other four scenarios combined
 predictions; it is numerically best, but the S0P − S0 difference is not
 significant (travel −0.742 s, 95% CI [−2.453, +0.567], p=0.812).
 
-The regenerated learning curves converge around episodes 58–73 for queue and
-107–126 for waiting/reward across S0, S1 and S0P. These are training-log curves,
+The regenerated learning curves converge around episodes 56–73 for queue,
+98–146 for waiting and 95–145 for reward across the three seeds of S0, S1 and
+S0P; the S0P curves alone converge at 58–73, 110–126 and 107–125 respectively
+(`results/rl/analysis/hybrid/convergence.csv`). These are training-log curves,
 not validation scores, and were not used to select the final controller. The
 older behaviour diagnostics were run on the pre-redesign S1P models; they are
 not evidence about S0P, and no new S0P perturbation or recovery analysis was
