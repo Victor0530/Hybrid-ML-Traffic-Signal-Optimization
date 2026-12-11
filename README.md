@@ -368,6 +368,17 @@ cd Hybrid-ML-Traffic-Signal-Optimization
 python -m venv .venv
 ```
 
+> **Downloading the ZIP on Windows?** The saved results tree is deeply nested.
+> If Explorer reports `0x80010135: Path too long`, extract to a short root such
+> as `C:\atso` rather than inside another deep folder, or use 7-Zip. The limit
+> applies to the whole path, not to an individual filename. Windows' built-in
+> `tar` also avoids the issue:
+>
+> ```powershell
+> mkdir C:\atso
+> tar -xf Hybrid-ML-Traffic-Signal-Optimization-main.zip -C C:\atso
+> ```
+
 Activate the virtual environment:
 
 **Windows PowerShell**
