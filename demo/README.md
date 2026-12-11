@@ -1,23 +1,27 @@
 # Adaptive Signal Lab
 
-The Streamlit demonstration app. It has four views:
+The Streamlit demonstration app. It has five views: four demo destinations on
+the 3D signal, plus a Method reference page.
 
 - **Overview** — the project question and headline comparison.
 - **Live run** — run fixed, actuated, RL-only or hybrid on a fresh demo seed and
   watch the intersection update from SUMO lane geometry.
 - **Forecast** — inspect a frozen XGBoost/F4 300 s-ahead prediction and the exact
-  feature row the hybrid controller receives, plus a collapsible validation-only
-  table of the SL validation comparison, including the additional k-NN/MLP checks.
+  feature row the hybrid controller receives. In-page tabs separate the
+  Diagnostic, the Feature row and the validation-only Model selection table.
 - **Results** — the official held-out table, paired bootstrap intervals, the
-  S0P DQN hybrid's nominal-but-not-robust lead over RL-only, best-value highlighting and a
-  collapsible RL model-selection comparison, including SARSA, REINFORCE and
-  longest-queue-first.
+  S0P DQN hybrid's nominal-but-not-robust lead over RL-only, and best-value
+  highlighting. In-page tabs separate Held-out results, Paired comparisons,
+  Validation & selection (shortlist plus the full RL grid) and Downloads.
+- **Method** — the S0/S1/S0P/S1P state definitions and the F0–F4 feature sets,
+  reached from the small "Method & notation" link below the signal.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
 Forecast, red → Results, pole → Overview. It is centred under the title at the
 same height on every view. Keyboard shortcuts `1` / `2` / `3` / `0` mirror the
 lenses and pole. If the component cannot load, small text links appear in its
-place; there is no permanent duplicate navigation bar.
+place. The Method page is reference material, not a fourth lens, so it does not
+add a permanent duplicate navigation bar.
 
 ## Run locally
 

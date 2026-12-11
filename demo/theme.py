@@ -194,6 +194,30 @@ code, .mono, [data-testid="stMetricValue"] {{
   border-radius: 999px;
 }}
 
+/* Reference navigation lives below the signal, not in it. */
+.st-key-secondary_nav {{
+  max-width: 660px;
+  margin: 0.55rem auto 0 auto;
+  text-align: center;
+}}
+
+.stApp .st-key-secondary_nav button {{
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  padding: 0.34rem 0.9rem;
+  text-transform: uppercase;
+}}
+
+.stApp .st-key-secondary_nav button:hover {{
+  border-color: var(--accent);
+  color: var(--accent);
+}}
+
 .kpi-grid {{
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

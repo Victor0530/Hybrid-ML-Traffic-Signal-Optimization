@@ -103,7 +103,9 @@ def test_stale_signal_value_does_not_override_navigation(monkeypatch):
 
 def test_overview_renders_three_equal_cards_with_ctas():
     app = _app("overview")
-    labels = [button.label for button in app.button]
+    labels = [
+        button.label for button in app.button if button.key != "secondary_nav_method"
+    ]
     assert len(labels) == 3
     assert any("live" in label.lower() for label in labels)
     text = _markdown_text(app)
@@ -271,7 +273,7 @@ def test_forecast_filters_and_sl_selection_table():
     text = _markdown_text(app)
     assert "What this is" in text
     assert "What this is not" in text
-    assert any("SL model selection" in expander.label for expander in app.expander)
+    assert any("All 12 SL candidates" in expander.label for expander in app.expander)
     assert "Validation-only" in text
     assert "Selected" in text
     assert "XGBoost" in text
@@ -348,7 +350,8 @@ def test_results_names_the_nominal_gain_and_archived_old_result():
 def test_results_rl_selection_section():
     app = _app("results")
     text = _markdown_text(app)
-    assert any("RL model selection" in expander.label for expander in app.expander)
+    assert any("All 12 validation runs" in expander.label for expander in app.expander)
+    assert any("Why DQN S0 and S0P were selected" in expander.label for expander in app.expander)
     assert "S0 DQN RL-only" in text
     assert "S0P DQN hybrid" in text
     assert "S1P DQN hybrid (previous)" in text
@@ -365,7 +368,7 @@ def test_results_rl_selection_section():
     assert "Previous hybrid (archived)" in text
     assert "Validation-only" in text
     assert "not** the official held-out results" in text
-    assert "#official-results" in text
+    assert "Held-out results" in text
     assert "Why DQN S0 was selected" in text
     assert "Why the final hybrid uses S0P" in text
 
@@ -376,6 +379,30 @@ def test_forecast_explains_the_s0p_state():
     assert "S0P input" in text
     assert "7000–7003" in text
     assert "S2" not in text
+
+
+# ---- Method & notation -------------------------------------------------------
+
+
+def test_method_page_documents_states_and_features():
+    app = _app("method")
+    text = _markdown_text(app)
+    for token in ("S0", "S1", "S0P", "S1P", "F0", "F1", "F2", "F3", "F4"):
+        assert token in text
+    assert "Four approach counts" in text
+    assert "cross-direction imbalance" in text
+    assert "weak ablation justification" in text
+
+
+def test_method_link_toggles_between_demo_and_reference():
+    app = _app("overview")
+    assert any("Method & notation" in button.label for button in app.button)
+    app.button(key="secondary_nav_method").click().run()
+    assert not app.exception
+    assert app.session_state["demo_view"] == "method"
+    app.button(key="secondary_nav_method").click().run()
+    assert not app.exception
+    assert app.session_state["demo_view"] == "overview"
 
 
 def test_results_and_forecast_explain_their_difference():

@@ -20,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from demo.components.signal_nav import SIGNAL_NAV_AVAILABLE, signal_nav
 from demo.config import (
+    PRIMARY_VIEWS,
     REPO_URL,
     SIGNAL_COMPACT,
     SIGNAL_HEIGHT,
@@ -29,7 +30,7 @@ from demo.config import (
 )
 from demo.state import ensure_state, get_view, set_view
 from demo.theme import badge, inject_theme
-from demo.views import forecast, live, overview, results
+from demo.views import forecast, live, method, overview, results
 
 PAGE_TITLE = "Adaptive Signal Lab"
 PAGE_ICON = "🚦"
@@ -66,6 +67,12 @@ HEADERS = {
         "Predictor quality on the frozen SL test split is a separate question, "
         "answered in Forecast.",
     ),
+    "method": (
+        "Reference",
+        "States, features and notation",
+        "What S0, S1, S0P and S1P mean, what the F0–F4 feature sets add, and how "
+        "the four supervised predictions become the hybrid controller's input.",
+    ),
 }
 
 
@@ -81,14 +88,32 @@ def _fallback_nav(view: str) -> None:
             "3D signal unavailable — navigate with these links:</div>",
             unsafe_allow_html=True,
         )
-        cols = st.columns(len(VIEWS))
-        for col, key in zip(cols, VIEWS):
+        cols = st.columns(len(PRIMARY_VIEWS))
+        for col, key in zip(cols, PRIMARY_VIEWS):
             with col:
                 label = VIEW_LABELS[key] + (" •" if key == view else "")
                 if st.button(label, key=f"fallback_nav_{key}", width="stretch"):
                     if key != view:
                         set_view(key)
                         st.rerun()
+
+
+def _secondary_nav(view: str) -> None:
+    """Text-scale reference navigation, separate from the 3D signal.
+
+    The signal has exactly three lenses; the Method page is reference material,
+    not a fourth demo step, so it lives here instead of becoming a fourth lens.
+    """
+    with st.container(key="secondary_nav"):
+        if view == "method":
+            label = "← Back to demo"
+            target = "overview"
+        else:
+            label = "Method & notation →"
+            target = "method"
+        if st.button(label, key="secondary_nav_method"):
+            set_view(target)
+            st.rerun()
 
 
 def _signal(view: str) -> None:
@@ -157,6 +182,7 @@ def main() -> None:
         _signal(view)
     else:
         _fallback_nav(view)
+    _secondary_nav(view)
 
     st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
 
@@ -176,6 +202,8 @@ def main() -> None:
         forecast.render()
     elif view == "results":
         results.render()
+    elif view == "method":
+        method.render()
 
     _footer()
 

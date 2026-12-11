@@ -284,65 +284,139 @@ def _paired_selector(paired: pd.DataFrame) -> None:
         )
 
 
+RL_SHORTLIST = ("dqn_s0", "s0p_dqn", "double_dqn_s0", "dqn_s1", "hybrid_s2")
+RL_SHORTLIST_ROLE = {
+    "dqn_s0": "Selected · RL-only",
+    "s0p_dqn": "Selected · hybrid",
+    "double_dqn_s0": "Validation-only",
+    "dqn_s1": "Validation-only",
+    "hybrid_s2": "Previous hybrid",
+}
+
+
+def _rl_shortlist_table(selection: pd.DataFrame) -> str:
+    """Five decision-relevant rows; the full grid stays behind one expander."""
+    metrics = [
+        ("mean_queue_total", "Queue", 3, "lower"),
+        ("mean_waiting_total", "Waiting (s)", 1, "lower"),
+        ("mean_travel_time_s", "Travel (s)", 1, "lower"),
+        ("throughput_veh_per_h", "Throughput (veh/h)", 0, "higher"),
+    ]
+    best: dict[str, float] = {}
+    for key, _, _, direction in metrics:
+        values = [float(selection.loc[c, key]) for c in RL_ORDER if c in selection.index]
+        best[key] = min(values) if direction == "lower" else max(values)
+
+    rows = []
+    marks: dict[tuple[int, int], str] = {}
+    classes: dict[tuple[int, int], str] = {}
+    for controller in RL_SHORTLIST:
+        if controller not in selection.index:
+            continue
+        r = len(rows)
+        record = selection.loc[controller]
+        cells = [RL_LABELS[controller]]
+        for c, (key, _, digits, _direction) in enumerate(metrics, start=1):
+            value = float(record[key])
+            cells.append(f"{value:,.{digits}f}")
+            if value == best[key]:
+                marks[(r, c)] = BEST_MARK
+                classes[(r, c)] = "best"
+        cells.append(RL_SHORTLIST_ROLE[controller])
+        rows.append(cells)
+        if controller in {"dqn_s0", "s0p_dqn"}:
+            classes[(r, len(metrics) + 1)] = "status-selected"
+        elif controller == "hybrid_s2":
+            classes[(r, len(metrics) + 1)] = "status-muted"
+
+    return html_table(
+        ["Controller"] + [label for _, label, _, _ in metrics] + ["Status"],
+        rows,
+        numeric_from=1,
+        text_columns=(len(metrics) + 1,),
+        marks=marks,
+        classes=classes,
+    )
+
+
+def _rl_full_table(selection: pd.DataFrame) -> str:
+    """The full validation grid, including reward and role text."""
+    metrics = [
+        ("mean_queue_total", "Queue", 3, "lower"),
+        ("mean_waiting_total", "Waiting (s)", 1, "lower"),
+        ("mean_travel_time_s", "Travel (s)", 1, "lower"),
+        ("throughput_veh_per_h", "Throughput (veh/h)", 0, "higher"),
+        ("total_reward", "Reward", 1, "higher"),
+    ]
+    best: dict[str, float] = {}
+    for key, _, _, direction in metrics:
+        values = [float(selection.loc[c, key]) for c in RL_ORDER if c in selection.index]
+        best[key] = min(values) if direction == "lower" else max(values)
+
+    rows = []
+    marks: dict[tuple[int, int], str] = {}
+    classes: dict[tuple[int, int], str] = {}
+    for controller in RL_ORDER:
+        if controller not in selection.index:
+            continue
+        r = len(rows)
+        record = selection.loc[controller]
+        cells = [RL_LABELS[controller]]
+        for c, (key, _, digits, _direction) in enumerate(metrics, start=1):
+            value = float(record[key])
+            cells.append(f"{value:,.{digits}f}")
+            if value == best[key]:
+                marks[(r, c)] = BEST_MARK
+                classes[(r, c)] = "best"
+        cells.append(RL_ROLE[controller])
+        rows.append(cells)
+        if controller in {"dqn_s0", "s0p_dqn"}:
+            classes[(r, len(metrics) + 1)] = "status-selected"
+        elif controller == "hybrid_s2":
+            classes[(r, len(metrics) + 1)] = "status-muted"
+
+    return html_table(
+        ["Controller"] + [label for _, label, _, _ in metrics] + ["Role"],
+        rows,
+        numeric_from=1,
+        text_columns=(len(metrics) + 1,),
+        marks=marks,
+        classes=classes,
+        scroll=True,
+    )
+
+
 def _rl_selection_section() -> None:
-    with st.expander("RL model selection — validation comparison (not held-out)"):
-        st.markdown(
-            "Before the held-out run, the RL family was chosen on a fixed "
-            "**validation** grid: 5 scenarios × seeds 42–45 (20 cells). Each "
-            "learned configuration is averaged over three training seeds; "
-            "fixed-time and longest-queue-first have one 20-cell evaluation. "
-            "These are development numbers, **not** the official held-out results "
-            "above; see the [official held-out table](#official-results). "
-            "S0 DQN RL-only was selected, and the S0P DQN hybrid "
-            "is the final hybrid. The legacy S1P "
-            "(formerly S2) hybrid is kept as previous-hybrid evidence; the "
-            "Double DQN rows are validation-only comparisons and were not "
-            "substituted for either selected controller."
-        )
-        selection = load_rl_selection().set_index("controller")
-        metrics = [
-            ("mean_queue_total", "Queue", 3, "lower"),
-            ("mean_waiting_total", "Waiting (s)", 1, "lower"),
-            ("mean_travel_time_s", "Travel (s)", 1, "lower"),
-            ("throughput_veh_per_h", "Throughput (veh/h)", 0, "higher"),
-            ("total_reward", "Reward", 1, "higher"),
-        ]
-        best: dict[str, float] = {}
-        for key, _, _, direction in metrics:
-            values = [float(selection.loc[c, key]) for c in RL_ORDER if c in selection.index]
-            best[key] = min(values) if direction == "lower" else max(values)
-        rows = []
-        marks: dict[tuple[int, int], str] = {}
-        classes: dict[tuple[int, int], str] = {}
-        for r, controller in enumerate(RL_ORDER):
-            if controller not in selection.index:
-                continue
-            record = selection.loc[controller]
-            cells = [RL_LABELS[controller]]
-            for c, (key, _, digits, _direction) in enumerate(metrics, start=1):
-                value = float(record[key])
-                cells.append(f"{value:,.{digits}f}")
-                if value == best[key]:
-                    marks[(r, c)] = BEST_MARK
-                    classes[(r, c)] = "best"
-            cells.append(RL_ROLE[controller])
-            rows.append(cells)
-            if controller in {"dqn_s0", "s0p_dqn"}:
-                classes[(r, len(metrics) + 1)] = "status-selected"
-            elif controller == "hybrid_s2":
-                classes[(r, len(metrics) + 1)] = "status-muted"
-        st.markdown(
-            html_table(
-                ["Controller"] + [label for _, label, _, _ in metrics] + ["Role"],
-                rows,
-                numeric_from=1,
-                text_columns=(len(metrics) + 1,),
-                marks=marks,
-                classes=classes,
-                scroll=True,
-            ),
-            unsafe_allow_html=True,
-        )
+    st.markdown("### RL model selection")
+    st.markdown(
+        "Before the held-out run, the RL family was chosen on a fixed "
+        "**validation** grid: 5 scenarios × seeds 42–45 (20 cells). Each "
+        "learned configuration is averaged over three training seeds; "
+        "fixed-time and longest-queue-first have one 20-cell evaluation. "
+        "These are development numbers, **not** the official held-out results; "
+        "see the **Held-out results** tab. "
+        "S0 DQN RL-only was selected, and the S0P DQN hybrid "
+        "is the final hybrid. The legacy S1P "
+        "(formerly S2) hybrid is kept as previous-hybrid evidence; the "
+        "Double DQN rows are validation-only comparisons and were not "
+        "substituted for either selected controller."
+    )
+    selection = load_rl_selection().set_index("controller")
+
+    st.markdown(_rl_shortlist_table(selection), unsafe_allow_html=True)
+    st.caption(
+        "Shortlist: the two selected controllers plus the closest challengers. "
+        "★ marks the best validation mean per metric. Reward is omitted here "
+        "because reward scales are not comparable across controller families; "
+        "the full table keeps it for audit."
+    )
+    st.caption(
+        "S0 = current state · S0P = S0 + four forecasts · S1P = legacy S1 + "
+        "forecasts. See **Method & notation** for the full definitions."
+    )
+
+    with st.expander("All 12 validation runs"):
+        st.markdown(_rl_full_table(selection), unsafe_allow_html=True)
         st.caption(
             "★ marks the best validation mean per metric (lower is better for "
             "queue, waiting and travel; higher is better for throughput and "
@@ -351,6 +425,7 @@ def _rl_selection_section() -> None:
             "nothing is retrained here."
         )
 
+    with st.expander("Why DQN S0 and S0P were selected"):
         hybrid_copy = (
             "**Why the final hybrid uses S0P** (measured validation "
             "means over the same 20 cells): the S0P input records queue "
@@ -469,145 +544,164 @@ def render() -> None:
 
     summary = load_summary()
     paired = load_paired()
-    st.markdown(
-        f"{badge('official held-out', 'replay')} "
-        '<span class="small">5 scenarios × 4 reserved seeds = 20 cells per controller. '
-        "Seeds 7000–7003 were evaluated once; they are not demo seeds. The earlier "
-        "6000–6003 S1P/S2 snapshot is archived pre-redesign evidence only.</span>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="note"><strong>Results vs Forecast:</strong> this page shows '
-        "controller outcomes on the reserved held-out seeds (7000–7003). The "
-        "Forecast page shows the quality of the SL predictor on its frozen test "
-        "split (seeds 42–45) — a different evaluation of a different artifact. "
-        "The two are never pooled.</div>",
-        unsafe_allow_html=True,
+    held_tab, pairs_tab, validation_tab, downloads_tab = st.tabs(
+        [
+            "Held-out results",
+            "Paired comparisons",
+            "Validation & selection",
+            "Downloads",
+        ]
     )
 
-    st.markdown('<div id="official-results"></div>', unsafe_allow_html=True)
-    st.markdown("### Mean ± standard deviation")
-    st.markdown(_summary_table(summary), unsafe_allow_html=True)
-    st.caption(
-        "★ marks the best value per metric: lower is better for travel time, "
-        "queue and waiting; higher is better for throughput. "
-        "The S0P DQN hybrid is numerically best on queue, waiting and travel; the S0 DQN RL-only "
-        "controller is best on throughput. Travel time is measured for completed "
-        "vehicles; queue and waiting are summed over the four approaches at each "
-        "decision step."
-    )
-
-    st.markdown("### Compare one metric")
-    choice = st.segmented_control(
-        "Metric",
-        options=list(METRIC_CHOICES),
-        default="Travel time",
-        key="results_metric",
-    )
-    metric = METRIC_CHOICES.get(choice or "Travel time", "mean_travel_time_s")
-    st.plotly_chart(
-        _bar_figure(summary, metric),
-        width="stretch",
-        config={"displayModeBar": False},
-    )
-    st.caption(
-        "Bars show the mean; error bars show ±1 standard deviation across the 20 "
-        "held-out cells. The dotted line is the fixed-time mean."
-    )
-
-    _paired_selector(paired)
-
-    adaptive = ("actuated", "rl_only", "hybrid")
-    metric_ps = []
-    for controller in adaptive:
-        for metric_name in ("mean_queue_total", "mean_waiting_total", "mean_travel_time_s"):
-            row = paired_row(controller, "fixed", metric_name)
-            if row is not None:
-                metric_ps.append(float(row["wilcoxon_p"]))
-    if metric_ps:
-        worst = max(metric_ps)
+    with held_tab:
         st.markdown(
-            '<div class="note">'
-            "All three adaptive controllers beat fixed time on queue, waiting and "
-            f"travel time across the 20 held-out cells (largest paired Wilcoxon "
-            f"p = {fmt_p(worst)}). The interesting question is therefore not "
-            "adaptive versus fixed; it is whether the hybrid improves on RL-only."
-            "</div>",
+            f"{badge('official held-out', 'replay')} "
+            '<span class="small">5 scenarios × 4 reserved seeds = 20 cells per controller. '
+            "Seeds 7000–7003 were evaluated once; they are not demo seeds. The earlier "
+            "6000–6003 S1P/S2 snapshot is archived pre-redesign evidence only.</span>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="note"><strong>Results vs Forecast:</strong> this page shows '
+            "controller outcomes on the reserved held-out seeds (7000–7003). The "
+            "Forecast page shows the quality of the SL predictor on its frozen test "
+            "split (seeds 42–45) — a different evaluation of a different artifact. "
+            "The two are never pooled.</div>",
             unsafe_allow_html=True,
         )
 
-    st.markdown("### Hybrid vs RL-only")
-    travel = paired_row("hybrid", "rl_only", "mean_travel_time_s")
-    queue = paired_row("hybrid", "rl_only", "mean_queue_total")
-    waiting = paired_row("hybrid", "rl_only", "mean_waiting_total")
-    throughput = paired_row("hybrid", "rl_only", "throughput_veh_per_h")
-    reward = paired_row("hybrid", "rl_only", "total_reward")
-    threshold = 0.05 / comparison_count()
-    if (
-        travel is not None
-        and queue is not None
-        and waiting is not None
-        and throughput is not None
-        and reward is not None
-    ):
+        st.markdown("### Mean ± standard deviation")
+        st.markdown(_summary_table(summary), unsafe_allow_html=True)
+        st.caption(
+            "★ marks the best value per metric: lower is better for travel time, "
+            "queue and waiting; higher is better for throughput. "
+            "The S0P DQN hybrid is numerically best on queue, waiting and travel; the S0 DQN RL-only "
+            "controller is best on throughput. Travel time is measured for completed "
+            "vehicles; queue and waiting are summed over the four approaches at each "
+            "decision step."
+        )
+
+        st.markdown("### Compare one metric")
+        choice = st.segmented_control(
+            "Metric",
+            options=list(METRIC_CHOICES),
+            default="Travel time",
+            key="results_metric",
+        )
+        metric = METRIC_CHOICES.get(choice or "Travel time", "mean_travel_time_s")
+        st.plotly_chart(
+            _bar_figure(summary, metric),
+            width="stretch",
+            config={"displayModeBar": False},
+        )
+        st.caption(
+            "Bars show the mean; error bars show ±1 standard deviation across the 20 "
+            "held-out cells. The dotted line is the fixed-time mean."
+        )
+
+        adaptive = ("actuated", "rl_only", "hybrid")
+        metric_ps = []
+        for controller in adaptive:
+            for metric_name in (
+                "mean_queue_total",
+                "mean_waiting_total",
+                "mean_travel_time_s",
+            ):
+                row = paired_row(controller, "fixed", metric_name)
+                if row is not None:
+                    metric_ps.append(float(row["wilcoxon_p"]))
+        if metric_ps:
+            worst = max(metric_ps)
+            st.markdown(
+                '<div class="note">'
+                "All three adaptive controllers beat fixed time on queue, waiting and "
+                f"travel time across the 20 held-out cells (largest paired Wilcoxon "
+                f"p = {fmt_p(worst)}). The interesting question is therefore not "
+                "adaptive versus fixed; it is whether the hybrid improves on RL-only."
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("### Hybrid vs RL-only")
+        travel = paired_row("hybrid", "rl_only", "mean_travel_time_s")
+        queue = paired_row("hybrid", "rl_only", "mean_queue_total")
+        waiting = paired_row("hybrid", "rl_only", "mean_waiting_total")
+        throughput = paired_row("hybrid", "rl_only", "throughput_veh_per_h")
+        reward = paired_row("hybrid", "rl_only", "total_reward")
+        threshold = 0.05 / comparison_count()
+        if (
+            travel is not None
+            and queue is not None
+            and waiting is not None
+            and throughput is not None
+            and reward is not None
+        ):
+            st.markdown(
+                '<div class="note">'
+                "<strong>The hybrid is numerically ahead, not a robust win.</strong><br>"
+                f"Queue: {float(queue['mean_diff']):+.3f} vehicles "
+                f"(95% CI {float(queue['ci_low']):+.3f} to {float(queue['ci_high']):+.3f}), "
+                f"p = {fmt_p(float(queue['wilcoxon_p']))}, "
+                f"{int(queue['a_better_cells'])}/{int(queue['n_cells'])} cells. "
+                f"Waiting: {float(waiting['mean_diff']):+.3f} s "
+                f"(95% CI {float(waiting['ci_low']):+.3f} to {float(waiting['ci_high']):+.3f}), "
+                f"p = {fmt_p(float(waiting['wilcoxon_p']))}, "
+                f"{int(waiting['a_better_cells'])}/{int(waiting['n_cells'])} cells. "
+                f"Travel: {float(travel['mean_diff']):+.3f} s "
+                f"(95% CI {float(travel['ci_low']):+.3f} to {float(travel['ci_high']):+.3f}), "
+                f"p = {fmt_p(float(travel['wilcoxon_p']))}, "
+                f"{int(travel['a_better_cells'])}/{int(travel['n_cells'])} cells. "
+                f"Throughput: {float(throughput['mean_diff']):+.3f} veh/h "
+                f"(95% CI {float(throughput['ci_low']):+.3f} to {float(throughput['ci_high']):+.3f}), "
+                f"p = {fmt_p(float(throughput['wilcoxon_p']))}. "
+                f"Reward: {float(reward['mean_diff']):+.3f} "
+                f"(95% CI {float(reward['ci_low']):+.3f} to {float(reward['ci_high']):+.3f}), "
+                f"p = {fmt_p(float(reward['wilcoxon_p']))}.<br><br>"
+                f"With six controller pairs, the Bonferroni threshold is "
+                f"0.05 / 6 = {threshold:.4f}. None of the hybrid-vs-RL-only "
+                "comparisons survives that correction, so the gain is nominal: the "
+                "hybrid is not robustly separated from RL-only, not a demonstrated win."
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+    with pairs_tab:
+        _paired_selector(paired)
+
+    with validation_tab:
+        _rl_selection_section()
+        st.markdown("### Why the hybrid changed")
         st.markdown(
-            '<div class="note">'
-            "<strong>The hybrid is numerically ahead, not a robust win.</strong><br>"
-            f"Queue: {float(queue['mean_diff']):+.3f} vehicles "
-            f"(95% CI {float(queue['ci_low']):+.3f} to {float(queue['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(queue['wilcoxon_p']))}, "
-            f"{int(queue['a_better_cells'])}/{int(queue['n_cells'])} cells. "
-            f"Waiting: {float(waiting['mean_diff']):+.3f} s "
-            f"(95% CI {float(waiting['ci_low']):+.3f} to {float(waiting['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(waiting['wilcoxon_p']))}, "
-            f"{int(waiting['a_better_cells'])}/{int(waiting['n_cells'])} cells. "
-            f"Travel: {float(travel['mean_diff']):+.3f} s "
-            f"(95% CI {float(travel['ci_low']):+.3f} to {float(travel['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(travel['wilcoxon_p']))}, "
-            f"{int(travel['a_better_cells'])}/{int(travel['n_cells'])} cells. "
-            f"Throughput: {float(throughput['mean_diff']):+.3f} veh/h "
-            f"(95% CI {float(throughput['ci_low']):+.3f} to {float(throughput['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(throughput['wilcoxon_p']))}. "
-            f"Reward: {float(reward['mean_diff']):+.3f} "
-            f"(95% CI {float(reward['ci_low']):+.3f} to {float(reward['ci_high']):+.3f}), "
-            f"p = {fmt_p(float(reward['wilcoxon_p']))}.<br><br>"
-            f"With six controller pairs, the Bonferroni threshold is "
-            f"0.05 / 6 = {threshold:.4f}. None of the hybrid-vs-RL-only "
-            "comparisons survives that correction, so the gain is nominal: the "
-            "hybrid is not robustly separated from RL-only, not a demonstrated win."
-            "</div>",
+            '<div class="note">The earlier S1P (formerly S2) hybrid, evaluated on the '
+            "archived 6000–6003 run, recorded queue 17.388, waiting 360.124 s and "
+            "travel 120.546 s. The final hybrid uses S0 plus the four forecasts "
+            "and records queue 15.218, waiting 320.238 s and travel 114.626 s on the "
+            "new 7000–7003 held-out run. The old snapshot is kept under "
+            "<code>results/before_state_redesign/</code> as pre-redesign evidence only "
+            "and is not part of the official table.</div>",
             unsafe_allow_html=True,
         )
 
-    st.markdown("### Why the hybrid changed")
-    st.markdown(
-        '<div class="note">The earlier S1P (formerly S2) hybrid, evaluated on the '
-        "archived 6000–6003 run, recorded queue 17.388, waiting 360.124 s and "
-        "travel 120.546 s. The final hybrid uses S0 plus the four forecasts "
-        "and records queue 15.218, waiting 320.238 s and travel 114.626 s on the "
-        "new 7000–7003 held-out run. The old snapshot is kept under "
-        "<code>results/before_state_redesign/</code> as pre-redesign evidence only "
-        "and is not part of the official table.</div>",
-        unsafe_allow_html=True,
-    )
-
-    _rl_selection_section()
-
-    st.markdown("### Download the frozen tables")
-    left, right = st.columns(2)
-    with left:
-        st.download_button(
-            "Download final_summary.csv",
-            data=SUMMARY_PATH.read_bytes(),
-            file_name="final_summary.csv",
-            mime="text/csv",
-            width="stretch",
+    with downloads_tab:
+        st.markdown("### Download the frozen tables")
+        st.caption(
+            "These are the exact snapshots rendered above. The CSV files are the "
+            "audit trail; the page does not recompute them."
         )
-    with right:
-        st.download_button(
-            "Download final_paired.csv",
-            data=PAIRED_PATH.read_bytes(),
-            file_name="final_paired.csv",
-            mime="text/csv",
-            width="stretch",
-        )
+        left, right = st.columns(2)
+        with left:
+            st.download_button(
+                "Download final_summary.csv",
+                data=SUMMARY_PATH.read_bytes(),
+                file_name="final_summary.csv",
+                mime="text/csv",
+                width="stretch",
+            )
+        with right:
+            st.download_button(
+                "Download final_paired.csv",
+                data=PAIRED_PATH.read_bytes(),
+                file_name="final_paired.csv",
+                mime="text/csv",
+                width="stretch",
+            )

@@ -225,8 +225,55 @@ def _sample_picker(sample: pd.DataFrame) -> pd.Series | None:
     return match.iloc[0] if len(match) else filtered.iloc[0]
 
 
-def _sl_selection_table() -> None:
-    selection = load_sl_selection()
+SL_SHORTLIST = (
+    ("xgboost", "tuned"),
+    ("blend_hgb_xgb_weighted", "weighted (0.3 HGB / 0.7 XGB)"),
+    ("hist_gradient_boosting", "tuned"),
+    ("xgboost", "untuned"),
+)
+
+
+def _sl_row_label(record: pd.Series) -> str:
+    label = SL_MODEL_LABELS.get(str(record["model"]), str(record["model"]))
+    return f'{label} · {record["variant"]}'
+
+
+def _sl_shortlist_table(selection: pd.DataFrame) -> str:
+    rows = []
+    classes: dict[tuple[int, int], str] = {}
+    for model, variant in SL_SHORTLIST:
+        match = selection.loc[
+            (selection["model"].astype(str) == model)
+            & (selection["variant"].astype(str) == variant)
+        ]
+        if match.empty:
+            continue
+        record = match.iloc[0]
+        r = len(rows)
+        status = str(record["status"])
+        rows.append(
+            [
+                _sl_row_label(record),
+                f'{float(record["val_mae"]):.4f}',
+                f'{float(record["val_rmse"]):.4f}',
+                f'{float(record["val_r2"]):.4f}',
+                SL_STATUS_LABELS.get(status, status),
+            ]
+        )
+        if status == "selected":
+            classes[(r, 4)] = "status-selected"
+        elif status != "validation_only":
+            classes[(r, 4)] = "status-muted"
+    return html_table(
+        ["Model (F4 features)", "Val MAE", "Val RMSE", "Val R²", "Status"],
+        rows,
+        numeric_from=1,
+        text_columns=(4,),
+        classes=classes,
+    )
+
+
+def _sl_full_table(selection: pd.DataFrame) -> str:
     selection = selection.sort_values(
         by=["status", "val_mae"],
         key=lambda column: column.map(lambda value: value != "selected")
@@ -236,12 +283,10 @@ def _sl_selection_table() -> None:
     rows = []
     classes: dict[tuple[int, int], str] = {}
     for index, (_, record) in enumerate(selection.iterrows()):
-        label = SL_MODEL_LABELS.get(str(record["model"]), str(record["model"]))
-        variant = str(record["variant"])
         status = str(record["status"])
         rows.append(
             [
-                f"{label} · {variant}",
+                _sl_row_label(record),
                 f'{float(record["val_mae"]):.4f}',
                 f'{float(record["val_rmse"]):.4f}',
                 f'{float(record["val_r2"]):.4f}',
@@ -252,17 +297,32 @@ def _sl_selection_table() -> None:
             classes[(index, 4)] = "status-selected"
         elif status != "validation_only":
             classes[(index, 4)] = "status-muted"
-    st.markdown(
-        html_table(
-            ["Model (F4 features)", "Val MAE", "Val RMSE", "Val R²", "Role"],
-            rows,
-            numeric_from=1,
-            text_columns=(4,),
-            classes=classes,
-            scroll=True,
-        ),
-        unsafe_allow_html=True,
+    return html_table(
+        ["Model (F4 features)", "Val MAE", "Val RMSE", "Val R²", "Role"],
+        rows,
+        numeric_from=1,
+        text_columns=(4,),
+        classes=classes,
+        scroll=True,
     )
+
+
+def _sl_selection_section() -> None:
+    selection = load_sl_selection()
+    st.markdown("### SL model selection")
+    st.markdown(
+        "Every SL candidate was compared on the **validation** split. "
+        "XGBoost/F4 (tuned) was selected; the other rows are validation-only "
+        "evidence, not finalists, including the additional KNN and MLP "
+        "comparisons that did not displace it. Only the selected model was "
+        "then scored once on the test split shown above."
+    )
+    st.markdown(_sl_shortlist_table(selection), unsafe_allow_html=True)
+    st.caption(
+        "Shortlist: the selected model plus the closest alternatives. F4 = the "
+        "full 41-feature set; see **Method & notation** for the F0–F4 definitions."
+    )
+
     weighted = selection.loc[selection["model"] == "blend_hgb_xgb_weighted"]
     if len(weighted):
         record = weighted.iloc[0]
@@ -274,13 +334,16 @@ def _sl_selection_table() -> None:
             f'{float(record["paired_ci_high"]):+.4f}), so the simpler single model '
             "was kept."
         )
-    st.caption(
-        "Validation split only (9,600 rows, seeds 42–45). Frozen from "
-        "`results/sl/metrics/F4/summary.csv`, the additional KNN/MLP validation "
-        "summary and the blend bootstrap via `python -m demo.build_assets`; nothing "
-        "is refit here. KNN and MLP were additional validation comparisons and did "
-        "not displace the selected XGBoost/F4 model."
-    )
+
+    with st.expander("All 12 SL candidates"):
+        st.markdown(_sl_full_table(selection), unsafe_allow_html=True)
+        st.caption(
+            "Validation split only (9,600 rows, seeds 42–45). Frozen from "
+            "`results/sl/metrics/F4/summary.csv`, the additional KNN/MLP validation "
+            "summary and the blend bootstrap via `python -m demo.build_assets`; "
+            "nothing is refit here. KNN and MLP were additional validation "
+            "comparisons and did not displace the selected XGBoost/F4 model."
+        )
 
 
 def render() -> None:
@@ -296,145 +359,144 @@ def render() -> None:
     metrics = load_forecast_metrics()
     feature_columns = [column for column in sample.columns if column not in META_COLUMNS]
 
-    st.markdown(
-        f"{badge('frozen test split', 'replay')} "
-        '<span class="small">XGBoost / F4, 41 features, 300 s horizon at 5 s '
-        "sampling. Predictions were generated once from the frozen model; this "
-        "page does no fitting.</span>",
-        unsafe_allow_html=True,
+    diagnostic_tab, features_tab, models_tab = st.tabs(
+        ["Diagnostic", "Feature row", "Model selection"]
     )
 
-    st.markdown(
-        '<div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
-        '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
-        "<strong>What this is</strong></div>"
-        '<div class="small">The selected XGBoost/F4 predictor’s diagnostic on the '
-        "frozen SL test split: 4,800 rows (seeds 42–45, t = 3005–3300 s), scored "
-        "once after model selection. It answers one question: how good is the "
-        "demand forecast that feeds the hybrid controller?</div></div>"
-        '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
-        "<strong>What this is not</strong></div>"
-        '<div class="small">Not a comparison of all SL candidates — only the '
-        "selected model was ever scored on the test split; the other candidates’ "
-        "validation numbers are in the collapsible table below. And not a "
-        "controller evaluation: no signal acts on these predictions here. "
-        "Controller outcomes on the reserved held-out seeds (7000–7003) are in "
-        "Results.</div></div>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="note"><strong>Why only the selected model is on this path:</strong> '
-        "model selection was frozen on validation before the single test "
-        "evaluation. Scoring the other candidates on the test split would leak "
-        "test data into selection, so their test numbers do not exist and are "
-        "not shown. Forecast judges the predictor; Results judges the "
-        "controllers — two different evaluations, never pooled.</div>",
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("### Pick a held-out sample")
-    st.caption(
-        "Filter the 120-row feature sample by scenario, seed and approach, then "
-        "choose the exact row. The scatter and histogram below always show the "
-        "full 4,800-row test split."
-    )
-    selected = _sample_picker(sample)
-
-    metric_cols = st.columns(4)
-    if selected is not None:
-        actual = float(selected["actual"])
-        predicted = float(selected["prediction"])
-        error = predicted - actual
-        metric_cols[0].metric("Actual count", f"{actual:.0f} veh")
-        metric_cols[1].metric("Predicted count", f"{predicted:.1f} veh")
-        metric_cols[2].metric("Signed error", f"{error:+.1f} veh")
-        metric_cols[3].metric(
-            "Abs error",
-            f"{abs(error):.1f} veh",
-            help="The selected row's absolute error; the model card shows the full-split MAE.",
+    with diagnostic_tab:
+        st.markdown(
+            f"{badge('frozen test split', 'replay')} "
+            '<span class="small">XGBoost / F4, 41 features, 300 s horizon at 5 s '
+            "sampling. Predictions were generated once from the frozen model; this "
+            "page does no fitting.</span>",
+            unsafe_allow_html=True,
         )
-    else:
-        for col, label in zip(
-            metric_cols, ["Actual count", "Predicted count", "Signed error", "Abs error"]
-        ):
-            col.metric(label, "—")
 
-    left, right = st.columns([1.15, 1])
-    with left:
-        st.markdown("### Predicted versus actual")
+        st.markdown(
+            '<div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
+            '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
+            "<strong>What this is</strong></div>"
+            '<div class="small">The selected XGBoost/F4 predictor’s diagnostic on the '
+            "frozen SL test split: 4,800 rows (seeds 42–45, t = 3005–3300 s), scored "
+            "once after model selection. It answers one question: how good is the "
+            "demand forecast that feeds the hybrid controller?</div></div>"
+            '<div class="kpi"><div class="kpi-label" style="margin-top:0;">'
+            "<strong>What this is not</strong></div>"
+            '<div class="small">Not a comparison of all SL candidates — only the '
+            "selected model was ever scored on the test split; the other candidates’ "
+            "validation numbers are in the Model selection tab. And not a "
+            "controller evaluation: no signal acts on these predictions here. "
+            "Controller outcomes on the reserved held-out seeds (7000–7003) are in "
+            "Results.</div></div>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="note"><strong>Why only the selected model is on this path:</strong> '
+            "model selection was frozen on validation before the single test "
+            "evaluation. Scoring the other candidates on the test split would leak "
+            "test data into selection, so their test numbers do not exist and are "
+            "not shown. Forecast judges the predictor; Results judges the "
+            "controllers — two different evaluations, never pooled.</div>",
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("### Pick a held-out sample")
+        st.caption(
+            "Filter the 120-row feature sample by scenario, seed and approach, then "
+            "choose the exact row. The scatter and histogram below always show the "
+            "full 4,800-row test split."
+        )
+        selected = _sample_picker(sample)
+
+        metric_cols = st.columns(4)
+        if selected is not None:
+            actual = float(selected["actual"])
+            predicted = float(selected["prediction"])
+            error = predicted - actual
+            metric_cols[0].metric("Actual count", f"{actual:.0f} veh")
+            metric_cols[1].metric("Predicted count", f"{predicted:.1f} veh")
+            metric_cols[2].metric("Signed error", f"{error:+.1f} veh")
+            metric_cols[3].metric(
+                "Abs error",
+                f"{abs(error):.1f} veh",
+                help="The selected row's absolute error; the model card shows the full-split MAE.",
+            )
+        else:
+            for col, label in zip(
+                metric_cols,
+                ["Actual count", "Predicted count", "Signed error", "Abs error"],
+            ):
+                col.metric(label, "—")
+
+        left, right = st.columns([1.15, 1])
+        with left:
+            st.markdown("### Predicted versus actual")
+            st.plotly_chart(
+                _scatter(predictions, selected),
+                width="stretch",
+                config={"displayModeBar": False},
+            )
+        with right:
+            st.markdown("### Full-test model card")
+            if metrics:
+                st.markdown(
+                    '<div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
+                    f'<div class="kpi"><div class="kpi-value">{metrics.get("mae", 0):.2f}</div>'
+                    '<div class="kpi-label">MAE (vehicles)</div></div>'
+                    f'<div class="kpi"><div class="kpi-value">{metrics.get("rmse", 0):.2f}</div>'
+                    '<div class="kpi-label">RMSE (vehicles)</div></div>'
+                    f'<div class="kpi"><div class="kpi-value">{metrics.get("r2", 0):.3f}</div>'
+                    '<div class="kpi-label">R² on the test split</div></div>'
+                    f'<div class="kpi"><div class="kpi-value">{int(metrics.get("n", 0)):,}</div>'
+                    '<div class="kpi-label">Test rows</div></div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.info("Model metrics are not available.")
+
+        st.markdown("### Error distribution")
         st.plotly_chart(
-            _scatter(predictions, selected),
+            _histogram(predictions),
             width="stretch",
             config={"displayModeBar": False},
         )
-    with right:
-        st.markdown("### Full-test model card")
-        if metrics:
-            st.markdown(
-                '<div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">'
-                f'<div class="kpi"><div class="kpi-value">{metrics.get("mae", 0):.2f}</div>'
-                '<div class="kpi-label">MAE (vehicles)</div></div>'
-                f'<div class="kpi"><div class="kpi-value">{metrics.get("rmse", 0):.2f}</div>'
-                '<div class="kpi-label">RMSE (vehicles)</div></div>'
-                f'<div class="kpi"><div class="kpi-value">{metrics.get("r2", 0):.3f}</div>'
-                '<div class="kpi-label">R² on the test split</div></div>'
-                f'<div class="kpi"><div class="kpi-value">{int(metrics.get("n", 0)):,}</div>'
-                '<div class="kpi-label">Test rows</div></div>'
-                "</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            st.info("Model metrics are not available.")
 
-    st.markdown("### Error distribution")
-    st.plotly_chart(
-        _histogram(predictions),
-        width="stretch",
-        config={"displayModeBar": False},
-    )
-
-    st.markdown("### The exact feature row")
-    st.caption(
-        "The hybrid controller builds this same F4 frame from a rolling 300 s "
-        "observation history, then asks the frozen predictor for four approach counts."
-    )
-    if selected is not None:
-        groups = _feature_groups(feature_columns)
-        tabs = st.tabs(list(groups))
-        for tab, (group, columns) in zip(tabs, groups.items()):
-            with tab:
-                rows = [
-                    [column, f"{float(selected[column]):.4f}", group]
-                    for column in columns
-                ]
-                st.markdown(
-                    html_table(
-                        ["Feature", "Value", "Group"],
-                        rows,
-                        numeric_from=1,
-                        text_columns=(2,),
-                        scroll=True,
-                    ),
-                    unsafe_allow_html=True,
-                )
-    else:
-        st.caption("Select a sample row to inspect its features.")
-
-    with st.expander("SL model selection — validation comparison (not held-out)"):
-        st.markdown(
-            "Every SL candidate was compared on the **validation** split. "
-            "XGBoost/F4 (tuned) was selected; the other rows are validation-only "
-            "evidence, not finalists, including the additional KNN and MLP "
-            "comparisons that did not displace it. Only the selected model was "
-            "then scored once on the test split shown above."
+    with features_tab:
+        st.markdown("### The exact feature row")
+        st.caption(
+            "The hybrid controller builds this same F4 frame from a rolling 300 s "
+            "observation history, then asks the frozen predictor for four approach counts."
         )
-        _sl_selection_table()
+        if selected is not None:
+            groups = _feature_groups(feature_columns)
+            group_tabs = st.tabs(list(groups))
+            for group_tab, (group, columns) in zip(group_tabs, groups.items()):
+                with group_tab:
+                    rows = [
+                        [column, f"{float(selected[column]):.4f}", group]
+                        for column in columns
+                    ]
+                    st.markdown(
+                        html_table(
+                            ["Feature", "Value", "Group"],
+                            rows,
+                            numeric_from=1,
+                            text_columns=(2,),
+                            scroll=True,
+                        ),
+                        unsafe_allow_html=True,
+                    )
+        else:
+            st.caption("Select a sample row to inspect its features.")
 
-    st.markdown(
-        '<div class="note"><strong>How the hybrid uses this:</strong> the four '
-        "predicted approach counts become the last four values of the S0P input. "
-        "RL-only uses S0 and never sees the forecast. If the forecast is noisy, "
-        "the hybrid inherits that noise at every decision.</div>",
-        unsafe_allow_html=True,
-    )
+    with models_tab:
+        _sl_selection_section()
+        st.markdown(
+            '<div class="note"><strong>How the hybrid uses this:</strong> the four '
+            "predicted approach counts become the last four values of the S0P input. "
+            "RL-only uses S0 and never sees the forecast. If the forecast is noisy, "
+            "the hybrid inherits that noise at every decision.</div>",
+            unsafe_allow_html=True,
+        )

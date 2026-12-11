@@ -45,12 +45,17 @@ DEFAULT_SEED = 9001
 DEFAULT_SCENARIO = "medium"
 DEFAULT_DURATION = 300
 
-VIEWS = ("overview", "live", "forecast", "results")
+# The 3D signal owns the three demo destinations plus Home.  Method is a
+# reference page reached from the text link below the signal; it deliberately
+# does not take a lens of its own.
+PRIMARY_VIEWS = ("overview", "live", "forecast", "results")
+VIEWS = (*PRIMARY_VIEWS, "method")
 VIEW_LABELS = {
     "overview": "Overview",
     "live": "Live run",
     "forecast": "Forecast",
     "results": "Results",
+    "method": "Method",
 }
 VIEW_KEYS = {
     "overview": "0",
