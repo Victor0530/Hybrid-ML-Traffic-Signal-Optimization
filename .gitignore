@@ -3,8 +3,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Generated artifacts are tracked so the tutor can inspect the data and
-# results without rerunning the pipeline. Only oversized binaries are
+# Generated artifacts are tracked so data and results can be inspected
+# without rerunning the pipeline. Only oversized binaries are
 # excluded; they can be regenerated with the documented commands.
 models/sl/F4/random_forest/predictor.joblib
 
