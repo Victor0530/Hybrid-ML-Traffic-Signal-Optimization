@@ -10,7 +10,8 @@ The project has three underlying stages:
 1. **Data preparation** — route generation, the 20 SUMO runs, the fixed-time
    baseline, the supervised-learning dataset and the EDA.
 2. **Model training** — the selected supervised predictor, the selected DQN
-   policy and the selected hybrid policy. Training artifacts are gitignored.
+   policy and the selected hybrid policy. Selected training artifacts are
+   tracked in Git for inspection.
 3. **Final evaluation** — the once-only supervised test split and the four
    controllers on the reserved held-out seeds, followed by aggregation, figures
    and tests.
@@ -176,8 +177,8 @@ python -m experiments.prepare_data --skip-collection --skip-baseline --skip-test
 
 ## 3. Train the selected models
 
-All model artifacts are gitignored. The final evaluation configuration expects
-these exact paths:
+The selected model artifacts are tracked in Git, except the 141 MB Random
+Forest binary. The final evaluation configuration expects these exact paths:
 
 - `models/sl/F4/xgboost/predictor.joblib`
 - `models/rl/final_rl_only`

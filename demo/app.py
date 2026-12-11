@@ -30,7 +30,7 @@ from demo.config import (
 )
 from demo.state import ensure_state, get_view, set_view
 from demo.theme import badge, inject_theme
-from demo.views import forecast, live, method, overview, results
+from demo.views import data, forecast, live, method, overview, results
 
 PAGE_TITLE = "Adaptive Signal Lab"
 PAGE_ICON = "🚦"
@@ -73,6 +73,12 @@ HEADERS = {
         "What S0, S1, S0P and S1P mean, what the F0–F4 feature sets add, and how "
         "the four supervised predictions become the hybrid controller's input.",
     ),
+    "data": (
+        "Reference",
+        "Data and artifacts",
+        "The canonical 20-run dataset, its chronological split, the held-out "
+        "evaluation scope, and the saved files behind every number in the demo.",
+    ),
 }
 
 
@@ -99,21 +105,30 @@ def _fallback_nav(view: str) -> None:
 
 
 def _secondary_nav(view: str) -> None:
-    """Text-scale reference navigation, separate from the 3D signal.
+    """Road-sign strip for the reference pages, separate from the 3D signal.
 
-    The signal has exactly three lenses; the Method page is reference material,
-    not a fourth demo step, so it lives here instead of becoming a fourth lens.
+    The signal has exactly three lenses; Method and Data are reference material,
+    not further demo steps, so they live here instead of becoming lenses.
     """
+    items = (
+        ("overview", "Demo"),
+        ("method", "Method & notation"),
+        ("data", "Data & artifacts"),
+    )
     with st.container(key="secondary_nav"):
-        if view == "method":
-            label = "← Back to demo"
-            target = "overview"
-        else:
-            label = "Method & notation →"
-            target = "method"
-        if st.button(label, key="secondary_nav_method"):
-            set_view(target)
-            st.rerun()
+        cols = st.columns(len(items), gap="small")
+        for col, (key, label) in zip(cols, items):
+            with col:
+                active = key == view
+                if st.button(
+                    label,
+                    key=f"secondary_nav_{key}",
+                    type="primary" if active else "secondary",
+                    width="stretch",
+                ):
+                    if not active:
+                        set_view(key)
+                        st.rerun()
 
 
 def _signal(view: str) -> None:
@@ -204,6 +219,8 @@ def main() -> None:
         results.render()
     elif view == "method":
         method.render()
+    elif view == "data":
+        data.render()
 
     _footer()
 

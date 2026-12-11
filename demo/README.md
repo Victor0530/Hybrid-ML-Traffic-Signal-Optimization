@@ -1,7 +1,7 @@
 # Adaptive Signal Lab
 
-The Streamlit demonstration app. It has five views: four demo destinations on
-the 3D signal, plus a Method reference page.
+The Streamlit demonstration app. It has six views: four demo destinations on
+the 3D signal, plus Method and Data reference pages.
 
 - **Overview** — the project question and headline comparison.
 - **Live run** — run fixed, actuated, RL-only or hybrid on a fresh demo seed and
@@ -14,14 +14,16 @@ the 3D signal, plus a Method reference page.
   highlighting. In-page tabs separate Held-out results, Paired comparisons,
   Validation & selection (shortlist plus the full RL grid) and Downloads.
 - **Method** — the S0/S1/S0P/S1P state definitions and the F0–F4 feature sets,
-  reached from the small "Method & notation" link below the signal.
+  reached from the road-sign strip below the signal.
+- **Data** — the canonical 20-run dataset, its chronological split, the
+  held-out evaluation scope and the saved artifacts behind the results.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
 Forecast, red → Results, pole → Overview. It is centred under the title at the
 same height on every view. Keyboard shortcuts `1` / `2` / `3` / `0` mirror the
 lenses and pole. If the component cannot load, small text links appear in its
-place. The Method page is reference material, not a fourth lens, so it does not
-add a permanent duplicate navigation bar.
+place. Method and Data sit on a small road-sign strip below the signal; they are
+reference material, not extra lenses.
 
 ## Run locally
 
@@ -50,8 +52,9 @@ demo/assets/
   checkpoints/      # selected RL-only, hybrid DQN and XGBoost artifacts (~1.9 MB)
 ```
 
-`models/`, `results/` and `data/` remain gitignored. `demo/assets/` is generated
-from the frozen final artifacts with:
+`models/`, `results/` and `data/` are tracked for inspection; the 141 MB Random
+Forest binary is the only excluded model. `demo/assets/` is generated from the
+frozen final artifacts with:
 
 ```powershell
 python -m demo.build_assets

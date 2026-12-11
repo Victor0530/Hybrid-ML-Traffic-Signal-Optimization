@@ -196,7 +196,7 @@ code, .mono, [data-testid="stMetricValue"] {{
 
 /* Reference navigation lives below the signal, not in it. */
 .st-key-secondary_nav {{
-  max-width: 660px;
+  max-width: 780px;
   margin: 0.55rem auto 0 auto;
   text-align: center;
 }}
@@ -206,16 +206,28 @@ code, .mono, [data-testid="stMetricValue"] {{
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  padding: 0.34rem 0.9rem;
+  letter-spacing: 0.1em;
+  padding: 0.34rem 0.7rem;
   text-transform: uppercase;
 }}
 
 .stApp .st-key-secondary_nav button:hover {{
   border-color: var(--accent);
   color: var(--accent);
+}}
+
+/* Active reference page: accent tint, not the filled primary button. */
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] {{
+  background: rgba(34, 211, 238, 0.10) !important;
+  border-color: rgba(34, 211, 238, 0.65) !important;
+}}
+
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] p,
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] span {{
+  color: var(--accent) !important;
+  -webkit-text-fill-color: var(--accent) !important;
 }}
 
 .kpi-grid {{

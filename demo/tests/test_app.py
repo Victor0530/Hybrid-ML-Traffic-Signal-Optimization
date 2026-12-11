@@ -1,4 +1,4 @@
-"""AppTest coverage for the demo shell and the four views.
+"""AppTest coverage for the demo shell and the demo/reference views.
 
 These tests never launch SUMO: the live worker is replaced with an inline fake
 runner, and replay pacing sleeps are patched out.
@@ -104,7 +104,9 @@ def test_stale_signal_value_does_not_override_navigation(monkeypatch):
 def test_overview_renders_three_equal_cards_with_ctas():
     app = _app("overview")
     labels = [
-        button.label for button in app.button if button.key != "secondary_nav_method"
+        button.label
+        for button in app.button
+        if not button.key.startswith("secondary_nav_")
     ]
     assert len(labels) == 3
     assert any("live" in label.lower() for label in labels)
@@ -394,15 +396,43 @@ def test_method_page_documents_states_and_features():
     assert "weak ablation justification" in text
 
 
-def test_method_link_toggles_between_demo_and_reference():
+def test_reference_strip_switches_between_demo_method_and_data():
     app = _app("overview")
     assert any("Method & notation" in button.label for button in app.button)
+    assert any("Data & artifacts" in button.label for button in app.button)
+
     app.button(key="secondary_nav_method").click().run()
     assert not app.exception
     assert app.session_state["demo_view"] == "method"
-    app.button(key="secondary_nav_method").click().run()
+
+    app.button(key="secondary_nav_data").click().run()
+    assert not app.exception
+    assert app.session_state["demo_view"] == "data"
+
+    app.button(key="secondary_nav_overview").click().run()
     assert not app.exception
     assert app.session_state["demo_view"] == "overview"
+
+
+# ---- Data & artifacts --------------------------------------------------------
+
+
+def test_data_page_documents_scope_splits_and_artifacts():
+    app = _app("data")
+    text = _markdown_text(app)
+    for token in (
+        "57,600",
+        "38,400",
+        "24,000",
+        "9,600",
+        "4,800",
+        "7000–7003",
+        "0.81%",
+        "data/processed/sl_dataset.csv",
+        "final_summary.csv",
+        "docs/reproduction.md",
+    ):
+        assert token in text
 
 
 def test_forecast_and_results_link_to_method():
