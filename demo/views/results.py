@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from demo.components.method_link import method_link
 from demo.config import (
     CONTROLLER_ORDER,
     CONTROLLERS,
@@ -412,8 +413,9 @@ def _rl_selection_section() -> None:
     )
     st.caption(
         "S0 = current state · S0P = S0 + four forecasts · S1P = legacy S1 + "
-        "forecasts. See **Method & notation** for the full definitions."
+        "forecasts."
     )
+    method_link("method_link_results", "What are S0 and S0P? →")
 
     with st.expander("All 12 validation runs"):
         st.markdown(_rl_full_table(selection), unsafe_allow_html=True)

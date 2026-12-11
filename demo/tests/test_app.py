@@ -405,6 +405,20 @@ def test_method_link_toggles_between_demo_and_reference():
     assert app.session_state["demo_view"] == "overview"
 
 
+def test_forecast_and_results_link_to_method():
+    forecast_app = _app("forecast")
+    assert any("F0–F4" in button.label for button in forecast_app.button)
+    forecast_app.button(key="method_link_forecast").click().run()
+    assert not forecast_app.exception
+    assert forecast_app.session_state["demo_view"] == "method"
+
+    results_app = _app("results")
+    assert any("S0 and S0P" in button.label for button in results_app.button)
+    results_app.button(key="method_link_results").click().run()
+    assert not results_app.exception
+    assert results_app.session_state["demo_view"] == "method"
+
+
 def test_results_and_forecast_explain_their_difference():
     results_text = _markdown_text(_app("results"))
     forecast_text = _markdown_text(_app("forecast"))

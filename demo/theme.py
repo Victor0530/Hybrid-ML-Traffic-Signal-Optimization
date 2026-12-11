@@ -415,6 +415,26 @@ code, .mono, [data-testid="stMetricValue"] {{
   color: #07120d;
 }}
 
+/* Inline Method links inside captions: tertiary buttons read as text links. */
+.stApp [class*="st-key-method_link"] button {{
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}}
+
+.stApp [class*="st-key-method_link"] button:hover {{
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+}}
+
 /* Streamlit 1.68 renders primary buttons with this test id, and its own theme
    rule has higher specificity; override it so the lab's green is used. */
 [data-testid="stBaseButton-primary"] {{

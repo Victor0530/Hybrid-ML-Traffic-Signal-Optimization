@@ -13,6 +13,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from demo.components.method_link import method_link
 from demo.config import FORECAST_FEATURES_PATH, FORECAST_PREDICTIONS_PATH
 from demo.data import (
     load_feature_sample,
@@ -320,8 +321,9 @@ def _sl_selection_section() -> None:
     st.markdown(_sl_shortlist_table(selection), unsafe_allow_html=True)
     st.caption(
         "Shortlist: the selected model plus the closest alternatives. F4 = the "
-        "full 41-feature set; see **Method & notation** for the F0–F4 definitions."
+        "full 41-feature set."
     )
+    method_link("method_link_forecast", "What are F0–F4? →")
 
     weighted = selection.loc[selection["model"] == "blend_hgb_xgb_weighted"]
     if len(weighted):
