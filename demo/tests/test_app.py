@@ -396,7 +396,7 @@ def test_method_page_documents_states_and_features():
     assert "weak ablation justification" in text
 
 
-def test_reference_strip_switches_between_demo_method_and_data():
+def test_reference_strip_switches_between_overview_method_and_data():
     app = _app("overview")
     assert any("Method & notation" in button.label for button in app.button)
     assert any("Data & artifacts" in button.label for button in app.button)

@@ -105,13 +105,14 @@ def _fallback_nav(view: str) -> None:
 
 
 def _secondary_nav(view: str) -> None:
-    """Road-sign strip for the reference pages, separate from the 3D signal.
+    """Reference strip for the utility pages, separate from the 3D signal.
 
-    The signal has exactly three lenses; Method and Data are reference material,
-    not further demo steps, so they live here instead of becoming lenses.
+    The signal has exactly three lenses; Overview, Method and Data are the
+    home/reference destinations, not further demo steps, so they live here
+    instead of becoming lenses.
     """
     items = (
-        ("overview", "Demo"),
+        ("overview", "Overview"),
         ("method", "Method & notation"),
         ("data", "Data & artifacts"),
     )
