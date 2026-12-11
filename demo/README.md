@@ -1,7 +1,8 @@
 # Adaptive Signal Lab
 
-The Streamlit demonstration app. It has six views: four demo destinations on
-the 3D signal, plus Method and Data reference pages.
+The Streamlit demonstration app. It has six views, all reached from the 3D
+signal: four demo destinations plus the Method and Data reference signs on the
+pole.
 
 - **Overview** — the project question and headline comparison.
 - **Live run** — run fixed, actuated, RL-only or hybrid on a fresh demo seed and
@@ -14,7 +15,7 @@ the 3D signal, plus Method and Data reference pages.
   highlighting. In-page tabs separate Held-out results, Paired comparisons,
   Validation & selection (shortlist plus the full RL grid) and Downloads.
 - **Method** — the S0/S1/S0P/S1P state definitions and the F0–F4 feature sets,
-  reached from the reference strip below the signal.
+  reached from the Method sign on the pole.
 - **Data** — the canonical 20-run dataset, its chronological split, the
   held-out evaluation scope and the saved artifacts behind the results.
 
@@ -22,8 +23,8 @@ The 3D traffic signal is the primary navigation: green → Live run, amber →
 Forecast, red → Results, pole → Overview. It is centred under the title at the
 same height on every view. Keyboard shortcuts `1` / `2` / `3` / `0` mirror the
 lenses and pole. If the component cannot load, small text links appear in its
-place. Method and Data sit on a small reference strip below the signal; they are
-reference material, not extra lenses.
+place. Home, Method and Data are the three signs mounted on the pole; they are
+reference destinations, not extra lenses.
 
 ## Run locally
 

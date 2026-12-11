@@ -22,7 +22,7 @@ def signal_nav(
     theme: str = "dark",
     key: str | None = None,
 ) -> Any:
-    """Render the signal; return a view string after a lens/pole click."""
+    """Render the signal; return a view string after a lens or pole-sign click."""
     if _COMPONENT is None:
         return None
     return _COMPONENT(

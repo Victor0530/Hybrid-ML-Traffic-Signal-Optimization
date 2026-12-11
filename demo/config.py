@@ -45,9 +45,9 @@ DEFAULT_SEED = 9001
 DEFAULT_SCENARIO = "medium"
 DEFAULT_DURATION = 300
 
-# The 3D signal owns the three demo destinations plus Home.  Method and Data
-# are reference pages reached from the road-sign strip below the signal; they
-# deliberately do not take a lens of their own.
+# The 3D pole carries the three demo lenses plus Home, Method and Data signs.
+# Method and Data are reference pages, so they deliberately do not take a lens
+# of their own.
 PRIMARY_VIEWS = ("overview", "live", "forecast", "results")
 REFERENCE_VIEWS = ("method", "data")
 VIEWS = (*PRIMARY_VIEWS, *REFERENCE_VIEWS)

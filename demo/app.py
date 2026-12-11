@@ -20,7 +20,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from demo.components.signal_nav import SIGNAL_NAV_AVAILABLE, signal_nav
 from demo.config import (
-    PRIMARY_VIEWS,
     REPO_URL,
     SIGNAL_COMPACT,
     SIGNAL_HEIGHT,
@@ -94,42 +93,15 @@ def _fallback_nav(view: str) -> None:
             "3D signal unavailable — navigate with these links:</div>",
             unsafe_allow_html=True,
         )
-        cols = st.columns(len(PRIMARY_VIEWS))
-        for col, key in zip(cols, PRIMARY_VIEWS):
-            with col:
-                label = VIEW_LABELS[key] + (" •" if key == view else "")
-                if st.button(label, key=f"fallback_nav_{key}", width="stretch"):
-                    if key != view:
-                        set_view(key)
-                        st.rerun()
-
-
-def _secondary_nav(view: str) -> None:
-    """Reference strip for the utility pages, separate from the 3D signal.
-
-    The signal has exactly three lenses; Overview, Method and Data are the
-    home/reference destinations, not further demo steps, so they live here
-    instead of becoming lenses.
-    """
-    items = (
-        ("overview", "Overview"),
-        ("method", "Method & notation"),
-        ("data", "Data & artifacts"),
-    )
-    with st.container(key="secondary_nav"):
-        cols = st.columns(len(items), gap="small")
-        for col, (key, label) in zip(cols, items):
-            with col:
-                active = key == view
-                if st.button(
-                    label,
-                    key=f"secondary_nav_{key}",
-                    type="primary" if active else "secondary",
-                    width="stretch",
-                ):
-                    if not active:
-                        set_view(key)
-                        st.rerun()
+        for row in (VIEWS[:3], VIEWS[3:]):
+            cols = st.columns(len(row))
+            for col, key in zip(cols, row):
+                with col:
+                    label = VIEW_LABELS[key] + (" •" if key == view else "")
+                    if st.button(label, key=f"fallback_nav_{key}", width="stretch"):
+                        if key != view:
+                            set_view(key)
+                            st.rerun()
 
 
 def _signal(view: str) -> None:
@@ -198,7 +170,6 @@ def main() -> None:
         _signal(view)
     else:
         _fallback_nav(view)
-    _secondary_nav(view)
 
     st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
 

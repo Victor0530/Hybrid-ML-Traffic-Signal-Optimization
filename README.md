@@ -414,8 +414,8 @@ The [`demo/`](demo/) folder contains a Streamlit app for exploring the project:
 streamlit run demo/app.py
 ```
 
-It has six views: four demo destinations on the 3D signal, plus Method and
-Data reference pages.
+It has six views, all reached from the 3D signal: four demo destinations plus
+the Method and Data reference signs on the pole.
 
 - **Live run** — fixed, actuated, RL-only or hybrid on a fresh demo seed, with a
   2.5D intersection drawn from SUMO lane geometry and live queue/waiting metrics.
@@ -427,7 +427,7 @@ Data reference pages.
   pre-redesign note. In-page tabs separate Held-out results, Paired comparisons,
   Validation & selection (shortlist plus the full RL grid) and Downloads.
 - **Method** — the S0/S1/S0P/S1P state definitions and the F0–F4 feature sets,
-  reached from the reference strip below the signal.
+  reached from the Method sign on the pole.
 - **Data** — the canonical 20-run dataset, its chronological split, the
   held-out evaluation scope and the saved artifacts behind the results.
 - **Overview** — the project question and navigation.
@@ -436,8 +436,8 @@ The 3D traffic signal is the navigation: green → Live run, amber → Forecast,
 red → Results, pole → Overview. It sits centred under the page title at one
 fixed size on every view; keyboard shortcuts `1` / `2` / `3` / `0` mirror the
 lenses and pole. If the custom component is unavailable, small text links
-appear in its place. Method and Data sit on a small reference strip below the
-signal; they are reference material, not extra lenses.
+appear in its place. Home, Method and Data are the three signs mounted on the
+pole; they are reference destinations, not extra lenses.
 
 Live and replay episodes use seeds **9001–9004** only; the final held-out seeds
 **7000–7003** and the archived pre-redesign seeds **6000–6003** are rejected in

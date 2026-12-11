@@ -76,11 +76,17 @@ def test_fallback_navigation_appears_only_when_component_missing(monkeypatch):
     monkeypatch.setattr(signal_module, "SIGNAL_NAV_AVAILABLE", False)
     app = _app("overview")
     fallback = [button for button in app.button if button.key.startswith("fallback_nav_")]
-    assert len(fallback) == 4
+    assert len(fallback) == 6
+    assert any(button.key == "fallback_nav_method" for button in fallback)
+    assert any(button.key == "fallback_nav_data" for button in fallback)
     live_button = next(button for button in fallback if button.key == "fallback_nav_live")
     live_button.click().run()
     assert not app.exception
     assert app.session_state["demo_view"] == "live"
+    method_button = next(button for button in fallback if button.key == "fallback_nav_method")
+    method_button.click().run()
+    assert not app.exception
+    assert app.session_state["demo_view"] == "method"
 
 
 def test_stale_signal_value_does_not_override_navigation(monkeypatch):
@@ -103,11 +109,7 @@ def test_stale_signal_value_does_not_override_navigation(monkeypatch):
 
 def test_overview_renders_three_equal_cards_with_ctas():
     app = _app("overview")
-    labels = [
-        button.label
-        for button in app.button
-        if not button.key.startswith("secondary_nav_")
-    ]
+    labels = [button.label for button in app.button]
     assert len(labels) == 3
     assert any("live" in label.lower() for label in labels)
     text = _markdown_text(app)
@@ -394,24 +396,6 @@ def test_method_page_documents_states_and_features():
     assert "Four approach counts" in text
     assert "cross-direction imbalance" in text
     assert "weak ablation justification" in text
-
-
-def test_reference_strip_switches_between_overview_method_and_data():
-    app = _app("overview")
-    assert any("Method & notation" in button.label for button in app.button)
-    assert any("Data & artifacts" in button.label for button in app.button)
-
-    app.button(key="secondary_nav_method").click().run()
-    assert not app.exception
-    assert app.session_state["demo_view"] == "method"
-
-    app.button(key="secondary_nav_data").click().run()
-    assert not app.exception
-    assert app.session_state["demo_view"] == "data"
-
-    app.button(key="secondary_nav_overview").click().run()
-    assert not app.exception
-    assert app.session_state["demo_view"] == "overview"
 
 
 # ---- Data & artifacts --------------------------------------------------------

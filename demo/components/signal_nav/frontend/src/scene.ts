@@ -10,9 +10,22 @@
  */
 import * as THREE from "three";
 
-export type ViewKey = "overview" | "live" | "forecast" | "results";
+export type ViewKey =
+  | "overview"
+  | "live"
+  | "forecast"
+  | "results"
+  | "method"
+  | "data";
 
-export const VIEW_KEYS: ViewKey[] = ["overview", "live", "forecast", "results"];
+export const VIEW_KEYS: ViewKey[] = [
+  "overview",
+  "live",
+  "forecast",
+  "results",
+  "method",
+  "data",
+];
 
 export interface SceneCallbacks {
   /** A lens / the pole was clicked in 3D. */
@@ -52,7 +65,7 @@ const FOV = 32;
 const HALF_TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const PULSE_DUR = 0.42;
 const RING_DUR = 0.45;
-const HOME_PULSE_DUR = 0.4;
+const PLAQUE_PULSE_DUR = 0.4;
 
 /* Lens order follows the real-world convention: red on top, green at the
    bottom. Phases make the overview idle pulse travel green → amber → red. */
@@ -77,6 +90,13 @@ interface LensRig {
   pulseT: number;
   ringT: number;
   phase: number;
+}
+
+interface PlaqueRig {
+  view: ViewKey;
+  group: THREE.Group;
+  mat: THREE.MeshStandardMaterial;
+  pulseT: number;
 }
 
 interface CamRig {
@@ -209,33 +229,53 @@ function makeRoadTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Small HOME plaque on the pole. Letterspaced manually so it renders the
-    same everywhere (canvas letterSpacing is not universal). */
-function makePlaqueTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 92;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#111925";
-  ctx.fillRect(0, 0, 256, 92);
-  ctx.strokeStyle = "#2a3a4d";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(4, 4, 248, 84);
-  ctx.fillStyle = "#22d3ee";
-  ctx.fillRect(108, 20, 40, 3);
-
-  ctx.font = "700 34px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#e6edf3";
-  const word = "HOME";
-  const gap = 10;
-  const widths = [...word].map((ch) => ctx.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0) + gap * (word.length - 1);
-  let x = (256 - total) / 2;
-  [...word].forEach((ch, i) => {
-    ctx.fillText(ch, x, 58);
+/** Draw letterspaced text manually; canvas letterSpacing is not universal. */
+function drawSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  y: number,
+  gap: number
+): void {
+  const widths = [...text].map((ch) => ctx.measureText(ch).width);
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (text.length - 1);
+  let x = centerX - total / 2;
+  [...text].forEach((ch, i) => {
+    ctx.fillText(ch, x, y);
     x += widths[i] + gap;
   });
+}
+
+/** Pole plaque. HOME is one line; Method/Data use a title plus subtitle so
+    the full reference name fits the same sign size. */
+function makePlaqueTexture(title: string, subtitle?: string): THREE.CanvasTexture {
+  const W = 384;
+  const H = 112;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#111925";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#2a3a4d";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillRect((W - 44) / 2, 18, 44, 3);
+
+  ctx.textBaseline = "middle";
+  if (subtitle) {
+    ctx.font = "700 30px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#e6edf3";
+    drawSpacedText(ctx, title, W / 2, 52, 6);
+    ctx.font = "600 17px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#9fb0c0";
+    drawSpacedText(ctx, subtitle, W / 2, 82, 3);
+  } else {
+    ctx.font = "700 38px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#e6edf3";
+    drawSpacedText(ctx, title, W / 2, 64, 7);
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -310,8 +350,18 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   const lensTex = makeLensTexture();
   const shadowTex = makeShadowTexture();
   const roadTex = makeRoadTexture();
-  const plaqueTex = makePlaqueTexture();
-  const textures = [glowTex, lensTex, shadowTex, roadTex, plaqueTex];
+  const plaqueTexHome = makePlaqueTexture("HOME");
+  const plaqueTexMethod = makePlaqueTexture("METHOD", "& NOTATION");
+  const plaqueTexData = makePlaqueTexture("DATA", "& ARTIFACTS");
+  const textures = [
+    glowTex,
+    lensTex,
+    shadowTex,
+    roadTex,
+    plaqueTexHome,
+    plaqueTexMethod,
+    plaqueTexData,
+  ];
 
   const root = new THREE.Group();
   scene.add(root);
@@ -384,16 +434,30 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   collar.position.y = 0.15;
   homeGroup.add(collar);
 
-  const plaqueGroup = new THREE.Group();
-  plaqueGroup.position.set(0, 0.66, 0);
-  homeGroup.add(plaqueGroup);
-
-  const plaqueMat = new THREE.MeshStandardMaterial({
-    map: plaqueTex, emissive: 0xffffff, emissiveMap: plaqueTex, emissiveIntensity: 0.32, roughness: 0.6, metalness: 0.1,
-  });
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.04), plaqueMat);
-  plaque.position.z = 0.07;
-  plaqueGroup.add(plaque);
+  const plaqueDefs: { view: ViewKey; y: number; texture: THREE.Texture }[] = [
+    { view: "overview", y: 0.66, texture: plaqueTexHome },
+    { view: "method", y: 0.92, texture: plaqueTexMethod },
+    { view: "data", y: 1.18, texture: plaqueTexData },
+  ];
+  const plaques: PlaqueRig[] = [];
+  for (const def of plaqueDefs) {
+    const group = new THREE.Group();
+    group.position.set(0, def.y, 0);
+    group.userData.view = def.view;
+    const mat = new THREE.MeshStandardMaterial({
+      map: def.texture,
+      emissive: 0xffffff,
+      emissiveMap: def.texture,
+      emissiveIntensity: 0.32,
+      roughness: 0.6,
+      metalness: 0.1,
+    });
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.04), mat);
+    plaque.position.z = 0.07;
+    group.add(plaque);
+    homeGroup.add(group);
+    plaques.push({ view: def.view, group, mat, pulseT: 0 });
+  }
 
   /* ---- Signal head ---- */
   const head = new THREE.Group();
@@ -532,7 +596,6 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   let compact = false;
   let reduced = false;
   let hoverView: ViewKey | null = null;
-  let homePulseT = 0;
   let disposed = false;
 
   let width = 1;
@@ -548,9 +611,21 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   const camRight = new THREE.Vector3();
 
   const labelSize: Record<ViewKey, { w: number; h: number }> = {
-    overview: { w: 60, h: 20 }, live: { w: 70, h: 20 }, forecast: { w: 80, h: 20 }, results: { w: 70, h: 20 },
+    overview: { w: 60, h: 20 },
+    live: { w: 70, h: 20 },
+    forecast: { w: 80, h: 20 },
+    results: { w: 70, h: 20 },
+    method: { w: 130, h: 20 },
+    data: { w: 120, h: 20 },
   };
-  const labelHidden: Record<ViewKey, boolean> = { overview: false, live: false, forecast: false, results: false };
+  const labelHidden: Record<ViewKey, boolean> = {
+    overview: false,
+    live: false,
+    forecast: false,
+    results: false,
+    method: false,
+    data: false,
+  };
 
   function measureLabels(): void {
     for (const v of VIEW_KEYS) {
@@ -719,16 +794,22 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
       }
     }
 
-    // plaque hover / pulse + status LED
-    const plaqueGoal = hoverView === "overview" ? 0.6 : 0.32;
-    let plaqueFlash = 0;
-    if (homePulseT > 0) {
-      homePulseT = Math.max(homePulseT - dt, 0);
-      plaqueFlash = Math.sin(Math.PI * (1 - homePulseT / HOME_PULSE_DUR));
+    // pole plaque hover / active / pulse + status LED
+    for (const plaque of plaques) {
+      const isHover = hoverView === plaque.view;
+      const isActive = active === plaque.view;
+      const goal = isHover ? 0.62 : isActive ? 0.48 : 0.3;
+      let flash = 0;
+      if (plaque.pulseT > 0) {
+        plaque.pulseT = Math.max(plaque.pulseT - dt, 0);
+        flash = Math.sin(Math.PI * (1 - plaque.pulseT / PLAQUE_PULSE_DUR));
+      }
+      plaque.mat.emissiveIntensity +=
+        (goal + flash * 0.6 - plaque.mat.emissiveIntensity) * k;
+      const scale =
+        1 + ((isHover || isActive) && !reduced ? 0.03 : 0) + flash * 0.05;
+      plaque.group.scale.setScalar(scale);
     }
-    plaqueMat.emissiveIntensity += (plaqueGoal + plaqueFlash * 0.6 - plaqueMat.emissiveIntensity) * k;
-    const plaqueScale = 1 + (hoverView === "overview" && !reduced ? 0.04 : 0) + plaqueFlash * 0.05;
-    plaqueGroup.scale.setScalar(plaqueScale);
     ledMat.opacity = reduced ? 0.8 : 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.2));
 
     positionLabels();
@@ -774,7 +855,9 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
       const rWorld = 0.245 * (depthCenter / Math.max(depthEdge, 0.001));
       placeLabel(lens.view, lens.group, rWorld);
     }
-    placeLabel("overview", plaqueGroup, 0.24);
+    for (const plaque of plaques) {
+      placeLabel(plaque.view, plaque.group, 0.34);
+    }
   }
 
   function frame(): void {
@@ -861,8 +944,9 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
     },
     pulse(view: ViewKey): void {
       if (reduced) return;
-      if (view === "overview") {
-        homePulseT = HOME_PULSE_DUR;
+      const plaque = plaques.find((p) => p.view === view);
+      if (plaque) {
+        plaque.pulseT = PLAQUE_PULSE_DUR;
         return;
       }
       const lens = lenses.find((l) => l.view === view);

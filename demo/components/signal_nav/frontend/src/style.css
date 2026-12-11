@@ -137,7 +137,9 @@ body {
   background: rgba(255, 77, 79, 0.08);
 }
 
-.view-label[data-view="overview"][aria-pressed="true"] {
+.view-label[data-view="overview"][aria-pressed="true"],
+.view-label[data-view="method"][aria-pressed="true"],
+.view-label[data-view="data"][aria-pressed="true"] {
   color: var(--accent);
   border-color: rgba(34, 211, 238, 0.4);
   background: rgba(34, 211, 238, 0.08);

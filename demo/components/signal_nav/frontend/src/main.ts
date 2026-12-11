@@ -2,11 +2,11 @@
  * signal_nav — Streamlit custom component entry point.
  *
  * Contract (DESIGN.md §3/§6):
- *   args:  active "overview"|"live"|"forecast"|"results", compact bool,
- *          height number, theme "dark"
- *   value: a view string, sent when a lens or the pole/base is clicked.
+ *   args:  active "overview"|"live"|"forecast"|"results"|"method"|"data",
+ *          compact bool, height number, theme "dark"
+ *   value: a view string, sent when a lens or a pole plaque is clicked.
  *          green → "live", amber → "forecast", red → "results",
- *          pole/plaque → "overview".
+ *          HOME plaque → "overview", other plaques → "method"/"data".
  */
 import { Streamlit } from "streamlit-component-lib";
 import { createSignalScene, VIEW_KEYS, type SignalScene, type ViewKey } from "./scene";
@@ -24,6 +24,16 @@ const VIEW_INFO: Record<ViewKey, { name: string; desc: string; color: string }> 
   forecast: { name: "Forecast", desc: "Inspect the demand prediction", color: "#F5A623" },
   results: { name: "Results", desc: "Review the held-out evidence", color: "#FF4D4F" },
   overview: { name: "Home", desc: "The pole returns to the overview", color: "#22D3EE" },
+  method: {
+    name: "Method & notation",
+    desc: "States, features and how the hybrid is built",
+    color: "#22D3EE",
+  },
+  data: {
+    name: "Data & artifacts",
+    desc: "Dataset, split and saved outputs",
+    color: "#22D3EE",
+  },
 };
 
 const KEY_MAP: Record<string, ViewKey> = {
@@ -160,6 +170,8 @@ scene = createSignalScene({
     live: labelButtons.find((b) => b.dataset.view === "live")!,
     forecast: labelButtons.find((b) => b.dataset.view === "forecast")!,
     results: labelButtons.find((b) => b.dataset.view === "results")!,
+    method: labelButtons.find((b) => b.dataset.view === "method")!,
+    data: labelButtons.find((b) => b.dataset.view === "data")!,
   },
   onPick: (view) => select(view),
   onHover: (view, x, y, pointerType) => {
