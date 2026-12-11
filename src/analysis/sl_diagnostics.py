@@ -237,7 +237,10 @@ def plot_partial_dependence(
         random_state=seed,
     )
     display.figure_.suptitle(f"{model_name}: partial dependence and ICE")
-    display.figure_.tight_layout()
+    # Five panels in a 2x3 grid need more height and row padding: the default
+    # layout lets the top-row x labels collide with the bottom row.
+    display.figure_.set_size_inches(10.5, 7.2)
+    display.figure_.tight_layout(h_pad=2.8, w_pad=1.4)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     display.figure_.savefig(output_path, dpi=150)
     plt.close(display.figure_)
