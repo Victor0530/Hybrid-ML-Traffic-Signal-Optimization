@@ -201,40 +201,82 @@ code, .mono, [data-testid="stMetricValue"] {{
   text-align: center;
 }}
 
-/* All three reference destinations share the home pill's accent treatment;
-   only the current page gets the faint fill, so the row still shows position. */
+/* Reference navigation mirrors the HOME plaque on the pole:
+   dark sign, thin border, cyan bar above letterspaced uppercase text. */
 .stApp .st-key-secondary_nav button {{
-  background: transparent;
-  border: 1px solid rgba(34, 211, 238, 0.45);
-  border-radius: 999px;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  padding: 0.34rem 0.7rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #111925;
+  border: 1px solid #2a3a4d;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 0.58rem 0.75rem 0.36rem;
   text-transform: uppercase;
 }}
 
+.stApp .st-key-secondary_nav button::before {{
+  content: "";
+  position: absolute;
+  top: 0.34rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.4rem;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.45;
+}}
+
 .stApp .st-key-secondary_nav button:hover {{
-  background: rgba(34, 211, 238, 0.08);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: #16202d;
+  border-color: var(--border);
+  color: var(--text);
+}}
+
+.stApp .st-key-secondary_nav button:hover::before {{
+  opacity: 0.8;
 }}
 
 .stApp .st-key-secondary_nav button p,
 .stApp .st-key-secondary_nav button span {{
-  color: var(--accent) !important;
-  -webkit-text-fill-color: var(--accent) !important;
+  color: var(--muted) !important;
+  -webkit-text-fill-color: var(--muted) !important;
 }}
 
-/* Active reference page: accent tint, not the filled primary button. */
+.stApp .st-key-secondary_nav button:hover p,
+.stApp .st-key-secondary_nav button:hover span {{
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+}}
+
+/* Current reference page: the same accent state as the HOME plaque. */
 .stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] {{
-  background: rgba(34, 211, 238, 0.10) !important;
-  border-color: rgba(34, 211, 238, 0.65) !important;
+  background: rgba(34, 211, 238, 0.06) !important;
+  border-color: rgba(34, 211, 238, 0.55) !important;
+  color: var(--accent);
+}}
+
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"]::before {{
+  opacity: 1;
 }}
 
 .stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] p,
 .stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"] span {{
+  color: var(--accent) !important;
+  -webkit-text-fill-color: var(--accent) !important;
+}}
+
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"]:hover {{
+  background: rgba(34, 211, 238, 0.12) !important;
+  border-color: rgba(34, 211, 238, 0.55) !important;
+}}
+
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"]:hover p,
+.stApp .st-key-secondary_nav [data-testid="stBaseButton-primary"]:hover span {{
   color: var(--accent) !important;
   -webkit-text-fill-color: var(--accent) !important;
 }}
