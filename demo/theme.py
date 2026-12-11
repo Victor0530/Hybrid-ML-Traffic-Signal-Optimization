@@ -201,11 +201,13 @@ code, .mono, [data-testid="stMetricValue"] {{
   text-align: center;
 }}
 
+/* All three reference destinations share the home pill's accent treatment;
+   only the current page gets the faint fill, so the row still shows position. */
 .stApp .st-key-secondary_nav button {{
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(34, 211, 238, 0.45);
   border-radius: 999px;
-  color: var(--muted);
+  color: var(--accent);
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -214,8 +216,15 @@ code, .mono, [data-testid="stMetricValue"] {{
 }}
 
 .stApp .st-key-secondary_nav button:hover {{
+  background: rgba(34, 211, 238, 0.08);
   border-color: var(--accent);
   color: var(--accent);
+}}
+
+.stApp .st-key-secondary_nav button p,
+.stApp .st-key-secondary_nav button span {{
+  color: var(--accent) !important;
+  -webkit-text-fill-color: var(--accent) !important;
 }}
 
 /* Active reference page: accent tint, not the filled primary button. */
