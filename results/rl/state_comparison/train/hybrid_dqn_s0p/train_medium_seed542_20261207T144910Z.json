@@ -1,0 +1,50 @@
+{
+  "agent": "hybrid_dqn_s0p",
+  "scenario": "medium",
+  "seed": 542,
+  "episodes": 200,
+  "state": "S0P",
+  "duration": 3600,
+  "params": {
+    "episodes": 200,
+    "gamma": 0.95,
+    "learning_rate": 0.001,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.98,
+    "batch_size": 64,
+    "replay_size": 10000,
+    "target_update_steps": 500,
+    "save_every": 0,
+    "state": "S0P",
+    "predictor_path": "models/sl/F4/xgboost/predictor.joblib",
+    "hidden_sizes": [
+      128,
+      128
+    ],
+    "allowed_phases": [
+      0,
+      4
+    ],
+    "min_hold": 30,
+    "max_red": 120
+  },
+  "log": "results\\rl\\state_pilot\\train\\hybrid_dqn_s0p\\train_medium_seed542_20261207T144910Z.csv",
+  "checkpoint": "models\\rl\\hybrid_dqn_s0p\\medium_seed542\\checkpoint.pt",
+  "last_episode": {
+    "episode": 199,
+    "seed": 1741,
+    "scenario": "medium",
+    "total_reward": -10520.7,
+    "steps": 240,
+    "mean_queue_total": 15.133333333333333,
+    "mean_waiting_total": 287.02916666666664,
+    "throughput_veh_per_h": 2336.0,
+    "arrived_vehicles": 2336,
+    "mean_travel_time_s": 110.9486301369863,
+    "epsilon": 0.05,
+    "wall_seconds": 27.059
+  },
+  "wall_seconds": 5377.277,
+  "created_at": "2026-12-07T16:18:48+00:00"
+}

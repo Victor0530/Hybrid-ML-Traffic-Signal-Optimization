@@ -1,0 +1,216 @@
+{
+  "agent": "dqn",
+  "checkpoint": "C:\\Users\\USER\\Downloads\\Python\\Adaptive Traffic Signal Optimisation System\\models\\rl\\final_rl_only",
+  "scenarios": [
+    "low",
+    "medium",
+    "high",
+    "uneven",
+    "changing"
+  ],
+  "seeds": [
+    7000,
+    7001,
+    7002,
+    7003
+  ],
+  "episodes_per_cell": 1,
+  "duration": 3600,
+  "n_rows": 20,
+  "metrics": {
+    "total_reward": {
+      "mean": -11685.015000000001,
+      "std": 5954.108680502635,
+      "n": 20
+    },
+    "mean_queue_total": {
+      "mean": 15.731041666666666,
+      "std": 7.389020580365264,
+      "n": 20
+    },
+    "mean_waiting_total": {
+      "mean": 329.5652083333333,
+      "std": 174.58469335020138,
+      "n": 20
+    },
+    "throughput_veh_per_h": {
+      "mean": 1998.35,
+      "std": 538.4367504271289,
+      "n": 20
+    },
+    "arrived_vehicles": {
+      "mean": 1998.35,
+      "std": 538.4367504271289,
+      "n": 20
+    },
+    "mean_travel_time_s": {
+      "mean": 115.78619742643755,
+      "std": 11.158559770531141,
+      "n": 20
+    }
+  },
+  "per_scenario": {
+    "low": {
+      "total_reward": {
+        "mean": -3151.5,
+        "std": 117.44507936336306,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 5.060416666666667,
+        "std": 0.14233909043782286,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 80.70833333333334,
+        "std": 3.4797895317368255,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1154.75,
+        "std": 30.728651125618907,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1154.75,
+        "std": 30.728651125618907,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 99.79660392429915,
+        "std": 0.8192299942072205,
+        "n": 4
+      }
+    },
+    "medium": {
+      "total_reward": {
+        "mean": -10918.25,
+        "std": 705.2554832588451,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 15.619791666666668,
+        "std": 0.8583628298599529,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 298.7291666666667,
+        "std": 20.883541443939563,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 2324.75,
+        "std": 30.93406967514405,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 2324.75,
+        "std": 30.93406967514405,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 112.3233038904148,
+        "std": 1.5657735877387784,
+        "n": 4
+      }
+    },
+    "high": {
+      "total_reward": {
+        "mean": -20661.95,
+        "std": 544.6801416121817,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 26.794791666666665,
+        "std": 0.7307274961373166,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 592.9666666666667,
+        "std": 17.7526116362469,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 2725.5,
+        "std": 23.58671942711265,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 2725.5,
+        "std": 23.58671942711265,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 127.1523540718614,
+        "std": 2.593425711539321,
+        "n": 4
+      }
+    },
+    "uneven": {
+      "total_reward": {
+        "mean": -11048.55,
+        "std": 1719.3008743866408,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 14.177083333333332,
+        "std": 1.471199199066304,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 318.5854166666667,
+        "std": 57.02755633650246,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1856.25,
+        "std": 59.42712624158548,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1856.25,
+        "std": 59.42712624158545,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 116.1366989642678,
+        "std": 3.052920448830716,
+        "n": 4
+      }
+    },
+    "changing": {
+      "total_reward": {
+        "mean": -12644.825,
+        "std": 3696.9931307978736,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 17.003125,
+        "std": 4.680880356765366,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 356.83645833333327,
+        "std": 107.34532834841563,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1930.5,
+        "std": 33.8476980999692,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1930.5,
+        "std": 33.84769809996932,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 123.52202628134454,
+        "std": 12.662176998474747,
+        "n": 4
+      }
+    }
+  },
+  "csv": "C:\\Users\\USER\\Downloads\\Python\\Adaptive Traffic Signal Optimisation System\\results\\final\\rl_only\\dqn\\eval_20261208T034453Z.csv",
+  "created_at": "2026-12-08T03:44:53+00:00"
+}

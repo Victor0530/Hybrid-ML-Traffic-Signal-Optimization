@@ -1,0 +1,11 @@
+scenario,input,action_change_rate,n
+changing,queue_ns,0.032916666666666664,4800
+changing,queue_ew,0.042916666666666665,4800
+changing,phase,0.35479166666666667,4800
+changing,time_in_phase,0.31875,4800
+changing,predictions,0.03833333333333333,4800
+all,queue_ns,0.03166666666666667,4800
+all,queue_ew,0.041041666666666664,4800
+all,phase,0.34270833333333334,4800
+all,time_in_phase,0.325625,4800
+all,predictions,0.03916666666666667,4800

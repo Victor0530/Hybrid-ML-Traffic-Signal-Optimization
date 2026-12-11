@@ -400,23 +400,23 @@ normal run.
 
 | Output | Location | Tracked in Git? |
 |---|---|---|
-| Raw run CSVs and manifest | `data/raw/` | No |
-| Route files | `sumo/routes/generated/` | No |
-| Fixed-time baseline tables and figures | `results/fixed_time_baseline/` | No |
-| Processed dataset and splits | `data/processed/` | No |
-| EDA tables and figures | `results/sl/eda/` | No |
-| Supervised metrics, tuning, ablation and diagnostics | `results/sl/` | No |
-| Trained supervised predictors | `models/sl/` | No |
-| RL and hybrid checkpoints, logs and validation analyses | `models/rl/`, `results/rl/` | No |
-| Final comparison tables, figures and per-cell results | `results/final/` | No |
-| Final run metadata | `results/final/final_evaluation_metadata.json` | No |
+| Raw run CSVs and manifest | `data/raw/` | Yes |
+| Route files | `sumo/routes/generated/` | Yes |
+| Fixed-time baseline tables and figures | `results/fixed_time_baseline/` | Yes |
+| Processed dataset and splits | `data/processed/` | Yes |
+| EDA tables and figures | `results/sl/eda/` | Yes |
+| Supervised metrics, tuning, ablation and diagnostics | `results/sl/` | Yes |
+| Trained supervised predictors | `models/sl/` | Yes (except the 141 MB Random Forest binary) |
+| RL and hybrid checkpoints, logs and validation analyses | `models/rl/`, `results/rl/` | Yes |
+| Final comparison tables, figures and per-cell results | `results/final/` | Yes |
+| Final run metadata | `results/final/final_evaluation_metadata.json` | Yes |
 | Code, configs and reports | `src/`, `configs/`, `docs/` | Yes |
 
 Each `TrafficEnvironment` owns the route file it generates and removes it in
 `close()`, including after a failed SUMO start. Those evaluation-time routes
 therefore do not accumulate across runs. Routes produced by `prepare_data` are
 the canonical generated inputs for the 20 data runs and remain under
-`sumo/routes/generated/`; they are ignored by Git.
+`sumo/routes/generated/`; they are tracked in Git for inspection.
 
 Do not commit raw data, generated routes, model checkpoints or results. They are
 reproducible with the commands above and are excluded by `.gitignore`.

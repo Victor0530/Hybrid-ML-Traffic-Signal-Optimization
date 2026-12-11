@@ -1,0 +1,5 @@
+agent,scenario,seed,baseline_queue,threshold_queue,peak_queue,mean_peak_queue,recovered,recovery_s
+dqn,changing,6000,7.05,8.755,55.0,35.7,True,405.0
+dqn,changing,6001,6.475,8.1225,70.0,41.1,True,480.0
+dqn,changing,6002,7.3,9.030000000000001,74.0,42.266666666666666,True,540.0
+dqn,changing,6003,7.6,9.36,64.0,39.1,True,225.0

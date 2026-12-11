@@ -1,0 +1,11 @@
+model,feature_set,val_mae,delta_mae_vs_previous,delta_mae_vs_first,delta_mae_pct_vs_first
+persistence,F0,6.191458,,0.0,0.0
+persistence,F1,6.191458,0.0,0.0,0.0
+persistence,F2,6.191458,0.0,0.0,0.0
+persistence,F3,6.191458,0.0,0.0,0.0
+persistence,F4,6.191458,0.0,0.0,0.0
+xgboost,F0,5.966923,,0.0,0.0
+xgboost,F1,5.083042,-0.88388,-0.88388,-14.812999
+xgboost,F2,4.929613,-0.15343,-1.03731,-17.384337
+xgboost,F3,4.908408,-0.021205,-1.058515,-17.739712
+xgboost,F4,4.932781,0.024373,-1.034142,-17.331243

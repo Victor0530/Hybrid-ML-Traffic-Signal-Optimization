@@ -1,0 +1,2 @@
+generated_at,runs,reference,n_cells
+2026-12-05T06:06:13+00:00,fixed=results/rl/fixed; dqn_s0=results/rl/dqn; dqn_s1=results/rl/ablation_s1; ddqn_s0=results/rl/double_dqn_s0; ddqn_s1=results/rl/double_dqn; ql_s0=results/rl/q_learning_s0; ql_s1=results/rl/q_learning; hybrid_s2=results/rl/hybrid_eval,fixed,160

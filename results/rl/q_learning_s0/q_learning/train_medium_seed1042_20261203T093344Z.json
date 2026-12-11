@@ -1,0 +1,61 @@
+{
+  "agent": "q_learning",
+  "scenario": "medium",
+  "seed": 1042,
+  "episodes": 200,
+  "state": "S0",
+  "duration": 3600,
+  "params": {
+    "episodes": 200,
+    "gamma": 0.95,
+    "learning_rate": 0.1,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.01,
+    "epsilon_decay": 0.985,
+    "batch_size": 64,
+    "replay_size": 10000,
+    "target_update_steps": 500,
+    "save_every": 0,
+    "state": "S0",
+    "allowed_phases": [
+      0,
+      4
+    ],
+    "queue_mode": "relative",
+    "queue_bins": [
+      2,
+      4,
+      7,
+      11,
+      16,
+      25,
+      40,
+      60
+    ],
+    "time_bins": [
+      10,
+      20,
+      40
+    ],
+    "min_hold": 30,
+    "max_red": 120
+  },
+  "log": "results\\rl\\q_learning_s0\\q_learning\\train_medium_seed1042_20261203T093344Z.csv",
+  "checkpoint": "models\\rl\\q_learning_s0\\q_learning\\medium_seed1042\\checkpoint.npz",
+  "last_episode": {
+    "episode": 199,
+    "seed": 2241,
+    "scenario": "medium",
+    "total_reward": -9885.6,
+    "steps": 240,
+    "mean_queue_total": 14.483333333333333,
+    "mean_waiting_total": 267.06666666666666,
+    "throughput_veh_per_h": 2286.0,
+    "arrived_vehicles": 2286,
+    "mean_travel_time_s": 109.75634295713036,
+    "epsilon": 0.049409,
+    "wall_seconds": 8.525
+  },
+  "wall_seconds": 1687.131,
+  "created_at": "2026-12-03T10:01:51+00:00"
+}

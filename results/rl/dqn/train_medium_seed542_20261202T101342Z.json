@@ -1,0 +1,49 @@
+{
+  "agent": "dqn",
+  "scenario": "medium",
+  "seed": 542,
+  "episodes": 200,
+  "state": "S0",
+  "duration": 3600,
+  "params": {
+    "episodes": 200,
+    "gamma": 0.95,
+    "learning_rate": 0.001,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay": 0.98,
+    "batch_size": 64,
+    "replay_size": 10000,
+    "target_update_steps": 500,
+    "save_every": 0,
+    "state": "S0",
+    "hidden_sizes": [
+      128,
+      128
+    ],
+    "allowed_phases": [
+      0,
+      4
+    ],
+    "min_hold": 30,
+    "max_red": 120
+  },
+  "log": "results\\rl\\dqn\\train_medium_seed542_20261202T101342Z.csv",
+  "checkpoint": "models\\rl\\dqn\\medium_seed542\\checkpoint.pt",
+  "last_episode": {
+    "episode": 199,
+    "seed": 1741,
+    "scenario": "medium",
+    "total_reward": -11217.6,
+    "steps": 240,
+    "mean_queue_total": 15.904166666666667,
+    "mean_waiting_total": 308.35833333333335,
+    "throughput_veh_per_h": 2335.0,
+    "arrived_vehicles": 2335,
+    "mean_travel_time_s": 112.23683083511777,
+    "epsilon": 0.05,
+    "wall_seconds": 7.304
+  },
+  "wall_seconds": 1472.122,
+  "created_at": "2026-12-02T10:38:14+00:00"
+}

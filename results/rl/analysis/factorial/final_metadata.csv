@@ -1,0 +1,2 @@
+generated_at,runs,reference,n_cells
+2026-12-03T10:16:40+00:00,fixed=results/rl/fixed; dqn_s0=results/rl/dqn; ddqn_s0=results/rl/double_dqn_s0; ddqn_s1=results/rl/double_dqn; ql_s0=results/rl/q_learning_s0; ql_s1=results/rl/q_learning,fixed,120

@@ -1,0 +1,66 @@
+{
+  "runs": 20,
+  "scenarios": [
+    "changing",
+    "high",
+    "low",
+    "medium",
+    "uneven"
+  ],
+  "raw_rows": 57600,
+  "dataset_rows": 38400,
+  "target_undefined_rows": 4800,
+  "warmup_rows_dropped": 4800,
+  "embargo_excluded_rows": 9600,
+  "split_rows": {
+    "train": 24000,
+    "validation": 9600,
+    "test": 4800
+  },
+  "rows_by_run": {
+    "changing_seed42": 1920,
+    "changing_seed43": 1920,
+    "changing_seed44": 1920,
+    "changing_seed45": 1920,
+    "high_seed42": 1920,
+    "high_seed43": 1920,
+    "high_seed44": 1920,
+    "high_seed45": 1920,
+    "low_seed42": 1920,
+    "low_seed43": 1920,
+    "low_seed44": 1920,
+    "low_seed45": 1920,
+    "medium_seed42": 1920,
+    "medium_seed43": 1920,
+    "medium_seed44": 1920,
+    "medium_seed45": 1920,
+    "uneven_seed42": 1920,
+    "uneven_seed43": 1920,
+    "uneven_seed44": 1920,
+    "uneven_seed45": 1920
+  },
+  "missing_values_by_column": {
+    "mean_speed": 231,
+    "speed_roll_mean_12": 2
+  },
+  "zero_vehicle_pct_by_direction": {
+    "east": 1.115,
+    "north": 0.156,
+    "south": 0.917,
+    "west": 0.219
+  },
+  "duplicate_keys": 0,
+  "config": {
+    "duration": 3600,
+    "sampling_interval": 5,
+    "prediction_horizon": 300,
+    "horizon_steps": 60
+  },
+  "feature_counts": {
+    "F0": 7,
+    "F1": 19,
+    "F2": 26,
+    "F3": 36,
+    "F4": 41
+  }
+}

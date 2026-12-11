@@ -1,0 +1,33 @@
+{
+  "model": "xgboost",
+  "feature_set": "F2",
+  "seed": 42,
+  "tuned": false,
+  "search": null,
+  "n_iter": null,
+  "best_params": null,
+  "params": {
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "min_child_weight": 50,
+    "subsample": 0.6,
+    "random_state": 42
+  },
+  "n_train": 24000,
+  "n_validation": 9600,
+  "train": {
+    "mae": 2.8442300629708916,
+    "rmse": 3.8023004462225756,
+    "r2": 0.8772892429865828,
+    "mape": 42.02929962504875
+  },
+  "validation": {
+    "mae": 4.929612680574258,
+    "rmse": 7.06888123672088,
+    "r2": 0.7950082323690764,
+    "mape": 50.858532249873655
+  },
+  "fit_seconds": 1.242,
+  "created_at": "2026-12-02T09:43:46+00:00"
+}

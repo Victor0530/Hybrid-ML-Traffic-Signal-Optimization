@@ -1,0 +1,483 @@
+{
+  "overview": {
+    "rows": 38400,
+    "runs": 20,
+    "scenarios": [
+      "changing",
+      "high",
+      "low",
+      "medium",
+      "uneven"
+    ],
+    "seeds": [
+      42,
+      43,
+      44,
+      45
+    ],
+    "directions": [
+      "east",
+      "north",
+      "south",
+      "west"
+    ],
+    "splits": {
+      "train": 24000,
+      "validation": 9600,
+      "test": 4800
+    },
+    "simulation_time": {
+      "minimum": 305,
+      "maximum": 3300,
+      "step_seconds": 5
+    },
+    "feature_counts": {
+      "F0": 7,
+      "F1": 19,
+      "F2": 26,
+      "F3": 36,
+      "F4": 41
+    },
+    "missing_cells": 233,
+    "duplicate_keys": 0,
+    "zero_vehicle_pct": 0.6015625,
+    "target": {
+      "mean": 13.444713541666667,
+      "std": 12.814250725785625,
+      "minimum": 0.0,
+      "maximum": 80.0
+    }
+  },
+  "target_by_split": [
+    {
+      "split": "test",
+      "rows": 4800,
+      "mean": 13.2242,
+      "std": 14.4814,
+      "minimum": 0.0,
+      "q25": 5.0,
+      "median": 9.0,
+      "q75": 15.0,
+      "maximum": 77.0
+    },
+    {
+      "split": "train",
+      "rows": 24000,
+      "mean": 12.2279,
+      "std": 10.8546,
+      "minimum": 0.0,
+      "q25": 5.0,
+      "median": 9.0,
+      "q75": 16.0,
+      "maximum": 72.0
+    },
+    {
+      "split": "validation",
+      "rows": 9600,
+      "mean": 16.5971,
+      "std": 15.6137,
+      "minimum": 0.0,
+      "q25": 6.0,
+      "median": 12.0,
+      "q75": 21.0,
+      "maximum": 80.0
+    }
+  ],
+  "target_by_scenario_split": [
+    {
+      "scenario": "changing",
+      "split": "test",
+      "rows": 960,
+      "mean": 7.026,
+      "std": 3.4129,
+      "minimum": 0.0,
+      "q25": 4.0,
+      "median": 6.0,
+      "q75": 9.0,
+      "maximum": 19.0
+    },
+    {
+      "scenario": "changing",
+      "split": "train",
+      "rows": 4800,
+      "mean": 8.6835,
+      "std": 5.1775,
+      "minimum": 0.0,
+      "q25": 5.0,
+      "median": 8.0,
+      "q75": 11.0,
+      "maximum": 32.0
+    },
+    {
+      "scenario": "changing",
+      "split": "validation",
+      "rows": 1920,
+      "mean": 25.026,
+      "std": 11.1079,
+      "minimum": 1.0,
+      "q25": 17.0,
+      "median": 24.0,
+      "q75": 33.0,
+      "maximum": 54.0
+    },
+    {
+      "scenario": "high",
+      "split": "test",
+      "rows": 960,
+      "mean": 20.9615,
+      "std": 13.4595,
+      "minimum": 2.0,
+      "q25": 13.0,
+      "median": 18.0,
+      "q75": 24.0,
+      "maximum": 77.0
+    },
+    {
+      "scenario": "high",
+      "split": "train",
+      "rows": 4800,
+      "mean": 21.1775,
+      "std": 10.0685,
+      "minimum": 2.0,
+      "q25": 15.0,
+      "median": 20.0,
+      "q75": 25.0,
+      "maximum": 71.0
+    },
+    {
+      "scenario": "high",
+      "split": "validation",
+      "rows": 1920,
+      "mean": 20.6854,
+      "std": 13.6848,
+      "minimum": 2.0,
+      "q25": 12.0,
+      "median": 17.0,
+      "q75": 24.25,
+      "maximum": 72.0
+    },
+    {
+      "scenario": "low",
+      "split": "test",
+      "rows": 960,
+      "mean": 5.5177,
+      "std": 2.8983,
+      "minimum": 0.0,
+      "q25": 3.0,
+      "median": 5.0,
+      "q75": 7.0,
+      "maximum": 14.0
+    },
+    {
+      "scenario": "low",
+      "split": "train",
+      "rows": 4800,
+      "mean": 5.0227,
+      "std": 2.7377,
+      "minimum": 0.0,
+      "q25": 3.0,
+      "median": 5.0,
+      "q75": 7.0,
+      "maximum": 17.0
+    },
+    {
+      "scenario": "low",
+      "split": "validation",
+      "rows": 1920,
+      "mean": 5.1396,
+      "std": 2.8881,
+      "minimum": 0.0,
+      "q25": 3.0,
+      "median": 5.0,
+      "q75": 7.0,
+      "maximum": 17.0
+    },
+    {
+      "scenario": "medium",
+      "split": "test",
+      "rows": 960,
+      "mean": 12.5375,
+      "std": 5.6043,
+      "minimum": 1.0,
+      "q25": 8.0,
+      "median": 12.0,
+      "q75": 16.0,
+      "maximum": 33.0
+    },
+    {
+      "scenario": "medium",
+      "split": "train",
+      "rows": 4800,
+      "mean": 11.5569,
+      "std": 4.8086,
+      "minimum": 1.0,
+      "q25": 8.0,
+      "median": 11.0,
+      "q75": 15.0,
+      "maximum": 33.0
+    },
+    {
+      "scenario": "medium",
+      "split": "validation",
+      "rows": 1920,
+      "mean": 12.4089,
+      "std": 4.7547,
+      "minimum": 1.0,
+      "q25": 9.0,
+      "median": 12.0,
+      "q75": 15.0,
+      "maximum": 32.0
+    },
+    {
+      "scenario": "uneven",
+      "split": "test",
+      "rows": 960,
+      "mean": 20.0781,
+      "std": 24.7282,
+      "minimum": 0.0,
+      "q25": 4.0,
+      "median": 7.0,
+      "q75": 25.25,
+      "maximum": 74.0
+    },
+    {
+      "scenario": "uneven",
+      "split": "train",
+      "rows": 4800,
+      "mean": 14.6988,
+      "std": 16.7109,
+      "minimum": 0.0,
+      "q25": 4.0,
+      "median": 7.0,
+      "q75": 19.0,
+      "maximum": 72.0
+    },
+    {
+      "scenario": "uneven",
+      "split": "validation",
+      "rows": 1920,
+      "mean": 19.7255,
+      "std": 25.1265,
+      "minimum": 0.0,
+      "q25": 3.0,
+      "median": 6.0,
+      "q75": 26.5,
+      "maximum": 80.0
+    }
+  ],
+  "top_correlations": [
+    {
+      "feature": "count_lag_12",
+      "feature_set": "F1",
+      "corr_all": 0.8718,
+      "corr_train": 0.8429,
+      "corr_validation": 0.8855,
+      "corr_test": 0.9102
+    },
+    {
+      "feature": "count_roll_mean_36",
+      "feature_set": "F1",
+      "corr_all": 0.8629,
+      "corr_train": 0.834,
+      "corr_validation": 0.8803,
+      "corr_test": 0.8987
+    },
+    {
+      "feature": "count_roll_mean_12",
+      "feature_set": "F1",
+      "corr_all": 0.8532,
+      "corr_train": 0.8139,
+      "corr_validation": 0.8722,
+      "corr_test": 0.9006
+    },
+    {
+      "feature": "count_roll_mean_60",
+      "feature_set": "F1",
+      "corr_all": 0.8524,
+      "corr_train": 0.827,
+      "corr_validation": 0.8759,
+      "corr_test": 0.877
+    },
+    {
+      "feature": "vehicle_count",
+      "feature_set": "F0",
+      "corr_all": 0.8288,
+      "corr_train": 0.7783,
+      "corr_validation": 0.8543,
+      "corr_test": 0.883
+    },
+    {
+      "feature": "occupancy",
+      "feature_set": "F2",
+      "corr_all": 0.8283,
+      "corr_train": 0.7775,
+      "corr_validation": 0.854,
+      "corr_test": 0.8827
+    },
+    {
+      "feature": "count_lag_6",
+      "feature_set": "F1",
+      "corr_all": 0.8231,
+      "corr_train": 0.7696,
+      "corr_validation": 0.8507,
+      "corr_test": 0.8803
+    },
+    {
+      "feature": "count_lag_1",
+      "feature_set": "F1",
+      "corr_all": 0.8194,
+      "corr_train": 0.7648,
+      "corr_validation": 0.8476,
+      "corr_test": 0.8764
+    },
+    {
+      "feature": "count_lag_3",
+      "feature_set": "F1",
+      "corr_all": 0.8104,
+      "corr_train": 0.7517,
+      "corr_validation": 0.8414,
+      "corr_test": 0.8706
+    },
+    {
+      "feature": "count_lag_36",
+      "feature_set": "F1",
+      "corr_all": 0.7809,
+      "corr_train": 0.7255,
+      "corr_validation": 0.823,
+      "corr_test": 0.821
+    }
+  ],
+  "largest_split_shifts": [
+    {
+      "column": "count_total",
+      "feature_set": "F4",
+      "mean_train": 45.4512,
+      "mean_validation": 65.1042,
+      "mean_test": 55.0825,
+      "smd_train_validation": 0.6906,
+      "smd_train_test": 0.3385,
+      "max_abs_smd": 0.6906
+    },
+    {
+      "column": "queue_total",
+      "feature_set": "F4",
+      "mean_train": 17.6007,
+      "mean_validation": 28.7675,
+      "mean_test": 24.1483,
+      "smd_train_validation": 0.6426,
+      "smd_train_test": 0.3768,
+      "max_abs_smd": 0.6426
+    },
+    {
+      "column": "queue_range",
+      "feature_set": "F4",
+      "mean_train": 10.3177,
+      "mean_validation": 16.9188,
+      "mean_test": 15.6508,
+      "smd_train_validation": 0.5259,
+      "smd_train_test": 0.4249,
+      "max_abs_smd": 0.5259
+    },
+    {
+      "column": "count_range",
+      "feature_set": "F4",
+      "mean_train": 14.4,
+      "mean_validation": 23.4962,
+      "mean_test": 22.1625,
+      "smd_train_validation": 0.4958,
+      "smd_train_test": 0.4231,
+      "max_abs_smd": 0.4958
+    },
+    {
+      "column": "count_lag_60",
+      "feature_set": "F1",
+      "mean_train": 10.443,
+      "mean_validation": 15.0072,
+      "mean_test": 16.0227,
+      "smd_train_validation": 0.3598,
+      "smd_train_test": 0.4399,
+      "max_abs_smd": 0.4399
+    },
+    {
+      "column": "count_roll_mean_12",
+      "feature_set": "F1",
+      "mean_train": 11.2975,
+      "mean_validation": 16.1338,
+      "mean_test": 13.9536,
+      "smd_train_validation": 0.3759,
+      "smd_train_test": 0.2065,
+      "max_abs_smd": 0.3759
+    },
+    {
+      "column": "count_roll_mean_60",
+      "feature_set": "F1",
+      "mean_train": 11.0008,
+      "mean_validation": 15.6165,
+      "mean_test": 14.7679,
+      "smd_train_validation": 0.3759,
+      "smd_train_test": 0.3068,
+      "max_abs_smd": 0.3759
+    },
+    {
+      "column": "count_roll_mean_36",
+      "feature_set": "F1",
+      "mean_train": 11.1649,
+      "mean_validation": 15.8612,
+      "mean_test": 14.3301,
+      "smd_train_validation": 0.3746,
+      "smd_train_test": 0.2525,
+      "max_abs_smd": 0.3746
+    },
+    {
+      "column": "occupancy",
+      "feature_set": "F2",
+      "mean_train": 0.0583,
+      "mean_validation": 0.0835,
+      "mean_test": 0.0706,
+      "smd_train_validation": 0.3729,
+      "smd_train_test": 0.1821,
+      "max_abs_smd": 0.3729
+    },
+    {
+      "column": "vehicle_count",
+      "feature_set": "F0",
+      "mean_train": 11.3628,
+      "mean_validation": 16.276,
+      "mean_test": 13.7706,
+      "smd_train_validation": 0.3719,
+      "smd_train_test": 0.1823,
+      "max_abs_smd": 0.3719
+    }
+  ],
+  "autocorrelation_lag_60": [
+    {
+      "scope": "all",
+      "lag_samples": 60,
+      "lag_seconds": 300,
+      "pairs": 24000,
+      "autocorrelation": 0.8025
+    }
+  ],
+  "tables": [
+    "autocorrelation.csv",
+    "correlations.csv",
+    "feature_summary.csv",
+    "split_shift.csv",
+    "target_by_direction.csv",
+    "target_by_phase.csv",
+    "target_by_scenario.csv",
+    "target_by_scenario_direction.csv",
+    "target_by_scenario_split.csv",
+    "target_by_split.csv"
+  ],
+  "plots": [
+    "target_distribution_by_split.png",
+    "target_by_scenario_split.png",
+    "target_by_direction.png",
+    "top_correlations.png",
+    "split_shift.png",
+    "demand_timeseries.png",
+    "count_lag_60_vs_target.png",
+    "target_by_phase.png"
+  ]
+}

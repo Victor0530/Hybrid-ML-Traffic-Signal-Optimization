@@ -1,0 +1,29 @@
+{
+  "model": "ridge",
+  "feature_set": "F4",
+  "seed": 42,
+  "tuned": false,
+  "search": null,
+  "n_iter": null,
+  "best_params": null,
+  "params": {
+    "alpha": 1.0,
+    "random_state": 42
+  },
+  "n_train": 24000,
+  "n_validation": 9600,
+  "train": {
+    "mae": 3.8569255847185,
+    "rmse": 5.261390771866474,
+    "r2": 0.7650416456293707,
+    "mape": 53.076189237010595
+  },
+  "validation": {
+    "mae": 5.017331862813805,
+    "rmse": 7.056964062631078,
+    "r2": 0.7956988263349911,
+    "mape": 52.15632880130799
+  },
+  "fit_seconds": 0.452,
+  "created_at": "2026-12-02T09:37:59+00:00"
+}

@@ -1,0 +1,61 @@
+{
+  "agent": "sarsa",
+  "scenario": "medium",
+  "seed": 1042,
+  "episodes": 200,
+  "state": "S1",
+  "duration": 3600,
+  "params": {
+    "episodes": 200,
+    "gamma": 0.95,
+    "learning_rate": 0.1,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.01,
+    "epsilon_decay": 0.985,
+    "batch_size": 64,
+    "replay_size": 10000,
+    "target_update_steps": 500,
+    "save_every": 0,
+    "state": "S1",
+    "allowed_phases": [
+      0,
+      4
+    ],
+    "queue_mode": "relative",
+    "queue_bins": [
+      2,
+      4,
+      7,
+      11,
+      16,
+      25,
+      40,
+      60
+    ],
+    "time_bins": [
+      10,
+      20,
+      40
+    ],
+    "min_hold": 30,
+    "max_red": 120
+  },
+  "log": "results\\rl\\sarsa\\train_medium_seed1042_20261205T073505Z.csv",
+  "checkpoint": "models\\rl\\sarsa\\medium_seed1042\\checkpoint.npz",
+  "last_episode": {
+    "episode": 199,
+    "seed": 2241,
+    "scenario": "medium",
+    "total_reward": -9551.2,
+    "steps": 240,
+    "mean_queue_total": 14.0875,
+    "mean_waiting_total": 257.09166666666664,
+    "throughput_veh_per_h": 2285.0,
+    "arrived_vehicles": 2285,
+    "mean_travel_time_s": 109.25776805251641,
+    "epsilon": 0.049409,
+    "wall_seconds": 5.553
+  },
+  "wall_seconds": 1109.429,
+  "created_at": "2026-12-05T07:53:34+00:00"
+}

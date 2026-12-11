@@ -3,14 +3,16 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Generated artifacts (recreate with the scripts in src/ and sumo/)
-data/raw/
-data/processed/
-models/
-results/
-sumo/routes/generated/
-# Curated demo snapshots are small, frozen and required by Streamlit Cloud.
-!demo/assets/results/
+# Generated artifacts are tracked so the tutor can inspect the data and
+# results without rerunning the pipeline. Only oversized binaries are
+# excluded; they can be regenerated with the documented commands.
+models/sl/F4/random_forest/predictor.joblib
+
+# Local smoke-test logs contain machine-specific URLs.
+results/demo_streamlit_smoke.*.log
+
+# Local-only report source; the Google Doc is the submitted copy.
+docs/assignment_report.md
 
 # Local reference material (not part of the submission)
 AssignmentSpec.md

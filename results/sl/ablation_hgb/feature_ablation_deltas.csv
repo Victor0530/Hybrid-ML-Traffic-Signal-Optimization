@@ -1,0 +1,11 @@
+model,feature_set,val_mae,delta_mae_vs_previous,delta_mae_vs_first,delta_mae_pct_vs_first
+hist_gradient_boosting,F0,5.990056,,0.0,0.0
+hist_gradient_boosting,F1,5.098199,-0.891858,-0.891858,-14.88897
+hist_gradient_boosting,F2,4.940247,-0.157951,-1.049809,-17.525864
+hist_gradient_boosting,F3,4.931668,-0.008579,-1.058389,-17.669093
+hist_gradient_boosting,F4,4.887635,-0.044033,-1.102421,-18.404187
+persistence,F0,6.191458,,0.0,0.0
+persistence,F1,6.191458,0.0,0.0,0.0
+persistence,F2,6.191458,0.0,0.0,0.0
+persistence,F3,6.191458,0.0,0.0,0.0
+persistence,F4,6.191458,0.0,0.0,0.0

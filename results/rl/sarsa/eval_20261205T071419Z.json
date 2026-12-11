@@ -1,0 +1,216 @@
+{
+  "agent": "sarsa",
+  "checkpoint": "models\\rl\\sarsa\\medium_seed42",
+  "scenarios": [
+    "low",
+    "medium",
+    "high",
+    "uneven",
+    "changing"
+  ],
+  "seeds": [
+    42,
+    43,
+    44,
+    45
+  ],
+  "episodes_per_cell": 1,
+  "duration": null,
+  "n_rows": 20,
+  "metrics": {
+    "total_reward": {
+      "mean": -14881.060000000001,
+      "std": 7751.796625122667,
+      "n": 20
+    },
+    "mean_queue_total": {
+      "mean": 19.26229166666667,
+      "std": 9.693765751002395,
+      "n": 20
+    },
+    "mean_waiting_total": {
+      "mean": 427.42125,
+      "std": 227.18549578175936,
+      "n": 20
+    },
+    "throughput_veh_per_h": {
+      "mean": 1988.95,
+      "std": 524.2610313072757,
+      "n": 20
+    },
+    "arrived_vehicles": {
+      "mean": 1988.95,
+      "std": 524.2610313072757,
+      "n": 20
+    },
+    "mean_travel_time_s": {
+      "mean": 124.97267013746207,
+      "std": 15.935110804896878,
+      "n": 20
+    }
+  },
+  "per_scenario": {
+    "low": {
+      "total_reward": {
+        "mean": -6683.675,
+        "std": 181.97454721288165,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 7.43125,
+        "std": 0.22703554543042104,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 204.17395833333333,
+        "std": 7.312482490482362,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1176.25,
+        "std": 35.92932878118748,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1176.25,
+        "std": 35.92932878118748,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 106.39358121867578,
+        "std": 1.196661010298365,
+        "n": 4
+      }
+    },
+    "medium": {
+      "total_reward": {
+        "mean": -11507.375,
+        "std": 498.4248012488945,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 16.320833333333336,
+        "std": 0.5667381490861806,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 316.265625,
+        "std": 15.555085201842326,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 2349.75,
+        "std": 30.93406967514405,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 2349.75,
+        "std": 30.93406967514405,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 113.5160184925514,
+        "std": 1.0880736053988085,
+        "n": 4
+      }
+    },
+    "high": {
+      "total_reward": {
+        "mean": -27584.475,
+        "std": 7193.076607115576,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 34.920833333333334,
+        "std": 7.4053213787263985,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 800.1447916666667,
+        "std": 225.8042009544821,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 2672.0,
+        "std": 52.351376931907595,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 2672.0,
+        "std": 52.351376931907595,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 144.15067446013146,
+        "std": 13.803157223378916,
+        "n": 4
+      }
+    },
+    "uneven": {
+      "total_reward": {
+        "mean": -14405.849999999999,
+        "std": 2511.220529941567,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 18.721874999999997,
+        "std": 3.3949195686076004,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 413.025,
+        "std": 71.13363995885699,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1784.75,
+        "std": 25.682354513037417,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1784.75,
+        "std": 25.682354513037417,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 133.48582078496074,
+        "std": 12.657009239845108,
+        "n": 4
+      }
+    },
+    "changing": {
+      "total_reward": {
+        "mean": -14223.925,
+        "std": 1194.3202763496897,
+        "n": 4
+      },
+      "mean_queue_total": {
+        "mean": 18.916666666666668,
+        "std": 1.66264445209253,
+        "n": 4
+      },
+      "mean_waiting_total": {
+        "mean": 403.496875,
+        "std": 36.666404414308374,
+        "n": 4
+      },
+      "throughput_veh_per_h": {
+        "mean": 1962.0,
+        "std": 47.05316142407428,
+        "n": 4
+      },
+      "arrived_vehicles": {
+        "mean": 1962.0,
+        "std": 47.05316142407437,
+        "n": 4
+      },
+      "mean_travel_time_s": {
+        "mean": 127.31725573099085,
+        "std": 5.0260076842389125,
+        "n": 4
+      }
+    }
+  },
+  "csv": "results\\rl\\sarsa\\eval_20261205T071419Z.csv",
+  "created_at": "2026-12-05T07:14:19+00:00"
+}

@@ -1,0 +1,16 @@
+metric,value
+runs,20.0
+observation_rows,57600.0
+scenarios,5.0
+seeds,4.0
+missing_values_total,465.0
+mean_speed_missing,465.0
+zero_vehicle_rows,465.0
+no_vehicles_rows,465.0
+sensor_missing_rows,0.0
+duplicate_keys,0.0
+arrived_unmapped,0.0
+mean_speed_min,0.0
+mean_speed_max,15.625
+occupancy_min,0.0
+occupancy_max,0.408

@@ -1,0 +1,2 @@
+generated_at,runs,reference,n_cells
+2026-12-08T03:55:16+00:00,fixed=C:\Users\USER\Downloads\Python\Adaptive Traffic Signal Optimisation System\results\final\fixed; actuated=C:\Users\USER\Downloads\Python\Adaptive Traffic Signal Optimisation System\results\final\actuated; rl_only=C:\Users\USER\Downloads\Python\Adaptive Traffic Signal Optimisation System\results\final\rl_only; hybrid=C:\Users\USER\Downloads\Python\Adaptive Traffic Signal Optimisation System\results\final\hybrid,fixed,80

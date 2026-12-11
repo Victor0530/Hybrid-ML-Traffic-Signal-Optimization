@@ -1,0 +1,30 @@
+{
+  "feature_set": "F4",
+  "models": [
+    "xgboost",
+    "hist_gradient_boosting"
+  ],
+  "split": "validation",
+  "seed": 42,
+  "n_validation_rows": 9600,
+  "n_importance_rows": 2000,
+  "n_ice_rows": 500,
+  "n_repeats": 5,
+  "top_features": {
+    "xgboost": [
+      "count_lag_12",
+      "count_roll_mean_36",
+      "count_roll_mean_60",
+      "count_range",
+      "count_total"
+    ],
+    "hist_gradient_boosting": [
+      "count_lag_12",
+      "count_roll_mean_60",
+      "count_roll_mean_36",
+      "count_share",
+      "count_total"
+    ]
+  },
+  "created_at": "2026-12-02T09:45:03+00:00"
+}

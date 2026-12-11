@@ -1,0 +1,30 @@
+{
+  "model": "decision_tree",
+  "feature_set": "F4",
+  "seed": 42,
+  "tuned": false,
+  "search": null,
+  "n_iter": null,
+  "best_params": null,
+  "params": {
+    "max_depth": 12,
+    "min_samples_leaf": 5,
+    "random_state": 42
+  },
+  "n_train": 24000,
+  "n_validation": 9600,
+  "train": {
+    "mae": 2.407483147131438,
+    "rmse": 3.3670490987917647,
+    "r2": 0.9037748330989979,
+    "mape": 35.086410512406076
+  },
+  "validation": {
+    "mae": 5.588961827465936,
+    "rmse": 8.190711314905526,
+    "r2": 0.7247810785529971,
+    "mape": 56.38297853728172
+  },
+  "fit_seconds": 1.095,
+  "created_at": "2026-12-02T09:38:01+00:00"
+}

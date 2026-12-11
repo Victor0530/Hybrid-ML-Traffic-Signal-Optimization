@@ -1,0 +1,35 @@
+{
+  "created_utc": "2026-12-05T18:47:13.689742+00:00",
+  "started_utc": "2026-12-05T18:47:13.689742+00:00",
+  "finished_utc": "2026-12-05T18:47:17.539122+00:00",
+  "git_head": "3711fcb3c66d062d2bfad1c839a35e744edce18e",
+  "config": "C:\\Users\\USER\\Downloads\\Python\\Adaptive Traffic Signal Optimisation System\\configs\\final.yaml",
+  "options": {
+    "stage": "check",
+    "from_stage": null,
+    "to_stage": null,
+    "overwrite": false,
+    "skip_training": false,
+    "skip_integration": false
+  },
+  "stages": [
+    "check"
+  ],
+  "status": "complete",
+  "log": "results\\pipeline\\20261205T184713Z\\pipeline.log",
+  "stage_records": [
+    {
+      "stage": "check",
+      "status": "ok",
+      "actions": [
+        {
+          "kind": "check",
+          "description": "Check Python, packages, SUMO, network and artifacts",
+          "status": "ok"
+        }
+      ],
+      "duration_s": 3.775
+    }
+  ],
+  "duration_s": 3.85
+}

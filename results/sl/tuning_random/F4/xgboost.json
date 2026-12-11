@@ -1,0 +1,39 @@
+{
+  "model": "xgboost",
+  "feature_set": "F4",
+  "seed": 42,
+  "tuned": true,
+  "search": "random",
+  "n_iter": 30,
+  "best_params": {
+    "learning_rate": 0.03232873415024658,
+    "max_depth": 6,
+    "min_child_weight": 26,
+    "n_estimators": 220,
+    "subsample": 0.6801997007878172
+  },
+  "params": {
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "min_child_weight": 50,
+    "subsample": 0.6,
+    "random_state": 42
+  },
+  "n_train": 24000,
+  "n_validation": 9600,
+  "train": {
+    "mae": 2.712793425641333,
+    "rmse": 3.641170034315255,
+    "r2": 0.8874691254099487,
+    "mape": 40.8728570247861
+  },
+  "validation": {
+    "mae": 4.925834448449313,
+    "rmse": 6.994262270117819,
+    "r2": 0.7993131682635362,
+    "mape": 49.41842566708971
+  },
+  "fit_seconds": 77.79,
+  "created_at": "2026-12-02T09:43:27+00:00"
+}

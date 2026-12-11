@@ -269,7 +269,7 @@ XGBoost/F4 is the selected SL model. Gymnasium was not used. Streamlit and Plotl
 Adaptive Traffic Signal Optimisation System/
 ├── README.md
 ├── requirements.txt
-├── .gitignore                # data/, models/ and results/ are Gitignored
+├── .gitignore                # artefacts tracked; oversized binaries ignored
 ├── pytest.ini
 │
 ├── configs/
@@ -284,7 +284,7 @@ Adaptive Traffic Signal Optimisation System/
 │   ├── network/              # nod/edg/con/net/sumocfg + build_network.py
 │   └── routes/               # medium.rou.xml + generated/<scenario>.rou.xml
 │
-├── data/                     # generated, Gitignored
+├── data/                     # generated data (tracked for review)
 │   ├── raw/                  # 20 observation CSVs + run_manifest.csv
 │   └── processed/            # sl_dataset.csv, splits, feature_columns.json, audit
 │
@@ -305,11 +305,11 @@ Adaptive Traffic Signal Optimisation System/
 ├── notebooks/
 │   └── 01_eda.ipynb
 │
-├── models/                   # generated, Gitignored
+├── models/                   # trained checkpoints (tracked; RF excluded)
 │   ├── sl/F4/                # selected predictor + candidate predictors
 │   └── rl/                   # per-seed DQN/QL checkpoints + hybrid checkpoints
 │
-├── results/                  # generated, Gitignored
+├── results/                  # evaluation outputs (tracked for review)
 │   ├── fixed_time_baseline/
 │   ├── sl/                   # metrics, tuning, ablation, diagnostics, bootstrap
 │   ├── rl/                   # per-agent eval logs, analysis, diagnostics
@@ -473,7 +473,7 @@ The final evaluation pipeline enforces the following:
 - **Statistics.** Bootstrap 95% confidence intervals and paired Wilcoxon tests are reported, not only point estimates.
 - **Ablations.** The SL F0–F4 ablation and the RL S0/S1/S0P/S1P state comparison were run. The final hybrid uses S0P.
 - **Distribution shift and recovery.** Cross-distribution SL evaluation and post-demand-change recovery time are reported.
-- **Reproducible artefacts.** `python -m experiments.full_pipeline` runs data preparation, selected model training, the final evaluation and the test suites in a resumable order; `--dry-run` prints the plan and `--skip-training` reuses existing models. `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed.
+- **Reproducible artefacts.** `python -m experiments.full_pipeline` runs data preparation, selected model training, the final evaluation and the test suites in a resumable order; `--dry-run` prints the plan and `--skip-training` reuses existing models. `python -m experiments.run_final_evaluation --stage aggregate` regenerates the final aggregate tables from saved per-cell results at 10,000 bootstrap resamples. Figures are redrawn, but byte-identical figure output is not claimed. The generated `data/`, `models/` and `results/` trees are tracked so the evidence can be inspected without rerunning SUMO; the 141 MB Random Forest predictor is the only excluded binary.
 
 ## 15. Useful Resources
 

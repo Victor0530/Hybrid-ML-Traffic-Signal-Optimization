@@ -1,0 +1,29 @@
+{
+  "model": "knn",
+  "feature_set": "F4",
+  "seed": 42,
+  "tuned": false,
+  "search": null,
+  "n_iter": null,
+  "best_params": null,
+  "params": {
+    "n_neighbors": 15,
+    "weights": "distance"
+  },
+  "n_train": 24000,
+  "n_validation": 9600,
+  "train": {
+    "mae": 7.684718374510562e-07,
+    "rmse": 2.826986897202009e-06,
+    "r2": 0.9999999999999322,
+    "mape": 7.993168552412949e-06
+  },
+  "validation": {
+    "mae": 5.11110963818195,
+    "rmse": 7.292765876892054,
+    "r2": 0.7818176612258797,
+    "mape": 52.50358124370741
+  },
+  "fit_seconds": 0.176,
+  "created_at": "2026-12-05T06:39:37+00:00"
+}

@@ -1,0 +1,57 @@
+{
+  "created_utc": "2026-12-08T03:55:49.570110+00:00",
+  "started_utc": "2026-12-08T03:34:07.067935+00:00",
+  "git_head": "c9011d1244cd2dd3bcd64b93972a2cabfd44f671",
+  "stages": [
+    "sl-test",
+    "final-fixed",
+    "final-actuated",
+    "final-rl",
+    "final-hybrid",
+    "aggregate",
+    "tests"
+  ],
+  "scenarios": [
+    "low",
+    "medium",
+    "high",
+    "uneven",
+    "changing"
+  ],
+  "seeds": [
+    7000,
+    7001,
+    7002,
+    7003
+  ],
+  "duration": 3600,
+  "reference": "fixed",
+  "controllers": {
+    "fixed": {
+      "agent": "fixed",
+      "output_dir": "results/final/fixed"
+    },
+    "actuated": {
+      "agent": "actuated",
+      "output_dir": "results/final/actuated"
+    },
+    "rl_only": {
+      "agent": "dqn",
+      "checkpoint": "models/rl/final_rl_only",
+      "state": "S0",
+      "output_dir": "results/final/rl_only"
+    },
+    "hybrid": {
+      "agent": "hybrid_dqn_s0_predictions",
+      "checkpoint": "models/rl/hybrid/hybrid_dqn_s0_predictions/medium_seed1042",
+      "state": "S0P",
+      "output_dir": "results/final/hybrid"
+    }
+  },
+  "supervised": {
+    "model": "xgboost",
+    "feature_set": "F4",
+    "predictor": "models/sl/F4/xgboost/predictor.joblib",
+    "output_dir": "results/sl/metrics"
+  }
+}
