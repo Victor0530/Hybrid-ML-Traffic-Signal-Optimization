@@ -435,9 +435,9 @@ export function createSignalScene(opts: SceneOptions): SignalScene | null {
   homeGroup.add(collar);
 
   const plaqueDefs: { view: ViewKey; y: number; texture: THREE.Texture }[] = [
-    { view: "overview", y: 0.66, texture: plaqueTexHome },
-    { view: "method", y: 0.92, texture: plaqueTexMethod },
-    { view: "data", y: 1.18, texture: plaqueTexData },
+    { view: "data", y: 0.62, texture: plaqueTexData },
+    { view: "method", y: 0.94, texture: plaqueTexMethod },
+    { view: "overview", y: 1.26, texture: plaqueTexHome },
   ];
   const plaques: PlaqueRig[] = [];
   for (const def of plaqueDefs) {

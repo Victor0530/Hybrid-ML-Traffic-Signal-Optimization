@@ -433,9 +433,10 @@ the Method and Data reference signs on the pole.
 - **Overview** — the project question and navigation.
 
 The 3D traffic signal is the navigation: green → Live run, amber → Forecast,
-red → Results, pole → Overview. It sits centred under the page title at one
-fixed size on every view; keyboard shortcuts `1` / `2` / `3` / `0` mirror the
-lenses and pole. If the custom component is unavailable, small text links
+red → Results, and the pole signs → Home, Method and Data. It sits centred
+under the page title at one fixed size on every view; keyboard shortcuts `0`
+home, `1` live, `2` forecast, `3` results, `4` method and `5` data mirror the
+signs. If the custom component is unavailable, small text links
 appear in its place. Home, Method and Data are the three signs mounted on the
 pole; they are reference destinations, not extra lenses.
 

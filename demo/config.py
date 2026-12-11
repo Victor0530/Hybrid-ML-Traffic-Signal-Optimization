@@ -64,6 +64,8 @@ VIEW_KEYS = {
     "live": "1",
     "forecast": "2",
     "results": "3",
+    "method": "4",
+    "data": "5",
 }
 
 COLORS = {

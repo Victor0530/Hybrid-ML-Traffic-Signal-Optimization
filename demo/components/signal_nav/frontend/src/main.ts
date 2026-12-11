@@ -41,6 +41,8 @@ const KEY_MAP: Record<string, ViewKey> = {
   "1": "live",
   "2": "forecast",
   "3": "results",
+  "4": "method",
+  "5": "data",
 };
 
 const host = document.getElementById("scene-host")!;

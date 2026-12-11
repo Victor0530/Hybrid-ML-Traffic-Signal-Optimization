@@ -20,9 +20,10 @@ pole.
   held-out evaluation scope and the saved artifacts behind the results.
 
 The 3D traffic signal is the primary navigation: green → Live run, amber →
-Forecast, red → Results, pole → Overview. It is centred under the title at the
-same height on every view. Keyboard shortcuts `1` / `2` / `3` / `0` mirror the
-lenses and pole. If the component cannot load, small text links appear in its
+Forecast, red → Results, and the pole signs → Home, Method and Data. It is
+centred under the title at the same height on every view. Keyboard shortcuts
+`0` home, `1` live, `2` forecast, `3` results, `4` method and `5` data mirror
+the signs. If the component cannot load, small text links appear in its
 place. Home, Method and Data are the three signs mounted on the pole; they are
 reference destinations, not extra lenses.
 
